@@ -1,6 +1,6 @@
 # Third-party notices
 
-*LithoPT v4.5.0 · Kishan Tiwari (kishantiwari@iitkgp.ac.in)*
+*LithoPT v4.5.1 · Kishan Tiwari (kishantiwari@iitkgp.ac.in)*
 
 LithoPT contains no third-party source code or data.
 
@@ -21,3 +21,9 @@ analyses were deleted.
 Thermobar is used only as an optional, independent reference in `validation/crosscheck_thermobar.py`, which
 runs a locally installed copy on synthetic compositions; neither Thermobar nor its outputs are distributed with
 LithoPT.
+## Published data
+
+`lithopt-geotherms.js` contains P–T values sampled (every 2 km) from the supplementary geotherm file
+(ESL10914-mmc1) of Hasterok, D., Chapman, D.S., 2011. Heat production and geotherms for the continental
+lithosphere. Earth and Planetary Science Letters 307, 59–70. https://doi.org/10.1016/j.epsl.2011.04.034.
+Please cite that paper when using these curves.

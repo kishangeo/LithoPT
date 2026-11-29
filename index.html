@@ -259,6 +259,7 @@
                 </div>
               </div>
               <label class="switch"><input type="checkbox" id="ptGeotherms"><span class="switch-track"></span>Show reference gradients (10, 20, 35 °C/km for the density of the depth model)</label>
+              <label class="switch"><input type="checkbox" id="ptHC"><span class="switch-track"></span>Show continental geotherms, 40–90 mW/m² (Hasterok &amp; Chapman, 2011)</label>
               <label class="switch"><input type="checkbox" id="ptPhase"><span class="switch-track"></span>Show reference phase boundaries (Qtz/Coe, Bose &amp; Ganguly 1995; Gr/Dia, Day 2012; Al₂SiO₅, Pattison 1992)</label>
               <div id="ptBatchBox" hidden>
                 <label class="switch"><input type="checkbox" id="ptBatch"><span class="switch-track"></span>Show batch samples (numbered, 1σ Monte Carlo ellipses)</label>
@@ -501,6 +502,7 @@
   <div id="printReport" class="report-body"></div>
   <div id="toastNotification" class="toast-notification" role="status" aria-live="polite"></div>
   <script src="lithopt-domains.js"></script>
+  <script src="lithopt-geotherms.js"></script>
   <script src="lithopt-core.js"></script>
   <script src="lithopt-report.js"></script>
   <script src="app.js"></script>

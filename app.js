@@ -463,6 +463,16 @@
       }
       ctx.setLineDash([]);
     }
+    if ($("ptHC").checked && window.LithoPT_GEOTHERMS) { // Hasterok & Chapman (2011) conductive geotherms, authors' P–T values
+      const col = "#8b5cf6"; ctx.font = `${11 * zf}px ${FONT}`; ctx.strokeStyle = ctx.fillStyle = col; ctx.lineWidth = 1.2; ctx.setLineDash([5, 3]);
+      for (const q of [40, 50, 60, 70, 80, 90]) {
+        const pts = window.LithoPT_GEOTHERMS[q].map(([p, t]) => [t, p]);
+        ctx.beginPath(); pts.forEach(([t, p], i) => (i ? ctx.lineTo(X(t), Y(p)) : ctx.moveTo(X(t), Y(p)))); ctx.stroke();
+        const lab = pts.find(([t, p]) => t >= x0 && t <= x1 && p >= y0 && p <= y1); // first visible point, on the shallow side
+        if (lab) ctx.fillText(`${q} mW/m²`, X(lab[0]) + 4, Y(lab[1]) + 12);
+      }
+      ctx.setLineDash([]);
+    }
     if ($("ptPhase").checked) { // reference phase boundaries: Bose & Ganguly (1995) eq. 1; Pattison (1992) triple point and slopes
       const lo = Math.min(x0, 550), hi = Math.max(x1, 550);
       const lines = [
@@ -779,6 +789,7 @@
     const cv = $("ptCanvas"), ro = $("ptReadout");
     ro.textContent = PT_HINT;
     $("ptGeotherms").addEventListener("change", () => drawPt());
+    $("ptHC").addEventListener("change", () => drawPt());
     $("ptPhase").addEventListener("change", () => drawPt());
     let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => ptAxes && drawPt(), 150); }); // rotation / window resize: re-fit diagram text
     $("ptBatch").addEventListener("change", () => drawPt()); $("ptBatchPath").addEventListener("change", () => drawPt());

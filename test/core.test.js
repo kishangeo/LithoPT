@@ -297,4 +297,11 @@ near(L.evaluate("T_Montierth1995", L.prepare({ Liq: { SiO2: 51, TiO2: 2.2, Al2O3
   assert.ok(Math.abs(L.evaluate("H_Waters2015", s, { T_K: 1323.15, P_kbar: 2.02 }) - 4.78) < 0.7); passed++;
 }
 
+{ // Hasterok & Chapman (2011) geotherms: 19 curves, 30–120 mW/m²; a hotter surface heat flow is hotter at every pressure
+  const G = require("../lithopt-geotherms.js"), q = Object.keys(G).map(Number);
+  assert.deepStrictEqual(q, Array.from({ length: 19 }, (_, i) => 30 + 5 * i)); passed++;
+  assert.ok(G[40].every(([p, t], i) => i === 0 || (p > G[40][i - 1][0] && t > G[40][i - 1][1])), "P and T increase with depth"); passed++;
+  assert.ok(G[80][25][1] > G[60][25][1] && G[60][25][1] > G[40][25][1], "hotter at 50 km for higher heat flow"); passed++;
+}
+
 console.log(`core.test.js: ${passed} assertions passed`);

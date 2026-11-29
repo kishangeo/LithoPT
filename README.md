@@ -51,6 +51,7 @@ The calibration-domain check (shrinkage Mahalanobis D² of an analysis from an e
 
 ### New in 4.5
 
+- **Continental geotherms** (4.5.1): optional overlay on the P–T diagram of the Hasterok & Chapman (2011) geotherms, 40–90 mW/m², from the authors' tabulated P–T values (conductive lithosphere joined to their mantle adiabat).
 - **Amphibole–plagioclase** system: Holland & Blundy (1994) thermometers A (edenite–tremolite, with quartz) and B (edenite–richterite), with their Fe³⁺ recalculation; built-in Yerington example (Mutch et al., 2016).
 - **Olivine–liquid**: Pu et al. (2017) Mg- and Ni-thermometers (the Ni-thermometer, insensitive to melt H₂O, needs NiO in olivine and Ni ppm in the melt); built-in example reproduces Pu et al. (2021) run 22. New K_D(Fe–Mg) test after Toplis (2005), which depends on melt composition, Fo, T and P.
 - **Plagioclase–liquid**: Waters & Lange (2015) hygrometer, following the authors' published code; reproduces their 214 calibration experiments to 0.35 wt% H₂O.
