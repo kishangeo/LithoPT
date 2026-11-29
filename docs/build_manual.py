@@ -405,7 +405,7 @@ P("Depth *z* = *P*/(ρ*g*) for a constant density ρ (default 2700 kg m⁻³) an
 H1("12. Batch processing")
 P("A CSV file has one row per sample. Recognised columns:")
 B(["`Sample`, `P_kbar` (pressure for thermometers), `T_C` (temperature for barometers).",
-   "`Phase_Oxide`, with Phase ∈ {Grt, Bt, Cpx, Opx, Liq, Ol, Pl, Kfs, Amp, Sp} and Oxide ∈ {SiO2, TiO2, Al2O3, Cr2O3, FeOt, MnO, MgO, CaO, Na2O, K2O}; melts also `Liq_P2O5`, `Liq_H2O`, `Liq_Fe3Fet`, `Liq_Zr_ppm`; garnet also `Grt_Ni_ppm`.",
+   "`Phase_Oxide`, with Phase ∈ {Grt, Bt, Cpx, Opx, Liq, Ol, Pl, Kfs, Amp, Sp} and Oxide ∈ {SiO2, TiO2, Al2O3, Cr2O3, FeOt, MnO, MgO, CaO, Na2O, K2O}; melts also `Liq_P2O5`, `Liq_H2O`, `Liq_Fe3Fet`, `Liq_Zr_ppm`, `Liq_Ni_ppm`; garnet also `Grt_Ni_ppm`; olivine also `Ol_NiO`.",
    "`Trace_Ti_zrc`, `Trace_Zr_rt`, `Trace_Zr_ttn`, `Trace_Ti_qz`, `Trace_Ti_bt_apfu`, `Trace_XMg_bt`, `Trace_aTiO2`, `Trace_aSiO2`."])
 P("Unrecognised columns are listed rather than guessed; rows with non-numeric values in recognised columns are skipped with a message; missing P_kbar or T_C columns trigger a warning (0 kbar / 0 °C would be used). Every equation whose phases are present is evaluated; equilibrium tests are appended; implausible values are left blank. On export, text cells beginning with =, +, − or @ are prefixed with an apostrophe so that spreadsheet programs do not interpret them as formulas. Results can be exported as CSV. A template is available from the batch tab.")
 

@@ -226,7 +226,7 @@
     const errs = [];
     for (const ph of L.SYSTEMS[state.system].phases) {
       if (ph === "Trace") continue;
-      const total = L.MINERAL_OXIDES.concat(ph === "Liq" ? ["P2O5", "H2O"] : []).reduce((a, o) => a + (state.sample[ph]?.[o] || 0), 0);
+      const total = L.MINERAL_OXIDES.concat(ph === "Liq" ? ["P2O5", "H2O"] : ph === "Ol" ? ["NiO"] : []).reduce((a, o) => a + (state.sample[ph]?.[o] || 0), 0);
       const b = $(`sum_${ph}`);
       const ok = total > 0 && L.totalOk(ph, state.sample[ph] || {}); // hydrous phases have their own usual range
       if (b) { b.textContent = `Σ ${total.toFixed(2)}`; b.className = "badge " + (ok ? "badge-success" : total >= 97 && total <= 102 ? "badge-warning" : total > 0 ? "badge-danger" : ""); }
@@ -743,7 +743,7 @@
     const t = String(h).trim().replace(/[\s_]*\(?wt\.?\s*%\)?$/i, "").replace(/[₀-₉]/g, (c) => String(c.charCodeAt(0) - 0x2080));
     if (/^fe2o3/i.test(t)) return "Fe2O3";
     if (/^feo/i.test(t)) return "FeOt";
-    return L.LIQUID_OXIDES.concat(["H2O"]).find((o) => o.toLowerCase() === t.toLowerCase()) || null;
+    return L.LIQUID_OXIDES.concat(["H2O", "NiO"]).find((o) => o.toLowerCase() === t.toLowerCase()) || null;
   }
   const FE2O3_TO_FEO = (2 * L.OX.FeOt.mw) / (2 * L.ATOMIC_WEIGHT.Fe + 3 * L.ATOMIC_WEIGHT.O);
   const PHASE_ALIAS = [[/^(grt|gt|garnet)/, "Grt"], [/^(bt|bio)/, "Bt"], [/^(cpx|clinopyrox|omph|diop|aug)/, "Cpx"], [/^(kfs|k-?feld|alkali|san|orthoclase)/, "Kfs"],
