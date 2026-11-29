@@ -1,5 +1,5 @@
 /**
- * LithoPT core engine v4.4.0
+ * LithoPT core engine v4.5.0
  * Author: Kishan Tiwari <kishantiwari@iitkgp.ac.in>
  *
  * Pure, DOM-free calculation library: stoichiometry, mineral components, thermobarometric
@@ -19,15 +19,15 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const VERSION = "4.4.0";
+  const VERSION = "4.5.0";
   const R = 8.314462618; // J mol⁻¹ K⁻¹ (CODATA 2018)
   const ln = Math.log, log10 = Math.log10;
 
   // ---------------------------------------------------------------------------
   // 1. Oxides. Molar masses from IUPAC (CIAAW 2021) conventional/standard atomic weights.
   // ---------------------------------------------------------------------------
-  const ATOMIC_WEIGHT = { O: 15.999, Si: 28.085, Ti: 47.867, Al: 26.9815384, Cr: 51.9961, Fe: 55.845, Mn: 54.938043, Mg: 24.305, Ca: 40.078, Na: 22.98976928, K: 39.0983, P: 30.973761998 };
-  const OXIDE_FORMULA = { SiO2: ["Si", 1, 2], TiO2: ["Ti", 1, 2], Al2O3: ["Al", 2, 3], Cr2O3: ["Cr", 2, 3], FeOt: ["Fe", 1, 1], MnO: ["Mn", 1, 1], MgO: ["Mg", 1, 1], CaO: ["Ca", 1, 1], Na2O: ["Na", 2, 1], K2O: ["K", 2, 1], P2O5: ["P", 2, 5] };
+  const ATOMIC_WEIGHT = { O: 15.999, Si: 28.085, Ti: 47.867, Al: 26.9815384, Cr: 51.9961, Fe: 55.845, Mn: 54.938043, Mg: 24.305, Ca: 40.078, Na: 22.98976928, K: 39.0983, P: 30.973761998, Ni: 58.6934 };
+  const OXIDE_FORMULA = { SiO2: ["Si", 1, 2], TiO2: ["Ti", 1, 2], Al2O3: ["Al", 2, 3], Cr2O3: ["Cr", 2, 3], FeOt: ["Fe", 1, 1], MnO: ["Mn", 1, 1], MgO: ["Mg", 1, 1], CaO: ["Ca", 1, 1], Na2O: ["Na", 2, 1], K2O: ["K", 2, 1], P2O5: ["P", 2, 5], NiO: ["Ni", 1, 1] };
   const OX = {};
   for (const [o, [el, cat, ox]] of Object.entries(OXIDE_FORMULA)) OX[o] = { el, cat, ox, mw: cat * ATOMIC_WEIGHT[el] + ox * ATOMIC_WEIGHT.O };
   const MINERAL_OXIDES = ["SiO2", "TiO2", "Al2O3", "Cr2O3", "FeOt", "MnO", "MgO", "CaO", "Na2O", "K2O"];
@@ -180,6 +180,7 @@
     two_fsp: { name: "Two-feldspar", phases: ["Pl", "Kfs"] },
     amp_only: { name: "Amphibole-only", phases: ["Amp"] },
     amp_liq: { name: "Amphibole–liquid", phases: ["Amp", "Liq"] },
+    amp_plag: { name: "Amphibole–plagioclase", phases: ["Amp", "Pl"] },
     grt_only: { name: "Garnet-only (mantle xenocrysts: Ni)", phases: ["Grt"] }
   };
   /** Calcic amphibole on 13 cations, Si + Ti + Al + Cr + Fe + Mn + Mg = 13 (Leake et al., 1997), as used by Ridolfi & Renzulli (2012). */
@@ -544,6 +545,30 @@
   add("P_Put2016_eq7b", "amp_liq", "P", "Putirka (2016) eq. 7b", P16, "±1.7 kbar", AL16 + "; may be more precise at low T; systematic error > 10 kbar",
     (s) => { const x = hmf(s), a = s.Amp.c23; return -64.79 - 6.064 * ln(a.Al / x.Al2O3) + 61.75 * x.SiO2 + 682 * x.P2O5 - 101.9 * x.CaO + 7.85 * a.Al - 46.46 * ln(x.SiO2) - 4.81 * ln(x.Na2O + x.K2O); });
 
+  // ---- Holland & Blundy (1994) amphibole–plagioclase (kJ, K, kbar). Amphibole on 23 O with Fe3+ from their Appendix B: the
+  //      normalisation factor is the mean of the tightest upper (f1–f5) and lower (f6–f10) bounds; site fractions as listed there.
+  //      f9 is printed as 36/(46 + Al + Si + Ti); constraint 9 (Fe3+ ≤ 2 − Al(VI) − Ti) gives 36/(46 − Al − Si − Ti), used here.
+  function hbSites(s) {
+    const c = s.Amp.c23, S = c.sum;
+    const fA = Math.min(16 / S, 8 / c.Si, 15 / (S - c.Na - c.K), 2 / c.Ca, 1);
+    const fB = Math.max(8 / (c.Si + c.Al), 15 / (S - c.K), 12.9 / (S - c.Na - c.K - c.Ca), 36 / (46 - c.Al - c.Si - c.Ti), 1 - c.Fe / 46);
+    if (fB > 1 || fB > fA) return null; // non-stoichiometric: the paper discards such analyses
+    const f = (fA + fB) / 2, k = {}; for (const e in c) k[e] = c[e] * f;
+    const cm = k.Si + k.Al + k.Ti + k.Fe + k.Mg + k.Mn - 13; // Fe3+ + Fe2+ = Fe total
+    return { SiT1: (k.Si - 4) / 4, AlT1: (8 - k.Si) / 4, AlM2: (k.Al + k.Si - 8) / 2, KA: k.K, VA: 3 - k.Ca - k.Na - k.K - cm,
+      NaA: k.Ca + k.Na + cm - 2, NaM4: (2 - k.Ca - cm) / 2, CaM4: k.Ca / 2 };
+  }
+  const RkJ = R / 1000, HB94 = "10.1007/BF00310910";
+  const yAb = (x) => (x > 0.5 ? 0 : 12 * (1 - x) ** 2 - 3), yAn = (x) => (x > 0.5 ? 3 : 12 * x * x); // eqs 8–9, X = X_ab
+  add("T_HB1994_A", "amp_plag", "T", "Holland & Blundy (1994) thermometer A, edenite–tremolite", HB94, "±35 °C",
+    "Quartz-bearing assemblages; 400–900 °C; Na(A) > 0.02, Al(VI) < 1.8, Si 6.0–7.7 apfu; X_An < 0.90",
+    (s, P) => { const h = hbSites(s), x = s.Pl.Ab; if (!h) return NaN;
+      return (-76.95 + 0.79 * P + yAb(x) + 39.4 * h.NaA + 22.4 * h.KA + (41.5 - 2.89 * P) * h.AlM2) / (-0.065 - RkJ * ln((27 / 256) * h.VA * h.SiT1 / (h.NaA * h.AlT1) * x)); });
+  add("T_HB1994_B", "amp_plag", "T", "Holland & Blundy (1994) thermometer B, edenite–richterite", HB94, "±39 °C",
+    "Quartz-free or quartz-bearing; 500–900 °C; X_An 0.1–0.9, Na(M4) > 0.03, Al(VI) < 1.8, Si 6.0–7.7 apfu",
+    (s, P) => { const h = hbSites(s), x = s.Pl.Ab; if (!h) return NaN;
+      return (78.44 + yAn(x) - yAb(x) + 9.4 * h.NaA - 33.6 * h.NaM4 + (2.92 * P - 66.8) * h.AlM2 + 78.5 * h.AlT1) / (0.0721 - RkJ * ln((27 / 64) * h.NaM4 * h.SiT1 * s.Pl.An / (h.CaM4 * h.AlT1 * x))); });
+
   // ---- Clinopyroxene–liquid and clinopyroxene-only ----
   add("P_Put2003", "cpx_liq", "P", "Putirka et al. (2003) model A", "10.2138/am-2003-1017", "±1.7 kbar", "Mafic to evolved, hydrous and anhydrous melts; 1 bar–40 kbar (±4 kbar over the full range)",
     (s, T) => { const l = s.Liq.p, c = s.Cpx.P; return -88.3 + 2.82e-3 * T * ln(c.Jd / (l.Na * l.Al * l.Si ** 2)) + 2.19e-2 * T - 25.1 * ln(l.Ca * l.Si) + 7.03 * (l.Mg / (l.Mg + l.Fe)) + 12.4 * ln(l.Ca); });
@@ -587,6 +612,66 @@
       const D = num(s.raw.Ol.CaO) / cao, low = D > 0.00462 * mgo - 0.027; // eq. 7 separates the two populations
       return low ? 188 * (-0.0043 * mgo + 0.072 - D) : 397 * (0.00042 * mgo + 0.0196 - D);
     });
+  // ---- Pu et al. (2017) eq. 1 with Table 3: ln D = a + b/T + c ln X_NM + d ln X_SiO2 + e NF, D molar (oxide mole fractions in olivine
+  //      over olivine oxides + NiO, in melt over melt oxides + NiO, total Fe as FeO); X_NM = FeO + MgO + MnO + CaO + NiO (CoO not entered).
+  //      Reproduces Pu et al. (2021) Table 5, run 22: T_Mg 1234 °C, T_Ni 1201 °C.
+  const PU17 = "10.2138/am-2017-5879";
+  const puT = (s, el, [a, b, c, d, e]) => {
+    const ol = Object.assign({}, s.raw.Ol), liq = Object.assign({}, s.raw.Liq, { NiO: num(s.raw.Liq.Ni_ppm) * OX.NiO.mw / ATOMIC_WEIGHT.Ni / 1e4 });
+    const mf = (comp, oxides) => { const m = {}; let t = 0; for (const o of oxides) { m[o] = num(comp[o]) / OX[o].mw; t += m[o]; } for (const o in m) m[o] /= t; return m; };
+    const o = mf(ol, MINERAL_OXIDES.concat(["NiO"])), l = mf(liq, LIQUID_OXIDES.concat(["NiO"]));
+    const nm = l.FeOt + l.MgO + l.MnO + l.CaO + l.NiO, NF = 3.5 * ln(1 - l.Al2O3) + 7 * ln(1 - l.TiO2);
+    return b / (ln(pos(o[el]) / pos(l[el])) - a - c * ln(nm) - d * ln(l.SiO2) - e * NF);
+  };
+  add("T_Pu2017_Mg", "ol_liq", "T", "Pu et al. (2017) Mg-thermometer", PU17, "±26 °C", "Anhydrous melts, 37–66 wt% SiO2, 1160–1650 °C; 1-bar calibration with the Herzberg & O'Hara (2002) pressure term of their eq. 2; overestimates T in hydrous melts",
+    (s, P) => puT(s, "MgO", [-4.74, 6701, -1.12, -1.08, 0.64]) + 5.4 * P - 0.02 * P * P);
+  add("T_Pu2017_Ni", "ol_liq", "T", "Pu et al. (2017) Ni-thermometer", PU17, "±29 °C", "Needs NiO (wt%) in olivine and Ni (ppm) in melt; 1-bar calibration, P effect negligible to 1 GPa; insensitive to melt H2O up to 4.3 wt% (Pu et al., 2021)",
+    (s) => puT(s, "NiO", [-4.32, 9416, -0.71, 0.53, 0.35]));
+  // ---- Nimis & Taylor (2000) eqs 9, 10, 15, 17 (Cr-diopside with garnet); cations per 6 O, total Fe. The abstract adds K to every
+  //      Na term; the numbered equations, calibrated on K-free clinopyroxene, are used. ----
+  const NT00 = "10.1007/s004100000156", NT_RANGE = "Cr-diopside (> 0.5 wt% Cr2O3) coexisting with garnet in peridotite; 850–1500 °C, 0–60 kbar";
+  const aEnNT = (c) => (1 - c.Ca - c.Na) * (1 - 0.5 * (c.Al + c.Cr + c.Na));
+  add("P_NimisTaylor2000", "cpx_only", "P", "Nimis & Taylor (2000) Cr-in-Cpx", NT00, "±2.3 kbar", NT_RANGE + "; underestimates P for Cr-poor or low-Ca-Na cpx",
+    (s, T) => { const c = s.Cpx.cat, crn = c.Cr / (c.Cr + c.Al), a = c.Cr - 0.81 * crn * c.Na; return -T / 126.9 * ln(pos(a)) + 15.483 * ln(crn / T) + T / 71.38 + 107.8; });
+  add("T_NimisTaylor2000", "cpx_only", "T", "Nimis & Taylor (2000) enstatite-in-Cpx", NT00, "±30 °C", NT_RANGE,
+    (s, P) => { const c = s.Cpx.cat; return (23166 + 39.28 * P) / (13.25 + 15.35 * c.Ti + 4.50 * c.Fe - 1.55 * (c.Al + c.Cr - c.Na) + ln(aEnNT(c)) ** 2); });
+  // ---- Nickel & Green (1985) eq. 5, Al-in-Opx with garnet (cal, K, kbar); opx on 6 O, total Fe ----
+  add("P_NickelGreen1985", "grt_opx", "P", "Nickel & Green (1985) eq. 5", "10.1016/0012-821X(85)90043-3", "±1.6 kbar", "Garnet lherzolite (Cr-bearing systems); calibrated 900–1500 °C, 16–75 kbar",
+    (s, T) => { const o = s.Opx.cat, g = s.Grt.cat, gx = g.Ca + g.Mg + g.Fe + g.Mn;
+      const al = (o.Al - o.Cr - 2 * o.Ti + o.Na) / 2, m1 = 1 - al - o.Cr - o.Ti, m2 = 1 - o.Ca - o.Na - o.Mn, mg = o.Mg / (o.Mg + o.Fe);
+      const xCa = g.Ca / gx, xFe = g.Fe / gx, xAl = g.Al / (g.Al + g.Cr), xCr = g.Cr / (g.Al + g.Cr), mgM1 = mg * m1, feM1 = (1 - mg) * m1;
+      const KD = ((1 - xCa) ** 3 * xAl ** 2) / (m1 * m2 ** 2 * al);
+      return (-1.987 * T * ln(KD) - 9000 * xCa ** 2 - 3400 * (2 * xCr ** 2 - mgM1 * o.Cr) - xCa * xCr * (90853 - 52.1 * T) - 7590 * xFe * xCa + 5157 * mgM1 * feM1 + 6047 - 3.23 * T)
+        / -(183.3 + 178.98 * al * (1 - al)); });
+  // ---- Waters & Lange (2015) plagioclase–liquid hygrometer, eq. 14 with Table 2, following the authors' own code (Deposit AM-15-105232):
+  //      Holland & Powell (1992) plagioclase activities as their polynomial fits in T (°C), X_An = Ca/(Ca + Na); melt mole fractions over
+  //      SiO2, TiO2, Al2O3 − K2O, FeO, MgO, CaO, Na2O, K2O (as K2Al2O4); T(K) = T(°C) + 273 as in their code.
+  const poly = (c, x) => c.reduce((a, k) => a * x + k, 0);
+  function H_Waters2015(s, TK, Pk) {
+    const t = TK - 273.15, T = t + 273, P = Pk * 1000, xAn = s.Pl.cat.Ca / (s.Pl.cat.Ca + s.Pl.cat.Na), xAb = 1 - xAn;
+    const aAn = poly([poly([-1.0696e-11, 4.945054e-8, -8.207491e-5, 0.05275448, -7.914622], t), poly([2.19441e-13, -1.06298e-9, 2.00317e-6, -1.82716e-3, 0.811309, -146.951], t),
+      poly([-2.443527e-16, 1.3185282e-12, -2.8995878e-9, 3.3377181e-6, -2.1408319e-3, 0.73454132, -104.25573], t), poly([9.642821e-17, -5.482202e-13, 1.280331e-9, -1.57613e-6, 1.084872e-3, -0.3997902, 63.39784], t),
+      poly([-6.798238e-18, 4.008407e-14, -9.72437e-11, 1.242399e-7, -8.824071e-5, 0.03310392, -5.136283], t)], xAn);
+    const aAb = poly([poly([3.11852e-11, -1.24156e-7, 1.81664e-4, -0.110128, 19.9603], t), poly([-6.683324e-11, 2.64682e-7, -3.813719e-4, 0.2230349, -35.75847], t),
+      poly([4.5560722e-11, -1.7904633e-7, 2.5203154e-4, -0.13902056, 17.479424], t), poly([-1.038026e-11, 4.046137e-8, -5.510837e-5, 0.02766904, -0.9465208], t),
+      poly([3.664241e-17, -2.106807e-13, 4.975989e-10, -6.178773e-7, 4.252932e-4, -0.1537074, 22.74359], t)], xAb);
+    const r = s.raw.Liq, m = {}; for (const o of ["SiO2", "TiO2", "Al2O3", "FeOt", "MgO", "CaO", "Na2O", "K2O"]) m[o] = num(r[o]) / OX[o].mw;
+    m.Al2O3 -= m.K2O; const sum = Object.values(m).reduce((a, b) => a + b, 0); for (const o in m) m[o] /= sum;
+    const dV = (Vl, Vx, dVdP, b) => 0.1 * (Vl - Vx) * (P - 1) + 0.1 * ((dVdP - b) / 2) * P * P; // J
+    const vAb = dV(112.715 + 0.00382 * (T - 1373), 100.57 * Math.exp(2.68e-5 * (T - 298)), (0.75 * -1.843 + 0.125 * (0.685 + 0.0024 * (T - 1673)) + 0.125 * (-2.384 - 0.0035 * (T - 1673))) * 4e-4, 1.67e-5);
+    const vAn = dV(106.3 + 0.003708 * (T - 1673), 100.61 * Math.exp(1.41e-5 * (T - 298)), (0.5 * -1.906 + 0.25 * -1.665 + 0.25 * (0.295 - 0.00101 * (T - 1673))) * 4e-4, 1.16e-5);
+    const xAbL = 18.963 * Math.sqrt(m.Na2O * m.Al2O3) * m.SiO2 ** 3, xAnL = 64 * m.CaO * m.Al2O3 * m.SiO2 ** 2;
+    const lnK = ln(aAb) - ln(aAn) + ln(xAnL) - ln(xAbL);
+    const hAn = 142406 + -5.77 * (T - 1830) + 7468 * (T ** 0.5 - 1830 ** 0.5) + 158510000 * (T ** -2 - 1830 ** -2);
+    const hAb = 64500 + -35.64 * (T - 1373) + 4831 * (T ** 0.5 - 1373 ** 0.5) - 789280 * (1 / T - 1 / 1373) + 535320000 * (T ** -2 - 1373 ** -2);
+    const sAn = 77.82 - 5.77 * (ln(T) - ln(1830)) - 7468 * (T ** -0.5 - 1830 ** -0.5) + 105673333.33 * (T ** -3 - 1830 ** -3);
+    const sAb = 47 - 35.64 * (ln(T) - ln(1373)) - 4831 * (T ** -0.5 - 1373 ** -0.5) - 3946400 * (T ** -2 - 1373 ** -2) + 356880000 * (T ** -3 - 1373 ** -3);
+    const G = ((hAn - T * sAn) - (hAb - T * sAb)) / (8.31441 * T);
+    return -17.3204203938587 - 0.389218669342048 * (lnK + (vAn - vAb) / (8.3144 * T) + G) + 2.98588693659695 * 1e4 / T
+      - 7.8289140199477 * m.SiO2 + 50.1063951084878 * m.Al2O3 - 14.114740308799 * m.FeOt - 23.9996276026497 * m.MgO + 15.9003801663855 * m.CaO - 18.6326909831708 * m.Na2O - 24.0180473651546 * m.K2O;
+  }
+  add("H_Waters2015", "plag_liq", "H2O", "Waters & Lange (2015) hygrometer", "10.2138/am-2015-5232", "±0.35 wt%", "Metaluminous to alkaline melts, 45–80 wt% SiO2, An17–95, 750–1244 °C, to 350 MPa; Fe as FeO",
+    (s, T, P) => H_Waters2015(s, T, P || 0));
   // ---- Masotta & Mollo (2019) eq. 2, plagioclase–liquid hygrometer for trachytic melts (T in °C) ----
   add("H_Masotta2019", "plag_liq", "H2O", "Masotta & Mollo (2019) hygrometer", "10.3390/min9060375", "±0.29 wt%", "Trachytic melts, 850–1020 °C, 1.2–7.6 wt% H2O (±0.84 wt% on test data)",
     (s, T) => { const l = s.Liq.p; return 46.22 - 0.33 * anCaAlSi(s) - 0.035 * (T - K) - 12.31 * s.Pl.Ab - 1.31 * l.Na / (l.Na + l.K); });
@@ -680,14 +765,20 @@
    * ponytail: accepted range = prediction ± 2 SEE of Table 2 (EnFs 0.13, CaTs 0.05; Table 3 gives none); the paper sets no cut-off.
    */
   function equilibriumTests(s, cond = {}) {
+    const T = cond.T_K, P = (cond.P_kbar || 0) * 1000; // P in bar
     const tests = [], add = (name, value, lo, hi) => { if (Number.isFinite(value)) tests.push({ name, value, lo: +lo.toFixed(3), hi: +hi.toFixed(3), pass: value >= lo && value <= hi }); };
     const liqFeMg = s.Liq ? (s.Liq.p.Fe * (1 - Math.min(0.99, num(s.raw.Liq.Fe3Fet)))) / s.Liq.p.Mg : NaN;
     if (s.Ol && s.Liq) add("Ol–liq K_D(Fe–Mg), Roeder & Emslie (1970)", (s.Ol.cat.Fe / s.Ol.cat.Mg) / liqFeMg, 0.27, 0.33);
+    if (s.Ol && s.Liq && T > 0) { // Toplis (2005) eq. 10, SiO2 adjusted for alkalis and H2O (eqs 11–14); ±0.03 holds almost all of his data
+      const m = s.Liq.mfAll, si = 100 * m.SiO2, alk = 100 * (m.Na2O + m.K2O), r = 100 / (100 - si);
+      const psi = si <= 60 ? (0.46 * r - 0.93) * alk + (-5.33 * r + 9.69) : (11 - 5.5 * r) * Math.exp(-0.13 * alk);
+      const siA = si + psi * alk + 0.8 * num(s.raw.Liq.H2O), RT = R * T, k = Math.exp(-6766 / RT - 7.34 / R + ln(0.036 * siA - 0.22) + 3000 * (1 - 2 * s.Ol.Fo) / RT + 0.035 * (P - 1) / RT);
+      add("Ol–liq K_D(Fe–Mg), Toplis (2005)", (s.Ol.cat.Fe / s.Ol.cat.Mg) / liqFeMg, k - 0.03, k + 0.03);
+    }
     if (s.Cpx && s.Liq) add("Cpx–liq K_D(Fe–Mg), Putirka (2008)", (s.Cpx.cat.Fe / s.Cpx.cat.Mg) / liqFeMg, 0.20, 0.36);
     if (s.Opx && s.Liq) { const k = 0.4805 - 0.3733 * s.Liq.p.Si; add("Opx–liq K_D(Fe–Mg), Putirka (2008)", (s.Opx.cat.Fe / s.Opx.cat.Mg) / liqFeMg, k - 0.06, k + 0.06); }
     if (s.Amp && s.Liq) add("Amp–liq K_D(Fe–Mg), Putirka (2016) eq. 2", (s.Amp.c23.Fe / s.Amp.c23.Mg) / (s.Liq.p.Fe / s.Liq.p.Mg), 0.17, 0.39); // total Fe, as calibrated
     if (s.Cpx && s.Opx) add("Cpx–Opx K_D(Fe–Mg), Putirka (2008)", (s.Cpx.cat.Fe / s.Cpx.cat.Mg) / (s.Opx.cat.Fe / s.Opx.cat.Mg), 0.95, 1.23);
-    const T = cond.T_K, P = (cond.P_kbar || 0) * 1000;
     if (s.Cpx && s.Liq && T > 0) {
       const l = s.Liq.p, c = s.Cpx.P, Fm = l.Fe + l.Mg;
       const comp = (name, obs, lnX, see) => { const x = Math.exp(lnX); add(`Cpx–liq ${name}, Putirka (1999)`, obs, Math.max(0, x - 2 * see), x + 2 * see); };

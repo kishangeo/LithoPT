@@ -268,4 +268,33 @@ near(L.evaluate("T_Montierth1995", L.prepare({ Liq: { SiO2: 51, TiO2: 2.2, Al2O3
   assert.ok(Math.abs(a.Amp.c13.Al - 0.719) < 0.003); passed++;
 }
 
+{ // 4.5: Pu et al. (2017) against Pu et al. (2021) Tables 4–5, run 22 (1 bar): T_Mg 1234 °C, T_Ni 1201 °C
+  const s = L.prepare({ Ol: { SiO2: 41.25, Al2O3: 0.09, Cr2O3: 0.06, FeOt: 10.98, MnO: 0.17, MgO: 46.7, CaO: 0.22, NiO: 0.52 },
+    Liq: { SiO2: 52.29, TiO2: 0.76, Al2O3: 17.53, FeOt: 7.47, MnO: 0.13, MgO: 9.0, CaO: 8.72, Na2O: 3.34, K2O: 0.63, P2O5: 0.13, Ni_ppm: 283 } });
+  assert.strictEqual((L.evaluate("T_Pu2017_Mg", s, { P_kbar: 0.001 }) - 273.15).toFixed(0), "1234"); passed++;
+  assert.strictEqual((L.evaluate("T_Pu2017_Ni", s, {}) - 273.15).toFixed(0), "1201"); passed++;
+  // Toplis (2005) eq. 10 test is added only when T is known; this run passes it
+  assert.ok(!L.equilibriumTests(s).some((t) => /Toplis/.test(t.name))); passed++;
+  assert.ok(L.equilibriumTests(s, { T_K: 1498.15, P_kbar: 0.001 }).find((t) => /Toplis/.test(t.name)).pass); passed++;
+  // Holland & Blundy (1994): Mutch et al. (2016) FY1301 hornblende with Ab72 plagioclase at 1.4 kbar.
+  // Independent reference (Thermobar 1.0.73, run locally): A 932.5 K, B 908.6 K.
+  const ab = 0.72, an = 1 - ab, mw = { SiO2: 60.083, Al2O3: 101.961, CaO: 56.077, Na2O: 61.979 };
+  const pl = { SiO2: (2 * an + 3 * ab) * mw.SiO2, Al2O3: (an + ab / 2) * mw.Al2O3, CaO: an * mw.CaO, Na2O: (ab / 2) * mw.Na2O };
+  const h = L.prepare({ Amp: { SiO2: 49.17, TiO2: 0.57, Al2O3: 4.99, FeOt: 13.27, MnO: 0.45, MgO: 14.0, CaO: 12.25, Na2O: 0.73, K2O: 0.45 }, Pl: pl });
+  assert.ok(Math.abs(L.evaluate("T_HB1994_A", h, { P_kbar: 1.4 }) - 932.5) < 0.1); passed++;
+  assert.ok(Math.abs(L.evaluate("T_HB1994_B", h, { P_kbar: 1.4 }) - 908.6) < 0.1); passed++;
+  // Nimis & Taylor (2000) and Nickel & Green (1985) give garnet-peridotite conditions for the mantle presets
+  const c = L.solvePT("T_NimisTaylor2000", "P_NimisTaylor2000", L.prepare({ Cpx: { SiO2: 54.5, TiO2: 0.2, Al2O3: 2.5, Cr2O3: 1.6, FeOt: 2.2, MnO: 0.08, MgO: 16.5, CaO: 20.0, Na2O: 1.6 } }));
+  assert.ok(c.converged && c.T_K > 1200 && c.T_K < 1350 && c.P_kbar > 30 && c.P_kbar < 45); passed++;
+  const g = L.prepare({ Opx: { SiO2: 57.5, TiO2: 0.05, Al2O3: 0.9, Cr2O3: 0.35, FeOt: 5.0, MnO: 0.12, MgO: 34.8, CaO: 0.85, Na2O: 0.15 },
+    Grt: { SiO2: 41.9, TiO2: 0.1, Al2O3: 22.1, Cr2O3: 2.2, FeOt: 7.4, MnO: 0.35, MgO: 20.6, CaO: 5.1, Na2O: 0.03 } });
+  assert.ok(Math.abs(L.evaluate("P_NickelGreen1985", g, { T_K: 1273.15 }) - L.evaluate("P_Brey1990", g, { T_K: 1273.15 })) < 2, "close to Brey & Köhler"); passed++;
+}
+
+{ // Waters & Lange (2015): calibration run #41 (Berndt et al., 2005; Appendix C), measured 4.78 wt% H2O; model SEE 0.35 wt%
+  const an = 0.877, ab = 0.123, pl = { CaO: an * 56.077, Na2O: ab / 2 * 61.979, Al2O3: (an + ab / 2) * 101.961, SiO2: (2 * an + 3 * ab) * 60.083 };
+  const s = L.prepare({ Pl: pl, Liq: { SiO2: 51.13, TiO2: 0.98, Al2O3: 18.17, FeOt: 8.62, MgO: 6.03, CaO: 12.19, Na2O: 2.43, K2O: 0.07 } });
+  assert.ok(Math.abs(L.evaluate("H_Waters2015", s, { T_K: 1323.15, P_kbar: 2.02 }) - 4.78) < 0.7); passed++;
+}
+
 console.log(`core.test.js: ${passed} assertions passed`);

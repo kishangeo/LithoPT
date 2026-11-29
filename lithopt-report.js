@@ -1,5 +1,5 @@
 /**
- * LithoPT interpretation report v4.4.0
+ * LithoPT interpretation report v4.5.0
  * Author: Kishan Tiwari <kishantiwari@iitkgp.ac.in>
  *
  * DOM-free: builds a Markdown report from a calculation (and converts that Markdown to HTML for the

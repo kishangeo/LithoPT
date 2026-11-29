@@ -10,7 +10,7 @@ Browser-based thermobarometry with source-verified equations, calibration-domain
 
 LithoPT is an open-source thermobarometry program that runs entirely in the web browser. It takes oxide analyses (wt%) of coexisting phases and computes:
 
-- temperatures, pressures, melt water contents and oxygen fugacity from 114 published equations in 19 equilibrium systems: mineral–mineral exchange and net-transfer equilibria (garnet–biotite, garnet–pyroxene, GASP, two-pyroxene, olivine–spinel), mineral–melt and melt-only equations (clinopyroxene, orthopyroxene, olivine, amphibole, plagioclase, alkali feldspar), amphibole thermobarometers, two-feldspar, trace-element and Ni-in-garnet thermometers;
+- temperatures, pressures, melt water contents and oxygen fugacity from 122 published equations in 20 equilibrium systems: mineral–mineral exchange and net-transfer equilibria (garnet–biotite, garnet–pyroxene, GASP, two-pyroxene, olivine–spinel), mineral–melt and melt-only equations (clinopyroxene, orthopyroxene, olivine, amphibole, plagioclase, alkali feldspar), amphibole and amphibole–plagioclase thermobarometers, two-feldspar, trace-element and Ni-in-garnet thermometers;
 - Fe–Mg equilibrium tests for mineral–melt pairs and a calibration-domain check that flags analyses unlike an equation's calibration data;
 - intersections of any compatible thermometer–barometer pair;
 - model-choice uncertainty from all compatible thermometer × barometer pairs;
@@ -48,6 +48,13 @@ The calibration-domain check (shrinkage Mahalanobis D² of an analysis from an e
 4. Open *P–T & Monte Carlo*, pick one thermometer and one barometer, and press *Solve P–T* for the intersection and its correlated uncertainty. *Run model ensemble* solves all compatible pairs.
 5. *Share* gives a link that reproduces the calculation exactly, and the list of papers to cite.
 6. *Interpretation report* (below the results in either tab) explains the result in words and downloads it as Markdown or prints it to PDF.
+
+### New in 4.5
+
+- **Amphibole–plagioclase** system: Holland & Blundy (1994) thermometers A (edenite–tremolite, with quartz) and B (edenite–richterite), with their Fe³⁺ recalculation; built-in Yerington example (Mutch et al., 2016).
+- **Olivine–liquid**: Pu et al. (2017) Mg- and Ni-thermometers (the Ni-thermometer, insensitive to melt H₂O, needs NiO in olivine and Ni ppm in the melt); built-in example reproduces Pu et al. (2021) run 22. New K_D(Fe–Mg) test after Toplis (2005), which depends on melt composition, Fo, T and P.
+- **Plagioclase–liquid**: Waters & Lange (2015) hygrometer, following the authors' published code; reproduces their 214 calibration experiments to 0.35 wt% H₂O.
+- **Garnet peridotite**: Nimis & Taylor (2000) Cr-in-Cpx barometer and enstatite-in-Cpx thermometer (clinopyroxene only), and the Nickel & Green (1985) garnet–orthopyroxene barometer.
 
 ### New in 4.4
 

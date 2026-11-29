@@ -1,6 +1,6 @@
 # Third-party notices
 
-*LithoPT v4.4.0 · Kishan Tiwari (kishantiwari@iitkgp.ac.in)*
+*LithoPT v4.5.0 · Kishan Tiwari (kishantiwari@iitkgp.ac.in)*
 
 LithoPT contains no third-party source code or data.
 

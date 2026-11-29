@@ -1,5 +1,5 @@
 {
- "version": "4.4.0",
+ "version": "4.5.0",
  "systems": {
   "grt_bt": {
    "name": "Garnet–biotite Fe–Mg exchange",
@@ -122,6 +122,13 @@
     "Liq"
    ]
   },
+  "amp_plag": {
+   "name": "Amphibole–plagioclase",
+   "phases": [
+    "Amp",
+    "Pl"
+   ]
+  },
   "grt_only": {
    "name": "Garnet-only (mantle xenocrysts: Ni)",
    "phases": [
@@ -184,6 +191,11 @@
    "mw": 141.942523996,
    "cat": 2,
    "ox": 5
+  },
+  "NiO": {
+   "mw": 74.69239999999999,
+   "cat": 1,
+   "ox": 1
   }
  },
  "atomic_weights": {
@@ -198,7 +210,8 @@
   "Ca": 40.078,
   "Na": 22.98976928,
   "K": 39.0983,
-  "P": 30.973761998
+  "P": 30.973761998,
+  "Ni": 58.6934
  },
  "eqs": [
   {
@@ -259,7 +272,7 @@
    "range": "600–1400 °C, 0–60 kbar",
    "doi": "10.1046/j.1525-1314.2000.00247.x",
    "ref": null,
-   "code": "(s, P) => {\r\n        const g = s.Grt, m = g.MgNo;\r\n        return (1939.9 + 3270 * g.XGrs - 1396 * g.XGrs ** 2 + 3319 * g.XSps - 3535 * g.XSps ** 2 + 1105 * m - 3561 * m ** 2 + 2324 * m ** 3 + 169.4 * P / 10)\r\n          / (ln(kdGrtCpx(s)) + 1.223) + 0.15;\r\n      }"
+   "code": "(s, P) => {\n        const g = s.Grt, m = g.MgNo;\n        return (1939.9 + 3270 * g.XGrs - 1396 * g.XGrs ** 2 + 3319 * g.XSps - 3535 * g.XSps ** 2 + 1105 * m - 3561 * m ** 2 + 2324 * m ** 3 + 169.4 * P / 10)\n          / (ln(kdGrtCpx(s)) + 1.223) + 0.15;\n      }"
   },
   {
    "id": "T_Harley1984",
@@ -283,7 +296,7 @@
    "range": "Garnet peridotites, 900–1400 °C, 10–60 kbar; Opx Fe3+ taken as 0",
    "doi": "10.1093/petrology/31.6.1353",
    "ref": null,
-   "code": "(s, T) => {\r\n        const b = breyOpxGrt(s.Opx.cat, s.Grt.cat);\r\n        const KD = ((1 - b.gCa) ** 3 * b.gAl ** 2) / (b.xMFM1 * b.xMFM2 ** 2 * b.xAlTS);\r\n        const C1 = -8.3143 * T * ln(KD) - 5510 + 88.91 * T - 19 * T ** 1.2 + 3 * b.gCa ** 2 * 82458\r\n          + b.xMgM1 * b.xFeM1 * (80942 - 46.7 * T) - 3 * b.gFe * b.gCa * 17793\r\n          - b.gCa * b.gCr * (1.164e6 - 420.4 * T) - b.gFe * b.gCr * (-1.25e6 + 565 * T);\r\n        const C2 = -0.832 - 8.78e-5 * (T - 298) + 3 * b.gCa ** 2 * 3.305 - b.gCa * b.gCr * 13.45 + b.gFe * b.gCr * 10.5;\r\n        const C3 = 16.6e-4;\r\n        return (-C2 - Math.sqrt(C2 * C2 + (4 * C3 * C1) / 1000)) / (2 * C3);\r\n      }"
+   "code": "(s, T) => {\n        const b = breyOpxGrt(s.Opx.cat, s.Grt.cat);\n        const KD = ((1 - b.gCa) ** 3 * b.gAl ** 2) / (b.xMFM1 * b.xMFM2 ** 2 * b.xAlTS);\n        const C1 = -8.3143 * T * ln(KD) - 5510 + 88.91 * T - 19 * T ** 1.2 + 3 * b.gCa ** 2 * 82458\n          + b.xMgM1 * b.xFeM1 * (80942 - 46.7 * T) - 3 * b.gFe * b.gCa * 17793\n          - b.gCa * b.gCr * (1.164e6 - 420.4 * T) - b.gFe * b.gCr * (-1.25e6 + 565 * T);\n        const C2 = -0.832 - 8.78e-5 * (T - 298) + 3 * b.gCa ** 2 * 3.305 - b.gCa * b.gCr * 13.45 + b.gFe * b.gCr * 10.5;\n        const C3 = 16.6e-4;\n        return (-C2 - Math.sqrt(C2 * C2 + (4 * C3 * C1) / 1000)) / (2 * C3);\n      }"
   },
   {
    "id": "P_Koziol1988_GASP",
@@ -319,7 +332,7 @@
    "range": "Four-phase lherzolites, 900–1400 °C, 10–60 kbar",
    "doi": "10.1093/petrology/31.6.1353",
    "ref": null,
-   "code": "(s, P) => {\r\n        const c = s.Cpx.cat, o = s.Opx.cat, caStar = (x) => x.Ca / (1 - x.Na);\r\n        const KD = (1 - caStar(c)) / (1 - caStar(o));\r\n        return (23664 + (24.9 + 126.3 * c.Fe / (c.Fe + c.Mg)) * P) / (13.38 + ln(KD) ** 2 + 11.59 * o.Fe / (o.Fe + o.Mg));\r\n      }"
+   "code": "(s, P) => {\n        const c = s.Cpx.cat, o = s.Opx.cat, caStar = (x) => x.Ca / (1 - x.Na);\n        const KD = (1 - caStar(c)) / (1 - caStar(o));\n        return (23664 + (24.9 + 126.3 * c.Fe / (c.Fe + c.Mg)) * P) / (13.38 + ln(KD) ** 2 + 11.59 * o.Fe / (o.Fe + o.Mg));\n      }"
   },
   {
    "id": "T_Brey1990_CaOpx",
@@ -355,7 +368,7 @@
    "range": "Spinel peridotites; Opx-saturated; Fe3+ from spinel stoichiometry",
    "doi": "10.1007/BF00311183",
    "ref": null,
-   "code": "(s, T, P) => {\r\n        const xFe = 1 - s.Ol.Fo, sp = s.Sp;\r\n        return 0.27 + 2505 / T - 400 * (P / 10) / T - 6 * log10(xFe) - 3200 * (1 - xFe) ** 2 / T\r\n          + 2 * log10(sp.XFe2) + 4 * log10(sp.XFe3) + 2630 * sp.XAl ** 2 / T;\r\n      }"
+   "code": "(s, T, P) => {\n        const xFe = 1 - s.Ol.Fo, sp = s.Sp;\n        return 0.27 + 2505 / T - 400 * (P / 10) / T - 6 * log10(xFe) - 3200 * (1 - xFe) ** 2 / T\n          + 2 * log10(sp.XFe2) + 4 * log10(sp.XFe3) + 2630 * sp.XAl ** 2 / T;\n      }"
   },
   {
    "id": "T_Watson2006_TiZrc",
@@ -475,7 +488,7 @@
    "range": "5–20 kbar, 700–940 °C experiments",
    "doi": "10.1007/s00410-010-0505-3",
    "ref": null,
-   "code": "(s, P) => {\r\n        const t = s.Trace, mTi = t.Ti_qz / ATOMIC_WEIGHT.Ti;\r\n        const X = mTi / (mTi + (1e6 - t.Ti_qz * OX.TiO2.mw / ATOMIC_WEIGHT.Ti) / OX.SiO2.mw); // mole fraction TiO2 in quartz\r\n        return (60952 + 1741 * P) / (1.520 - R * ln(X) + R * ln(t.aTiO2));\r\n      }"
+   "code": "(s, P) => {\n        const t = s.Trace, mTi = t.Ti_qz / ATOMIC_WEIGHT.Ti;\n        const X = mTi / (mTi + (1e6 - t.Ti_qz * OX.TiO2.mw / ATOMIC_WEIGHT.Ti) / OX.SiO2.mw); // mole fraction TiO2 in quartz\n        return (60952 + 1741 * P) / (1.520 - R * ln(X) + R * ln(t.aTiO2));\n      }"
   },
   {
    "id": "T_Huang2012_TiQz",
@@ -907,7 +920,7 @@
    "range": "Cpx–Opx with Mg#cpx > 0.75",
    "doi": "10.2138/rmg.2008.69.3",
    "ref": null,
-   "code": "(s, T) => {\r\n        const t = twoPxTerms(s), fe2 = papikeFe2(t.c, t.cp), aDi = t.c.Ca / (t.c.Ca + 0.5 * t.c.Mg + 0.5 * fe2 + t.c.Mn + t.c.Na);\r\n        return -94.25 + 0.045 * (T - K) + 187.7 * t.op.AlVI + 246.8 * t.op.Fm2Si2O6 - 212.5 * t.op.En + 127.5 * aEnOpxWB(t.o, t.op) - 1.66 / t.Kf - 69.4 * t.cp.EnFs - 133.9 * aDi;\r\n      }"
+   "code": "(s, T) => {\n        const t = twoPxTerms(s), fe2 = papikeFe2(t.c, t.cp), aDi = t.c.Ca / (t.c.Ca + 0.5 * t.c.Mg + 0.5 * fe2 + t.c.Mn + t.c.Na);\n        return -94.25 + 0.045 * (T - K) + 187.7 * t.op.AlVI + 246.8 * t.op.Fm2Si2O6 - 212.5 * t.op.En + 127.5 * aEnOpxWB(t.o, t.op) - 1.66 / t.Kf - 69.4 * t.cp.EnFs - 133.9 * aDi;\n      }"
   },
   {
    "id": "P_Put1996_eqP1",
@@ -991,7 +1004,7 @@
    "range": "Alkaline differentiated (trachytic–phonolitic) magmas only; barometers calibrated with experiments at 0.5–15 kbar",
    "doi": "10.1007/s00410-013-0927-9",
    "ref": null,
-   "code": "(s, P) => {\r\n      const l = s.Liq.p, c = s.Cpx;\r\n      return 1e4 / (6.807289 + 0.002683 * ln((c.P.Jd * l.Ca * (l.Fe + l.Mg)) / (c.P.DiHd * l.Na * l.Al)) + 0.050099 * s.Liq.H2O - 25.042979 * l.Ca * l.Si - 0.304201 * ln(l.Ti) + 2.254442 * (l.Na + l.K) - 1.914496 * s.Liq.MgNo - 0.021073 * ln(c.P.EnFs) + 0.061473 * P);\r\n    }"
+   "code": "(s, P) => {\n      const l = s.Liq.p, c = s.Cpx;\n      return 1e4 / (6.807289 + 0.002683 * ln((c.P.Jd * l.Ca * (l.Fe + l.Mg)) / (c.P.DiHd * l.Na * l.Al)) + 0.050099 * s.Liq.H2O - 25.042979 * l.Ca * l.Si - 0.304201 * ln(l.Ti) + 2.254442 * (l.Na + l.K) - 1.914496 * s.Liq.MgNo - 0.021073 * ln(c.P.EnFs) + 0.061473 * P);\n    }"
   },
   {
    "id": "T_Mas2013_Talk2012",
@@ -1003,7 +1016,7 @@
    "range": "Alkaline differentiated (trachytic–phonolitic) magmas only; barometers calibrated with experiments at 0.5–15 kbar",
    "doi": "10.1007/s00410-013-0927-9",
    "ref": null,
-   "code": "(s) => {\r\n      const l = s.Liq.p, c = s.Cpx.P;\r\n      return 1e4 / (2.908156 - 0.400828 * ln((c.Jd * l.Ca * (l.Fe + l.Mg)) / (c.DiHd * l.Na * l.Al)) + 0.037572 * s.Liq.H2O - 1.638328 * (l.Mg / (l.Mg + l.Fe)) / c.DiHd\r\n        + 1.011298 * l.Na / (l.Na + l.K) - 0.217667 * ln(l.Ti) + 0.46615 * ln(c.Jd / (l.Na * l.Al * l.Si ** 2)) + 1.616268 * kdFeMg(s) + 23.385505 * l.Ca * l.Si);\r\n    }"
+   "code": "(s) => {\n      const l = s.Liq.p, c = s.Cpx.P;\n      return 1e4 / (2.908156 - 0.400828 * ln((c.Jd * l.Ca * (l.Fe + l.Mg)) / (c.DiHd * l.Na * l.Al)) + 0.037572 * s.Liq.H2O - 1.638328 * (l.Mg / (l.Mg + l.Fe)) / c.DiHd\n        + 1.011298 * l.Na / (l.Na + l.K) - 0.217667 * ln(l.Ti) + 0.46615 * ln(c.Jd / (l.Na * l.Al * l.Si ** 2)) + 1.616268 * kdFeMg(s) + 23.385505 * l.Ca * l.Si);\n    }"
   },
   {
    "id": "P_Mas2013_eqPalk1",
@@ -1039,7 +1052,7 @@
    "range": "Alkaline differentiated (trachytic–phonolitic) magmas only; barometers calibrated with experiments at 0.5–15 kbar",
    "doi": "10.1007/s00410-013-0927-9",
    "ref": null,
-   "code": "(s, T) => {\r\n      const l = s.Liq.p, c = s.Cpx; return -16.344654 + 0.014144 * T - 12.390951 * l.Fe - 9.192207 * c.P.CaTs + 0.214042 * s.Liq.H2O + 38.734046 * l.Ca * l.Si + 1.59442 * (c.cat.Al / l.Al);\r\n    }"
+   "code": "(s, T) => {\n      const l = s.Liq.p, c = s.Cpx; return -16.344654 + 0.014144 * T - 12.390951 * l.Fe - 9.192207 * c.P.CaTs + 0.214042 * s.Liq.H2O + 38.734046 * l.Ca * l.Si + 1.59442 * (c.cat.Al / l.Al);\n    }"
   },
   {
    "id": "P_Mas2013_Palk2012",
@@ -1051,7 +1064,7 @@
    "range": "Alkaline differentiated (trachytic–phonolitic) magmas only; barometers calibrated with experiments at 0.5–15 kbar",
    "doi": "10.1007/s00410-013-0927-9",
    "ref": null,
-   "code": "(s) => {\r\n      const l = s.Liq.p; return -3.88904 + 0.277651 * (s.Cpx.P.Jd / (l.Na * l.Al * l.Si ** 2)) + 0.074029 * s.Liq.H2O + 5.009121 * l.Na / (l.Na + l.K) + 6.394514 * kdFeMg(s);\r\n    }"
+   "code": "(s) => {\n      const l = s.Liq.p; return -3.88904 + 0.277651 * (s.Cpx.P.Jd / (l.Na * l.Al * l.Si ** 2)) + 0.074029 * s.Liq.H2O + 5.009121 * l.Na / (l.Na + l.K) + 6.394514 * kdFeMg(s);\n    }"
   },
   {
    "id": "P_Ridolfi2012_1a",
@@ -1282,6 +1295,30 @@
    "code": "(s) => { const x = hmf(s), a = s.Amp.c23; return -64.79 - 6.064 * ln(a.Al / x.Al2O3) + 61.75 * x.SiO2 + 682 * x.P2O5 - 101.9 * x.CaO + 7.85 * a.Al - 46.46 * ln(x.SiO2) - 4.81 * ln(x.Na2O + x.K2O); }"
   },
   {
+   "id": "T_HB1994_A",
+   "name": "Holland & Blundy (1994) thermometer A, edenite–tremolite",
+   "system": "amp_plag",
+   "kind": "T",
+   "src": "Published",
+   "see": "±35 °C",
+   "range": "Quartz-bearing assemblages; 400–900 °C; Na(A) > 0.02, Al(VI) < 1.8, Si 6.0–7.7 apfu; X_An < 0.90",
+   "doi": "10.1007/BF00310910",
+   "ref": null,
+   "code": "(s, P) => { const h = hbSites(s), x = s.Pl.Ab; if (!h) return NaN;\n      return (-76.95 + 0.79 * P + yAb(x) + 39.4 * h.NaA + 22.4 * h.KA + (41.5 - 2.89 * P) * h.AlM2) / (-0.065 - RkJ * ln((27 / 256) * h.VA * h.SiT1 / (h.NaA * h.AlT1) * x)); }"
+  },
+  {
+   "id": "T_HB1994_B",
+   "name": "Holland & Blundy (1994) thermometer B, edenite–richterite",
+   "system": "amp_plag",
+   "kind": "T",
+   "src": "Published",
+   "see": "±39 °C",
+   "range": "Quartz-free or quartz-bearing; 500–900 °C; X_An 0.1–0.9, Na(M4) > 0.03, Al(VI) < 1.8, Si 6.0–7.7 apfu",
+   "doi": "10.1007/BF00310910",
+   "ref": null,
+   "code": "(s, P) => { const h = hbSites(s), x = s.Pl.Ab; if (!h) return NaN;\n      return (78.44 + yAn(x) - yAb(x) + 9.4 * h.NaA - 33.6 * h.NaM4 + (2.92 * P - 66.8) * h.AlM2 + 78.5 * h.AlT1) / (0.0721 - RkJ * ln((27 / 64) * h.NaM4 * h.SiT1 * s.Pl.An / (h.CaM4 * h.AlT1 * x))); }"
+  },
+  {
    "id": "P_Put2003",
    "name": "Putirka et al. (2003) model A",
    "system": "cpx_liq",
@@ -1339,7 +1376,7 @@
    "range": "Mafic to intermediate melts (< 60 wt% SiO2), 1 bar–12 kbar; needs melt H2O (wt%), set under the system options; P-independent",
    "doi": "10.5194/ejm-33-621-2021",
    "ref": null,
-   "code": "(s, P, opt) => { const c = s.Cpx.cat, p = s.Cpx.P, a = p.AlVI, nlt = 1.4844 * a / (1.4844 * a + 7.7408 * c.Ti + 1.1675 * c.Cr + 1.0604 * c.Fe + 0.0387 * c.Mn - 0.0628 * c.Mg), h = (opt && opt.meltH2O) || 0;\r\n      return 312.4395 * nlt + 230.5194 * c.Ti - 568.698 * c.Al - 3212 * c.Mn - 476.386 * c.Mg - 710.883 * c.Ca - 651.019 * (c.Fe - p.Fe3) - 23.384 * h + 2321.929 + K; }"
+   "code": "(s, P, opt) => { const c = s.Cpx.cat, p = s.Cpx.P, a = p.AlVI, nlt = 1.4844 * a / (1.4844 * a + 7.7408 * c.Ti + 1.1675 * c.Cr + 1.0604 * c.Fe + 0.0387 * c.Mn - 0.0628 * c.Mg), h = (opt && opt.meltH2O) || 0;\n      return 312.4395 * nlt + 230.5194 * c.Ti - 568.698 * c.Al - 3212 * c.Mn - 476.386 * c.Mg - 710.883 * c.Ca - 651.019 * (c.Fe - p.Fe3) - 23.384 * h + 2321.929 + K; }"
   },
   {
    "id": "T_Wood1973",
@@ -1399,7 +1436,79 @@
    "range": "Olivine + melt inclusion; ±1.4 wt% (low-MgO melts), ±1.8 wt% (high-MgO melts)",
    "doi": "10.1093/petrology/egw062",
    "ref": null,
-   "code": "(s) => {\r\n      const liq = s.raw.Liq, tot = LIQUID_OXIDES.reduce((a, o) => a + num(liq[o]), 0), mgo = 100 * num(liq.MgO) / tot, cao = 100 * num(liq.CaO) / tot;\r\n      const D = num(s.raw.Ol.CaO) / cao, low = D > 0.00462 * mgo - 0.027; // eq. 7 separates the two populations\r\n      return low ? 188 * (-0.0043 * mgo + 0.072 - D) : 397 * (0.00042 * mgo + 0.0196 - D);\r\n    }"
+   "code": "(s) => {\n      const liq = s.raw.Liq, tot = LIQUID_OXIDES.reduce((a, o) => a + num(liq[o]), 0), mgo = 100 * num(liq.MgO) / tot, cao = 100 * num(liq.CaO) / tot;\n      const D = num(s.raw.Ol.CaO) / cao, low = D > 0.00462 * mgo - 0.027; // eq. 7 separates the two populations\n      return low ? 188 * (-0.0043 * mgo + 0.072 - D) : 397 * (0.00042 * mgo + 0.0196 - D);\n    }"
+  },
+  {
+   "id": "T_Pu2017_Mg",
+   "name": "Pu et al. (2017) Mg-thermometer",
+   "system": "ol_liq",
+   "kind": "T",
+   "src": "Published",
+   "see": "±26 °C",
+   "range": "Anhydrous melts, 37–66 wt% SiO2, 1160–1650 °C; 1-bar calibration with the Herzberg & O'Hara (2002) pressure term of their eq. 2; overestimates T in hydrous melts",
+   "doi": "10.2138/am-2017-5879",
+   "ref": null,
+   "code": "(s, P) => puT(s, \"MgO\", [-4.74, 6701, -1.12, -1.08, 0.64]) + 5.4 * P - 0.02 * P * P"
+  },
+  {
+   "id": "T_Pu2017_Ni",
+   "name": "Pu et al. (2017) Ni-thermometer",
+   "system": "ol_liq",
+   "kind": "T",
+   "src": "Published",
+   "see": "±29 °C",
+   "range": "Needs NiO (wt%) in olivine and Ni (ppm) in melt; 1-bar calibration, P effect negligible to 1 GPa; insensitive to melt H2O up to 4.3 wt% (Pu et al., 2021)",
+   "doi": "10.2138/am-2017-5879",
+   "ref": null,
+   "code": "(s) => puT(s, \"NiO\", [-4.32, 9416, -0.71, 0.53, 0.35])"
+  },
+  {
+   "id": "P_NimisTaylor2000",
+   "name": "Nimis & Taylor (2000) Cr-in-Cpx",
+   "system": "cpx_only",
+   "kind": "P",
+   "src": "Published",
+   "see": "±2.3 kbar",
+   "range": "Cr-diopside (> 0.5 wt% Cr2O3) coexisting with garnet in peridotite; 850–1500 °C, 0–60 kbar; underestimates P for Cr-poor or low-Ca-Na cpx",
+   "doi": "10.1007/s004100000156",
+   "ref": null,
+   "code": "(s, T) => { const c = s.Cpx.cat, crn = c.Cr / (c.Cr + c.Al), a = c.Cr - 0.81 * crn * c.Na; return -T / 126.9 * ln(pos(a)) + 15.483 * ln(crn / T) + T / 71.38 + 107.8; }"
+  },
+  {
+   "id": "T_NimisTaylor2000",
+   "name": "Nimis & Taylor (2000) enstatite-in-Cpx",
+   "system": "cpx_only",
+   "kind": "T",
+   "src": "Published",
+   "see": "±30 °C",
+   "range": "Cr-diopside (> 0.5 wt% Cr2O3) coexisting with garnet in peridotite; 850–1500 °C, 0–60 kbar",
+   "doi": "10.1007/s004100000156",
+   "ref": null,
+   "code": "(s, P) => { const c = s.Cpx.cat; return (23166 + 39.28 * P) / (13.25 + 15.35 * c.Ti + 4.50 * c.Fe - 1.55 * (c.Al + c.Cr - c.Na) + ln(aEnNT(c)) ** 2); }"
+  },
+  {
+   "id": "P_NickelGreen1985",
+   "name": "Nickel & Green (1985) eq. 5",
+   "system": "grt_opx",
+   "kind": "P",
+   "src": "Published",
+   "see": "±1.6 kbar",
+   "range": "Garnet lherzolite (Cr-bearing systems); calibrated 900–1500 °C, 16–75 kbar",
+   "doi": "10.1016/0012-821X(85)90043-3",
+   "ref": null,
+   "code": "(s, T) => { const o = s.Opx.cat, g = s.Grt.cat, gx = g.Ca + g.Mg + g.Fe + g.Mn;\n      const al = (o.Al - o.Cr - 2 * o.Ti + o.Na) / 2, m1 = 1 - al - o.Cr - o.Ti, m2 = 1 - o.Ca - o.Na - o.Mn, mg = o.Mg / (o.Mg + o.Fe);\n      const xCa = g.Ca / gx, xFe = g.Fe / gx, xAl = g.Al / (g.Al + g.Cr), xCr = g.Cr / (g.Al + g.Cr), mgM1 = mg * m1, feM1 = (1 - mg) * m1;\n      const KD = ((1 - xCa) ** 3 * xAl ** 2) / (m1 * m2 ** 2 * al);\n      return (-1.987 * T * ln(KD) - 9000 * xCa ** 2 - 3400 * (2 * xCr ** 2 - mgM1 * o.Cr) - xCa * xCr * (90853 - 52.1 * T) - 7590 * xFe * xCa + 5157 * mgM1 * feM1 + 6047 - 3.23 * T)\n        / -(183.3 + 178.98 * al * (1 - al)); }"
+  },
+  {
+   "id": "H_Waters2015",
+   "name": "Waters & Lange (2015) hygrometer",
+   "system": "plag_liq",
+   "kind": "H2O",
+   "src": "Published",
+   "see": "±0.35 wt%",
+   "range": "Metaluminous to alkaline melts, 45–80 wt% SiO2, An17–95, 750–1244 °C, to 350 MPa; Fe as FeO",
+   "doi": "10.2138/am-2015-5232",
+   "ref": null,
+   "code": "(s, T, P) => H_Waters2015(s, T, P || 0)"
   },
   {
    "id": "H_Masotta2019",
@@ -1531,7 +1640,7 @@
    "range": "Natural silicate melts, 1200–1630 °C; requires measured Fe3+/ΣFe; ΔFMQ uses the FMQ buffer of Frost (1991)",
    "doi": "10.1007/BF00307328",
    "ref": null,
-   "code": "(s, T, P) => {\r\n      const f = num(s.raw.Liq.Fe3Fet), x = s.Liq.mfAll, Pa = (P || 0) * 1e8, T0 = 1673;\r\n      if (!(f > 0 && f < 1)) return NaN;\r\n      const rest = 1.1492e4 / T - 6.675 - 2.243 * x.Al2O3 - 1.828 * x.FeOt + 3.201 * x.CaO + 5.854 * x.Na2O + 6.215 * x.K2O\r\n        - 3.36 * (1 - T0 / T - ln(T / T0)) - 7.01e-7 * Pa / T - 1.54e-10 * (T - T0) * Pa / T + 3.85e-17 * Pa * Pa / T;\r\n      const logfO2 = (ln(f / (2 * (1 - f))) - rest) / 0.196 / Math.LN10; // X_Fe2O3/X_FeO = f/[2(1 − f)]\r\n      return logfO2 - (-25096.3 / T + 8.735 + 0.110 * ((P || 0) * 1000 - 1) / T);\r\n    }"
+   "code": "(s, T, P) => {\n      const f = num(s.raw.Liq.Fe3Fet), x = s.Liq.mfAll, Pa = (P || 0) * 1e8, T0 = 1673;\n      if (!(f > 0 && f < 1)) return NaN;\n      const rest = 1.1492e4 / T - 6.675 - 2.243 * x.Al2O3 - 1.828 * x.FeOt + 3.201 * x.CaO + 5.854 * x.Na2O + 6.215 * x.K2O\n        - 3.36 * (1 - T0 / T - ln(T / T0)) - 7.01e-7 * Pa / T - 1.54e-10 * (T - T0) * Pa / T + 3.85e-17 * Pa * Pa / T;\n      const logfO2 = (ln(f / (2 * (1 - f))) - rest) / 0.196 / Math.LN10; // X_Fe2O3/X_FeO = f/[2(1 − f)]\n      return logfO2 - (-25096.3 / T + 8.735 + 0.110 * ((P || 0) * 1000 - 1) / T);\n    }"
   },
   {
    "id": "T_Ryan1996",

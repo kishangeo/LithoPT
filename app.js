@@ -23,15 +23,15 @@
     Ol: "Olivine", Pl: "Plagioclase", Kfs: "Alkali feldspar", Amp: "Amphibole", Sp: "Spinel", Trace: "Trace-element data" };
   const PHASE_FIELDS = (ph) => ph === "Trace"
     ? ["Ti_zrc", "Zr_rt", "Zr_ttn", "Ti_qz", "Ti_bt_apfu", "XMg_bt", "aTiO2", "aSiO2"]
-    : ph === "Liq" ? L.LIQUID_OXIDES.concat(["H2O", "Fe3Fet", "Zr_ppm"]) : ph === "Grt" ? L.MINERAL_OXIDES.concat(["Ni_ppm"]) : L.MINERAL_OXIDES;
+    : ph === "Liq" ? L.LIQUID_OXIDES.concat(["H2O", "Fe3Fet", "Zr_ppm", "Ni_ppm"]) : ph === "Grt" ? L.MINERAL_OXIDES.concat(["Ni_ppm"]) : ph === "Ol" ? L.MINERAL_OXIDES.concat(["NiO"]) : L.MINERAL_OXIDES;
   const FIELD_LABEL = { Ti_zrc: "Ti in zircon (ppm)", Zr_rt: "Zr in rutile (ppm)", Zr_ttn: "Zr in titanite (ppm)", Ti_qz: "Ti in quartz (ppm)",
     Ti_bt_apfu: "Ti in biotite (apfu, 22 O)", XMg_bt: "X_Mg biotite", aTiO2: "a(TiO2)", aSiO2: "a(SiO2)", Zr_ppm: "Zr (ppm)",
     H2O: "H₂O (wt%)", Fe3Fet: "Fe³⁺/ΣFe", Ni_ppm: "Ni (ppm)" };
   // extra (non-oxide) fields are only shown where an equation of the selected system uses them
-  const FIELD_SYSTEMS = { Zr_ppm: ["liq_only"], Fe3Fet: ["liq_only", "ol_liq", "cpx_liq", "opx_liq"], Ni_ppm: ["grt_only"] };
+  const FIELD_SYSTEMS = { Zr_ppm: ["liq_only"], Fe3Fet: ["liq_only", "ol_liq", "cpx_liq", "opx_liq"], Ni_ppm: ["grt_only", "ol_liq"], NiO: ["ol_liq"] };
   const TRACE_DEFAULTS = { aTiO2: 1, aSiO2: 1 };
   const SYSTEM_GROUPS = [
-    ["Metamorphic rocks", ["grt_bt", "gasp", "grt_cpx", "grt_opx"]],
+    ["Metamorphic rocks", ["grt_bt", "gasp", "grt_cpx", "grt_opx", "amp_plag"]],
     ["Mantle rocks", ["two_px", "ol_sp", "grt_only"]],
     ["Magmas: mineral + melt", ["cpx_liq", "opx_liq", "ol_liq", "amp_liq", "plag_liq", "kfs_liq"]],
     ["Magmas: minerals only", ["cpx_only", "opx_only", "amp_only", "two_fsp"]],
@@ -71,6 +71,12 @@
       Amp: { SiO2: 40.57, TiO2: 2.45, Al2O3: 12.82, FeOt: 13.11, MnO: 0.26, MgO: 13.02, CaO: 11.63, Na2O: 2.2, K2O: 0.92 },
       Liq: { SiO2: 62.317, TiO2: 0.593, Al2O3: 17.015, FeOt: 5.579, MnO: 0.147, MgO: 1.494, CaO: 5.199, Na2O: 3.8, K2O: 3.84, P2O5: 0.321, H2O: 5 } },
       pt: ["T_Put2016_eq9", "P_Put2016_eq7a"] },
+    ampPlag: { label: "Granodiorite hornblende + plagioclase, Yerington (Mutch et al., 2016, Table 11)", system: "amp_plag", P: 1.4, T: 680, sample: {
+      Amp: { SiO2: 49.17, TiO2: 0.57, Al2O3: 4.99, FeOt: 13.27, MnO: 0.45, MgO: 14.0, CaO: 12.25, Na2O: 0.73, K2O: 0.45 },
+      Pl: { SiO2: 61.28, Al2O3: 24.47, CaO: 5.89, Na2O: 8.37 } } },
+    olNi: { label: "Olivine + basaltic melt with Ni, 1 bar, 1225 °C (Pu et al., 2021, run 22)", system: "ol_liq", P: 0.001, T: 1225, sample: {
+      Ol: { SiO2: 41.25, Al2O3: 0.09, Cr2O3: 0.06, FeOt: 10.98, MnO: 0.17, MgO: 46.7, CaO: 0.22, NiO: 0.52 },
+      Liq: { SiO2: 52.29, TiO2: 0.76, Al2O3: 17.53, FeOt: 7.47, MnO: 0.13, MgO: 9.0, CaO: 8.72, Na2O: 3.34, K2O: 0.63, P2O5: 0.13, Ni_ppm: 283 } } },
     mantleGrt: { label: "Mantle garnet xenocryst: Ni-in-garnet (illustrative)", system: "grt_only", P: 40, T: 1000, sample: {
       Grt: { SiO2: 41.9, TiO2: 0.1, Al2O3: 22.1, Cr2O3: 2.2, FeOt: 7.4, MnO: 0.35, MgO: 20.6, CaO: 5.1, Na2O: 0.03, Ni_ppm: 60 } } },
     granite: { label: "Granitic melt: zircon and apatite saturation (illustrative)", system: "liq_only", P: 2, T: 800, sample: {
