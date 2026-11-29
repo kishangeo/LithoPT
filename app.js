@@ -33,7 +33,7 @@
   const SYSTEM_GROUPS = [
     ["Metamorphic rocks", ["grt_bt", "gasp", "grt_cpx", "grt_opx"]],
     ["Mantle rocks", ["two_px", "ol_sp", "grt_only"]],
-    ["Magmas: mineral + melt", ["cpx_liq", "opx_liq", "ol_liq", "plag_liq", "kfs_liq"]],
+    ["Magmas: mineral + melt", ["cpx_liq", "opx_liq", "ol_liq", "amp_liq", "plag_liq", "kfs_liq"]],
     ["Magmas: minerals only", ["cpx_only", "opx_only", "amp_only", "two_fsp"]],
     ["Melt and accessory minerals", ["liq_only", "trace"]]];
 
@@ -67,6 +67,10 @@
     amphibole: { label: "Arc-magma amphibole (Putirka, 2016, worked example)", system: "amp_only", P: 5, T: 950, sample: {
       Amp: { SiO2: 40.57, TiO2: 2.45, Al2O3: 12.82, FeOt: 13.11, MnO: 0.26, MgO: 13.02, CaO: 11.63, Na2O: 2.2, K2O: 0.92 } },
       pt: ["T_Put2016_eq6", "P_Ridolfi2012_1b"] },
+    ampLiq: { label: "Merapi amphibole + melt (Putirka, 2016, Table 4c)", system: "amp_liq", P: 6, T: 960, sample: {
+      Amp: { SiO2: 40.57, TiO2: 2.45, Al2O3: 12.82, FeOt: 13.11, MnO: 0.26, MgO: 13.02, CaO: 11.63, Na2O: 2.2, K2O: 0.92 },
+      Liq: { SiO2: 62.317, TiO2: 0.593, Al2O3: 17.015, FeOt: 5.579, MnO: 0.147, MgO: 1.494, CaO: 5.199, Na2O: 3.8, K2O: 3.84, P2O5: 0.321, H2O: 5 } },
+      pt: ["T_Put2016_eq9", "P_Put2016_eq7a"] },
     mantleGrt: { label: "Mantle garnet xenocryst: Ni-in-garnet (illustrative)", system: "grt_only", P: 40, T: 1000, sample: {
       Grt: { SiO2: 41.9, TiO2: 0.1, Al2O3: 22.1, Cr2O3: 2.2, FeOt: 7.4, MnO: 0.35, MgO: 20.6, CaO: 5.1, Na2O: 0.03, Ni_ppm: 60 } } },
     granite: { label: "Granitic melt: zircon and apatite saturation (illustrative)", system: "liq_only", P: 2, T: 800, sample: {
@@ -125,6 +129,7 @@
     $("condT").addEventListener("input", () => { state.T = readNum("condT"); compute(); });
   }
 
+  const depthOpt = () => ({ h1: readNum("depthH1") ?? 15, rho2: readNum("depthRho2") || 2900 });
   function renderSystemOptions() {
     const box = $("systemOptions");
     box.textContent = "";
@@ -143,6 +148,11 @@
       const inp = el("input", { type: "number", class: "text-input", step: "100", min: "1", value: String(state.opt.niOl ?? 3000) });
       inp.addEventListener("input", () => { state.opt.niOl = parseFloat(inp.value) || 3000; compute(); });
       box.appendChild(el("div", { class: "form-group" }, [el("label", { text: "Ni in coexisting olivine (ppm), for Canil (1999) and Sudholz et al. (2021)" }), inp]));
+    }
+    if (state.system === "cpx_only") {
+      const inp = el("input", { type: "number", class: "text-input", step: "0.1", min: "0", value: String(state.opt.meltH2O ?? 0) });
+      inp.addEventListener("input", () => { state.opt.meltH2O = Math.max(0, parseFloat(inp.value) || 0); compute(); });
+      box.appendChild(el("div", { class: "form-group" }, [el("label", { text: "H₂O in the coexisting melt (wt%), for Wang et al. (2021) eq. 2" }), inp]));
     }
     if (state.system === "grt_cpx") {
       const sel = el("select", { class: "select-input" }, [el("option", { value: "total", text: "All Fe in Cpx as Fe2+" }), el("option", { value: "lindsley", text: "Cpx Fe3+ by charge balance (Lindsley, 1983)" })]);
@@ -255,7 +265,7 @@
 
     const tests = $("eqTests");
     tests.textContent = "";
-    const list = s ? L.equilibriumTests(s) : [];
+    const list = s ? L.equilibriumTests(s, { T_K: (state.T ?? 0) + 273.15, P_kbar: state.P ?? 0 }) : [];
     if (!list.length) tests.textContent = "None of the equations for the entered phases defines an equilibrium test.";
     for (const t of list) tests.appendChild(el("div", { class: "eq-row" }, [el("span", { class: "badge " + (t.pass ? "badge-success" : "badge-danger"), text: t.pass ? "pass" : "fail" }), ` ${t.name}: ${fmt(t.value, 3)} (accepted ${t.lo}–${t.hi})`]));
 
@@ -335,7 +345,7 @@
       kpi("kpi-P", "Pressure", det.P_kbar, 2, "kbar", hasMc ? `± ${fmt(mc.P_kbar.sd, 2)} kbar (1σ MC)` : eP.name)]));
     row("Deterministic T", `${fmt(det.T_K - 273.15)} °C`);
     row("Deterministic P", `${fmt(det.P_kbar, 2)} kbar`);
-    const dm = $("depthModel").value, depth = L.pressureToDepth(det.P_kbar, dm, readNum("depthRho") || 2700);
+    const dm = $("depthModel").value, depth = L.pressureToDepth(det.P_kbar, dm, readNum("depthRho") || 2700, depthOpt());
     row("Depth", Number.isFinite(depth) ? `${fmt(depth, 1)} km (${L.DEPTH_MODELS[dm].name})` : `outside the range of ${L.DEPTH_MODELS[dm].name}`);
     if (mc && mc.T_C) {
       row("Monte Carlo T (median, 16–84 %)", `${fmt(mc.T_C.median)} °C (${fmt(mc.T_C.p16)}–${fmt(mc.T_C.p84)})`);
@@ -686,7 +696,7 @@
         const unit = e.kind === "T" ? "T_C" : e.kind === "P" ? "P_kbar" : e.kind === "H2O" ? "H2O_wt" : "dFMQ";
         out[`${e.id} [${unit}]`] = Number.isFinite(v) && L.plausible(e.id, v) ? +(e.kind === "T" ? v - 273.15 : v).toFixed(3) : "";
       }
-      for (const t of L.equilibriumTests(s)) out[t.name] = `${t.value.toFixed(3)} (${t.pass ? "pass" : "fail"})`;
+      for (const t of L.equilibriumTests(s, { T_K: meta.T_C + 273.15, P_kbar: meta.P_kbar })) out[t.name] = `${t.value.toFixed(3)} (${t.pass ? "pass" : "fail"})`;
       batchRows.push(out);
     }
     const st = $("batchStatus");
@@ -1045,7 +1055,7 @@
     for (const r of lastRows) lines.push(`• ${r.e.name}: ${r.txt}${r.note ? ` (${r.note})` : ` (SEE ${r.e.see}${r.a ? `; ${r.a.status}` : ""})`}`);
     const t = lastPt && lastPt.det.converged ? lastPt : null;
     if (t) {
-      const dm = $("depthModel").value, z = L.pressureToDepth(t.det.P_kbar, dm, readNum("depthRho") || 2700);
+      const dm = $("depthModel").value, z = L.pressureToDepth(t.det.P_kbar, dm, readNum("depthRho") || 2700, depthOpt());
       lines.push("", `P–T solution, ${L.EQ[t.tId].name} + ${L.EQ[t.pId].name}: ${fmt(t.det.T_K - 273.15)} °C, ${fmt(t.det.P_kbar, 2)} kbar${Number.isFinite(z) ? `, ≈ ${fmt(z, 1)} km` : ""}${t.sig !== sig() ? " (inputs changed since this solution)" : ""}`);
       if (t.mc && t.mc.T_C) lines.push(`Monte Carlo (N = ${t.mc.N}): T ${fmt(t.mc.T_C.median)} ± ${fmt(t.mc.T_C.sd)} °C, P ${fmt(t.mc.P_kbar.median, 2)} ± ${fmt(t.mc.P_kbar.sd, 2)} kbar, ρ = ${fmt(t.mc.rho, 3)}`);
     }
@@ -1307,6 +1317,7 @@
     // options come from untrusted links/files: accept only known keys with the expected type
     const o = obj.opt && typeof obj.opt === "object" ? obj.opt : {}, opt = { gammaGrs: 1, gammaAn: 1, cpxFe2: "total" };
     for (const k of ["gammaGrs", "gammaAn", "niOl"]) if (Number.isFinite(o[k]) && o[k] > 0) opt[k] = o[k];
+    if (Number.isFinite(o.meltH2O) && o.meltH2O >= 0 && o.meltH2O <= 20) opt.meltH2O = o.meltH2O;
     if (o.cpxFe2 === "lindsley") opt.cpxFe2 = "lindsley";
     if (o.feMode && typeof o.feMode === "object") for (const [ph, m] of Object.entries(o.feMode)) {
       if (!(ph in L.FE3_PHASES) || !m) continue;
@@ -1389,6 +1400,7 @@
     $("runPtBtn").addEventListener("click", () => busy($("runPtBtn"), runPt));
     $("runEnsBtn").addEventListener("click", () => busy($("runEnsBtn"), runEnsemble));
     for (const [k, m] of Object.entries(L.DEPTH_MODELS)) $("depthModel").appendChild(el("option", { value: k, text: m.name }));
+    $("depthModel").addEventListener("change", () => { $("depthLayer").hidden = $("depthModel").value !== "two_layer"; });
     for (const [k, sys] of Object.entries(L.SYSTEMS)) $("ensSystems").appendChild(el("option", { value: k, text: sys.name }));
     $("exportPngBtn").addEventListener("click", () => { const a = el("a", { href: $("ptCanvas").toDataURL("image/png"), download: "LithoPT_PT.png" }); document.body.appendChild(a); a.click(); a.remove(); });
     initDialogs(); initShare(); initFeedback(); initManual(); initGlossary();

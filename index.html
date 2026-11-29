@@ -222,7 +222,11 @@
               </details>
               <div class="grid-2col compact-grid cond-grid">
                 <div class="form-group"><label for="depthModel">Pressure → depth</label><select id="depthModel" class="select-input"></select></div>
-                <div class="form-group"><label for="depthRho">Density (constant model)</label><div class="input-unit"><input type="number" inputmode="decimal" id="depthRho" class="text-input" value="2700" step="50"><span>kg/m³</span></div></div>
+                <div class="form-group"><label for="depthRho">Density (upper layer if two-layer)</label><div class="input-unit"><input type="number" inputmode="decimal" id="depthRho" class="text-input" value="2700" step="50"><span>kg/m³</span></div></div>
+              </div>
+              <div id="depthLayer" class="grid-2col compact-grid cond-grid" hidden>
+                <div class="form-group"><label for="depthH1">Upper-layer thickness</label><div class="input-unit"><input type="number" inputmode="decimal" id="depthH1" class="text-input" value="15" step="1" min="0"><span>km</span></div></div>
+                <div class="form-group"><label for="depthRho2">Lower-layer density</label><div class="input-unit"><input type="number" inputmode="decimal" id="depthRho2" class="text-input" value="2900" step="50"><span>kg/m³</span></div></div>
               </div>
               <button id="runPtBtn" class="btn btn-primary btn-block btn-lg"><svg class="ico"><use href="#i-play"/></svg><span>Solve P–T</span></button>
               <p id="ptStale" class="form-hint" role="status" hidden><strong>Inputs changed since this solution.</strong> Click Solve P–T to refresh it.</p>

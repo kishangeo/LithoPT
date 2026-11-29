@@ -10,7 +10,7 @@ Browser-based thermobarometry with source-verified equations, calibration-domain
 
 LithoPT is an open-source thermobarometry program that runs entirely in the web browser. It takes oxide analyses (wt%) of coexisting phases and computes:
 
-- temperatures, pressures, melt water contents and oxygen fugacity from 109 published equations in 18 equilibrium systems: mineral–mineral exchange and net-transfer equilibria (garnet–biotite, garnet–pyroxene, GASP, two-pyroxene, olivine–spinel), mineral–melt and melt-only equations (clinopyroxene, orthopyroxene, olivine, plagioclase, alkali feldspar), amphibole thermobarometers, two-feldspar, trace-element and Ni-in-garnet thermometers;
+- temperatures, pressures, melt water contents and oxygen fugacity from 114 published equations in 19 equilibrium systems: mineral–mineral exchange and net-transfer equilibria (garnet–biotite, garnet–pyroxene, GASP, two-pyroxene, olivine–spinel), mineral–melt and melt-only equations (clinopyroxene, orthopyroxene, olivine, amphibole, plagioclase, alkali feldspar), amphibole thermobarometers, two-feldspar, trace-element and Ni-in-garnet thermometers;
 - Fe–Mg equilibrium tests for mineral–melt pairs and a calibration-domain check that flags analyses unlike an equation's calibration data;
 - intersections of any compatible thermometer–barometer pair;
 - model-choice uncertainty from all compatible thermometer × barometer pairs;
@@ -48,6 +48,14 @@ The calibration-domain check (shrinkage Mahalanobis D² of an analysis from an e
 4. Open *P–T & Monte Carlo*, pick one thermometer and one barometer, and press *Solve P–T* for the intersection and its correlated uncertainty. *Run model ensemble* solves all compatible pairs.
 5. *Share* gives a link that reproduces the calculation exactly, and the list of papers to cite.
 6. *Interpretation report* (below the results in either tab) explains the result in words and downloads it as Markdown or prints it to PDF.
+
+### New in 4.4
+
+- **Wang et al. (2021) eq. 2**: clinopyroxene-only thermometer, so clinopyroxene-only samples can be solved for P and T with Wang eq. 1; melt H₂O is set under the system options.
+- **Two-layer crust** for pressure-to-depth conversion: upper-layer density and thickness, lower-layer density.
+- **Clinopyroxene–liquid component tests**: measured EnFs and CaTs compared with those predicted by Putirka (1999) at the current P–T.
+- **Amphibole–liquid** system (Putirka, 2016): barometers 7a and 7b, Na–K thermometer eq. 9 and the Fe–Mg K_D test; built-in Merapi example reproduces the paper's Table 4c.
+- **Mutch et al. (2016)** Al-in-hornblende barometer for granitoids.
 
 ### New in 4.3
 
@@ -131,7 +139,7 @@ Columns LithoPT doesn't recognise are listed back to you rather than guessed. A 
 
 ## Citing
 
-> Tiwari, K. (2026). LithoPT: browser-based thermobarometry with calibration-domain diagnostics and model-choice uncertainty (Version v4.3.2) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24341232
+> Tiwari, K. (2026). LithoPT: browser-based thermobarometry with calibration-domain diagnostics and model-choice uncertainty (Version v4.4.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24341232
 
 Cite LithoPT **and** the original publication of every equation you use. The *Equations & references* tab lists each one with its DOI, and the Share dialog builds the citation list for your calculation.
 

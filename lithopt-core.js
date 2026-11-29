@@ -1,5 +1,5 @@
 /**
- * LithoPT core engine v4.3.2
+ * LithoPT core engine v4.4.0
  * Author: Kishan Tiwari <kishantiwari@iitkgp.ac.in>
  *
  * Pure, DOM-free calculation library: stoichiometry, mineral components, thermobarometric
@@ -19,7 +19,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const VERSION = "4.3.2";
+  const VERSION = "4.4.0";
   const R = 8.314462618; // J mol⁻¹ K⁻¹ (CODATA 2018)
   const ln = Math.log, log10 = Math.log10;
 
@@ -179,6 +179,7 @@
     kfs_liq: { name: "Alkali feldspar–liquid", phases: ["Kfs", "Liq"] },
     two_fsp: { name: "Two-feldspar", phases: ["Pl", "Kfs"] },
     amp_only: { name: "Amphibole-only", phases: ["Amp"] },
+    amp_liq: { name: "Amphibole–liquid", phases: ["Amp", "Liq"] },
     grt_only: { name: "Garnet-only (mantle xenocrysts: Ni)", phases: ["Grt"] }
   };
   /** Calcic amphibole on 13 cations, Si + Ti + Al + Cr + Fe + Mn + Mg = 13 (Leake et al., 1997), as used by Ridolfi & Renzulli (2012). */
@@ -516,6 +517,9 @@
   add("P_Schmidt1992", "amp_only", "P", "Schmidt (1992)", "10.1007/BF00310745", "±0.6 kbar", AL_HBL, (s) => -3.01 + 4.76 * alT(s));
   add("P_Anderson1995", "amp_only", "P", "Anderson & Smith (1995)", "10.2138/am-1995-5-614", "±0.6 kbar", AL_HBL + "; T-corrected",
     (s, T) => { const a = alT(s), dT = T - K - 675; return 4.76 * a - 3.01 - (dT / 85) * (0.530 * a + 0.005294 * dT); });
+  add("P_Mutch2016", "amp_only", "P", "Mutch et al. (2016)", "10.1007/s00410-016-1298-9", "±16 % relative", "Granitoids with amp + pl (An15–80) + bt + qz + kfs + ilm/ttn + mag + ap; mean rim compositions next to plagioclase at 725 ± 75 °C; 0.8–10 kbar; Al_tot on 13 cations",
+    // Al_tot on 13 cations (Ca, Na, K excluded) reproduces the authors' Holland & Blundy (1994)-based values of Table 11 to ≤ 0.002 apfu.
+    (s) => { const a = s.Amp.c13.Al; return 0.5 + 0.331 * a + 0.995 * a * a; });
   // ---- Ridolfi et al. (2010) eq. 4: P(MPa) = 19.209·exp(1.438·Al_T), Al_T on 13 cations
   add("P_Ridolfi2010", "amp_only", "P", "Ridolfi et al. (2010) eq. 4", "10.1007/s00410-009-0465-7", "±14 %", "Calc-alkaline volcanic amphibole, Al# ≤ 0.21, 130–1000 MPa; ±14 % below 450 MPa, up to 33 % at 1 GPa",
     (s) => 19.209 * Math.exp(1.438 * s.Amp.c13.Al) / 100);
@@ -526,6 +530,19 @@
   add("T_Put2016_eq6", "amp_only", "T", "Putirka (2016) eq. 6", P16, "±30 °C", "Igneous amphibole; cations per 23 O",
     (s, P) => { const c = s.Amp.c23; return 1687 - 118.7 * c.Si + 131.56 * c.Ti - 71.41 * c.Fe + 86.13 * c.Na + 22.44 * (P / 10) + K; });
   add("T_Put2016_SiHbl", "amp_only", "T", "Putirka (2016) Si-in-hornblende", P16, "±44 °C", "Illustrative single-variable model, not recommended by its author; Si per 23 O", (s) => 1977 - 165 * s.Amp.c23.Si + K);
+  // ---- Putirka (2016) amphibole–liquid. Melt terms are hydrous mole fractions over SiO2, TiO2, Al2O3, FeOt, MnO, MgO, CaO,
+  //      Na2O, K2O, P2O5 and H2O (Table 4c); amphibole cations on 23 O with total Fe as FeO; D_i = cation(Amp) / X_oxide(liq).
+  const hmf = (s) => { const r = s.raw.Liq, m = {}; let t = 0;
+    for (const o of ["SiO2", "TiO2", "Al2O3", "FeOt", "MnO", "MgO", "CaO", "Na2O", "K2O", "P2O5", "H2O"]) { m[o] = num(r[o]) / (o === "H2O" ? 2 * 1.008 + ATOMIC_WEIGHT.O : OX[o].mw); t += m[o]; }
+    for (const o in m) m[o] /= t; return m; };
+  const AL16 = "Calcic amphibole + melt; melt H2O in wt%; not for Mg–Fe–Mn–Li amphiboles";
+  // Eq. 4b is omitted: as printed it gives 652 °C for the worked example of Table 4c, where the paper reports 927 °C.
+  add("T_Put2016_eq9", "amp_liq", "T", "Putirka (2016) eq. 9", P16, "±39 °C", AL16 + "; Na–K exchange with Na and K on 23 O",
+    (s) => { const x = hmf(s), a = s.Amp.c23; return 10073.55 / (9.75 + 0.934 * a.Si - 1.454 * a.Ti - 0.882 * a.Mg - 1.123 * a.Na - 0.322 * ln(x.FeOt) - 0.15 * ln((a.K / a.Na) / (x.K2O / x.Na2O)) - 0.759 * ln(a.Al / x.Al2O3)) + K; });
+  add("P_Put2016_eq7a", "amp_liq", "P", "Putirka (2016) eq. 7a", P16, "±1.6 kbar", AL16 + "; preferred; P rises ~0.4 kbar per wt% H2O",
+    (s) => { const x = hmf(s), a = s.Amp.c23; return -30.93 - 42.74 * ln(a.Al / x.Al2O3) - 42.16 * ln(x.Al2O3) + 633 * x.P2O5 + 12.64 * x.H2O + 24.57 * a.Al + 18.6 * a.K + 4.0 * ln(a.Na / x.Na2O); });
+  add("P_Put2016_eq7b", "amp_liq", "P", "Putirka (2016) eq. 7b", P16, "±1.7 kbar", AL16 + "; may be more precise at low T; systematic error > 10 kbar",
+    (s) => { const x = hmf(s), a = s.Amp.c23; return -64.79 - 6.064 * ln(a.Al / x.Al2O3) + 61.75 * x.SiO2 + 682 * x.P2O5 - 101.9 * x.CaO + 7.85 * a.Al - 46.46 * ln(x.SiO2) - 4.81 * ln(x.Na2O + x.K2O); });
 
   // ---- Clinopyroxene–liquid and clinopyroxene-only ----
   add("P_Put2003", "cpx_liq", "P", "Putirka et al. (2003) model A", "10.2138/am-2003-1017", "±1.7 kbar", "Mafic to evolved, hydrous and anhydrous melts; 1 bar–40 kbar (±4 kbar over the full range)",
@@ -540,6 +557,11 @@
     // Coefficients from the authors' calculation sheet (Supplement, Table S2). The paper (Table 2) prints the intercept as 23.00; the
     // sheet uses 25.0019, which reproduces the 559 calibration experiments of Table S1 without bias (RMSE 1.59 kbar; 23.00 gives −1.9 kbar).
     (s) => { const c = s.Cpx.cat, a = s.Cpx.P.AlVI, nlt = 1.4844 * a / (1.4844 * a + 7.7408 * c.Ti + 1.1675 * c.Cr + 1.0604 * c.Fe + 0.0387 * c.Mn - 0.0628 * c.Mg); return -7.9509 * nlt * ln(a) + 0.6492 * c.Si - 5.9522 * c.Fe - 11.1942 * c.Mg - 24.2802 * c.Ca + 108.663 * c.Na + 25.0019; });
+  add("T_Wang2021_eq2", "cpx_only", "T", "Wang et al. (2021) eq. 2", "10.5194/ejm-33-621-2021", "±36.6 °C", "Mafic to intermediate melts (< 60 wt% SiO2), 1 bar–12 kbar; needs melt H2O (wt%), set under the system options; P-independent",
+    // Coefficients from the authors' calculation sheet (Supplement, Table S2, column S); Table 2 prints them ÷ 100 to two decimals.
+    // Fe2+ = Fe − Fe3+, with Fe3+ = Na + Al(IV) − Al(VI) − 2Ti − Cr unclamped, as in the sheet.
+    (s, P, opt) => { const c = s.Cpx.cat, p = s.Cpx.P, a = p.AlVI, nlt = 1.4844 * a / (1.4844 * a + 7.7408 * c.Ti + 1.1675 * c.Cr + 1.0604 * c.Fe + 0.0387 * c.Mn - 0.0628 * c.Mg), h = (opt && opt.meltH2O) || 0;
+      return 312.4395 * nlt + 230.5194 * c.Ti - 568.698 * c.Al - 3212 * c.Mn - 476.386 * c.Mg - 710.883 * c.Ca - 651.019 * (c.Fe - p.Fe3) - 23.384 * h + 2321.929 + K; });
 
   // ---- Two pyroxenes: ideal two-site activities of Wood & Banno (1973, eqs 24–25): Ca, Na, Mn on M2; Al(VI), Cr, Ti (and Fe3+,
   //      from charge balance, Papike et al., 1974, limited to 0–Fe) on M1; Mg and Fe2+ distributed randomly over the remaining sites.
@@ -651,13 +673,27 @@
    * olivine–liquid 0.30 ± 0.03 (Roeder & Emslie, 1970); clinopyroxene–liquid 0.28 ± 0.08; orthopyroxene–liquid
    * 0.4805 − 0.3733·X_Si(liq) ± 0.06; clinopyroxene–orthopyroxene 1.09 ± 0.14. Melt Fe2+ uses Fe3+/ΣFe when entered.
    */
-  function equilibriumTests(s) {
+  /**
+   * With T (and P), also clinopyroxene–liquid component tests of Putirka (1999): EnFs by Table 2 eq. 2.2 (measured DiHd and
+   * EnFs in the mixing term) and CaTs by Table 3 eq. 3.4 (measured DiHd); melt cation fractions, Fm = Fe + Mg, T in K, P in bars.
+   * DiHd is omitted: neither printed form (eqs 2.1, 3.1b) reproduces the experimental database (bias up to +0.49).
+   * ponytail: accepted range = prediction ± 2 SEE of Table 2 (EnFs 0.13, CaTs 0.05; Table 3 gives none); the paper sets no cut-off.
+   */
+  function equilibriumTests(s, cond = {}) {
     const tests = [], add = (name, value, lo, hi) => { if (Number.isFinite(value)) tests.push({ name, value, lo: +lo.toFixed(3), hi: +hi.toFixed(3), pass: value >= lo && value <= hi }); };
     const liqFeMg = s.Liq ? (s.Liq.p.Fe * (1 - Math.min(0.99, num(s.raw.Liq.Fe3Fet)))) / s.Liq.p.Mg : NaN;
     if (s.Ol && s.Liq) add("Ol–liq K_D(Fe–Mg), Roeder & Emslie (1970)", (s.Ol.cat.Fe / s.Ol.cat.Mg) / liqFeMg, 0.27, 0.33);
     if (s.Cpx && s.Liq) add("Cpx–liq K_D(Fe–Mg), Putirka (2008)", (s.Cpx.cat.Fe / s.Cpx.cat.Mg) / liqFeMg, 0.20, 0.36);
     if (s.Opx && s.Liq) { const k = 0.4805 - 0.3733 * s.Liq.p.Si; add("Opx–liq K_D(Fe–Mg), Putirka (2008)", (s.Opx.cat.Fe / s.Opx.cat.Mg) / liqFeMg, k - 0.06, k + 0.06); }
+    if (s.Amp && s.Liq) add("Amp–liq K_D(Fe–Mg), Putirka (2016) eq. 2", (s.Amp.c23.Fe / s.Amp.c23.Mg) / (s.Liq.p.Fe / s.Liq.p.Mg), 0.17, 0.39); // total Fe, as calibrated
     if (s.Cpx && s.Opx) add("Cpx–Opx K_D(Fe–Mg), Putirka (2008)", (s.Cpx.cat.Fe / s.Cpx.cat.Mg) / (s.Opx.cat.Fe / s.Opx.cat.Mg), 0.95, 1.23);
+    const T = cond.T_K, P = (cond.P_kbar || 0) * 1000;
+    if (s.Cpx && s.Liq && T > 0) {
+      const l = s.Liq.p, c = s.Cpx.P, Fm = l.Fe + l.Mg;
+      const comp = (name, obs, lnX, see) => { const x = Math.exp(lnX); add(`Cpx–liq ${name}, Putirka (1999)`, obs, Math.max(0, x - 2 * see), x + 2 * see); };
+      comp("EnFs", c.EnFs, -1.68 + 17000 / T + 9.2 * ln(T / 1670) + 0.02 * P / T - 6.4e-7 * P ** 2 / T + 0.46 * ln(Fm ** 2 * l.Si ** 2) - 2.96e3 * c.EnFs * c.DiHd / T + 0.96 * ln(l.Mg) + 4.8 * ln(l.Si) - 5.3e4 * l.Si * l.Ca / T, 0.13);
+      comp("CaTs", c.CaTs, 2.58 + 0.12 * P / T - 9e-7 * P ** 2 / T + 0.78 * ln(l.Ca * l.Al ** 2 * l.Si) - 4.3e3 * c.DiHd ** 2 / T, 0.05);
+    }
     return tests;
   }
   /** Evaluate one equation. cond: {T_K, P_kbar, opt}. */
@@ -771,8 +807,14 @@
   function plausible(eqId, v) { const r = PLAUSIBLE[EQ[eqId].kind]; return Number.isFinite(v) && v >= r[0] && v <= r[1]; }
 
   /** Pressure (kbar) to depth (km) for a constant density (kg/m³): z = P/(ρg). */
-  const DEPTH_MODELS = { constant: { name: "Constant density", fn: (P, rho = 2700) => (P * 1e8) / (rho * 9.81) / 1000 } };
-  function pressureToDepth(P, model = "constant", rho) { return DEPTH_MODELS[model].fn(P, rho); }
+  // P (kbar) → depth (km) by hydrostatic integration, P = ρgz. Two-layer: upper layer of density rho, thickness opt.h1 (km),
+  // over a lower layer of density opt.rho2.
+  const zConst = (P, rho) => (P * 1e8) / (rho * 9.81) / 1000;
+  const DEPTH_MODELS = {
+    constant: { name: "Constant density", fn: (P, rho = 2700) => zConst(P, rho) },
+    two_layer: { name: "Two-layer crust", fn: (P, rho = 2700, o = {}) => { const h1 = o.h1 ?? 15, P1 = h1 * 1000 * rho * 9.81 / 1e8; return P <= P1 ? zConst(P, rho) : h1 + zConst(P - P1, o.rho2 ?? 2900); } },
+  };
+  function pressureToDepth(P, model = "constant", rho, opt) { return DEPTH_MODELS[model].fn(P, rho, opt); }
 
   // Calibration-domain summaries (mean, precision matrix, D² percentiles of each calibration dataset) are loaded
   // from lithopt-domains.js when present. None are distributed at present.

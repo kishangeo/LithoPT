@@ -1,5 +1,5 @@
 /**
- * LithoPT interpretation report v4.3.2
+ * LithoPT interpretation report v4.4.0
  * Author: Kishan Tiwari <kishantiwari@iitkgp.ac.in>
  *
  * DOM-free: builds a Markdown report from a calculation (and converts that Markdown to HTML for the
@@ -108,12 +108,12 @@
       out.push(flags.length ? "**Stoichiometric flags**\n\n" + flags.map((x) => `- ${x}`).join("\n") : "No stoichiometric flags: totals and cation sums are within the usual ranges.");
     }
     if (sample.Trace && phases.includes("Trace")) out.push("Trace-element inputs: " + Object.entries(sample.Trace).filter(([, v]) => v > 0).map(([k, v]) => `${k} = ${v}`).join(", ") + ".");
-    const tests = L.equilibriumTests(s);
+    const tests = L.equilibriumTests(s, { T_K: Tc + 273.15, P_kbar: P });
     if (tests.length) {
-      out.push("Fe–Mg exchange tests of equilibrium (ranges from Putirka, 2008, and Roeder & Emslie, 1970):", table(["Test", "K_D", "Accepted", "Result"], tests.map((t) => [t.name, f(t.value, 3), `${t.lo}–${t.hi}`, t.pass ? "pass" : "**fail**"])));
-      out.push(tests.every((t) => t.pass) ? "All tests pass. This is necessary but not sufficient evidence of equilibrium: it does not test Al, Na or Ca exchange."
+      out.push(`Tests of equilibrium: Fe–Mg exchange (ranges from Putirka, 2008, and Roeder & Emslie, 1970)${tests.some((t) => /1999/.test(t.name)) ? `; clinopyroxene EnFs and CaTs predicted by Putirka (1999) at ${f(Tc, 0)} °C, ${f(P, 1)} kbar, ± 2 SEE` : ""}:`, table(["Test", "Value", "Accepted", "Result"], tests.map((t) => [t.name, f(t.value, 3), `${t.lo}–${t.hi}`, t.pass ? "pass" : "**fail**"])));
+      out.push(tests.every((t) => t.pass) ? "All tests pass. This is necessary but not sufficient evidence of equilibrium: it does not test every exchange (Na, Ti and DiHd are not tested)."
         : "At least one pair fails. The analysed compositions were probably not in equilibrium with each other: the crystal may be an antecryst or xenocryst, the analysis may be from a zone that did not grow from this melt, or the pair re-equilibrated after the peak. Results from equations that combine these phases should not be used without further evidence.");
-    } else out.push("No Fe–Mg exchange test applies to the phases entered.");
+    } else out.push("No equilibrium test applies to the phases entered.");
 
     // ---- 3. equations
     out.push("## 3. Equations, their basis and calibration domain");

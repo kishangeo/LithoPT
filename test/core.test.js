@@ -240,4 +240,32 @@ near(L.evaluate("T_Montierth1995", L.prepare({ Liq: { SiO2: 51, TiO2: 2.2, Al2O3
   assert.strictEqual(L.limitWarning("P_Ridolfi2010", L.prepare({ Amp: amp })), null, "equations without a stated limit give no warning"); passed++;
 }
 
+{ // 4.4: Wang et al. (2021) eq. 2 against the authors' sheet (Table S2, row 9: Villiger et al. 2007, SV89 → 1252.992 °C)
+  const cpx = { SiO2: 52.45, TiO2: 0.25, Al2O3: 5.08, Cr2O3: 1.02, FeOt: 5.64, MnO: 0.22, MgO: 19.86, CaO: 16.53, Na2O: 0.31, K2O: 0 };
+  assert.ok(Math.abs(L.evaluate("T_Wang2021_eq2", L.prepare({ Cpx: cpx }), { opt: { meltH2O: 0 } }) - 273.15 - 1252.992) < 0.01, "Wang eq. 2 reproduces the sheet"); passed++;
+  // two-layer crust: 15 km at 2700 then 2900 kg/m3; constant model unchanged
+  const P1 = 15e3 * 2700 * 9.81 / 1e8;
+  assert.ok(Math.abs(L.pressureToDepth(P1, "two_layer", 2700, { h1: 15, rho2: 2900 }) - 15) < 1e-9); passed++;
+  assert.ok(Math.abs(L.pressureToDepth(P1 + 2900 * 9.81 * 1e4 / 1e8, "two_layer", 2700, { h1: 15, rho2: 2900 }) - 25) < 1e-9, "10 km of lower layer"); passed++;
+  // Putirka (1999) component tests appear only when T is given
+  const X = { P_kbar: 0.548, T_C: 1000, // Blatter & Carmichael (2001), first experiment of the Neave & Putirka (2017) calibration set
+    Liq: { SiO2: 64.58, TiO2: 0.68, Al2O3: 16.98, FeOt: 3.628798, MnO: 0.06, MgO: 1.65, CaO: 4.25, Na2O: 4.64, K2O: 2.26, Cr2O3: 0.03, P2O5: 0, H2O: 2.53 },
+    Cpx: { SiO2: 51.51, TiO2: 0.7, Al2O3: 2.76, FeOt: 7.5, MnO: 0.2, MgO: 15.73, CaO: 20.49, Na2O: 0.29, K2O: 0, Cr2O3: 0.03 } };
+  const s = L.prepare({ Cpx: X.Cpx, Liq: X.Liq });
+  assert.ok(!L.equilibriumTests(s).some((t) => /1999/.test(t.name))); passed++;
+  assert.strictEqual(L.equilibriumTests(s, { T_K: X.T_C + 273.15, P_kbar: X.P_kbar }).filter((t) => /1999/.test(t.name) && t.pass).length, 2, "an experiment passes EnFs and CaTs"); passed++;
+}
+
+{ // Putirka (2016) amphibole–liquid: worked example of Table 4c (eq. 7a 6.2, 7b 4.3 kbar; eq. 9 963 °C; K_D 0.27)
+  const s = L.prepare({ Amp: { SiO2: 40.57, TiO2: 2.45, Al2O3: 12.82, FeOt: 13.11, MnO: 0.26, MgO: 13.02, CaO: 11.63, Na2O: 2.2, K2O: 0.92 },
+    Liq: { SiO2: 62.317, TiO2: 0.593, Al2O3: 17.015, FeOt: 5.579, MnO: 0.147, MgO: 1.494, CaO: 5.199, Na2O: 3.8, K2O: 3.84, P2O5: 0.321, H2O: 5 } });
+  assert.strictEqual(L.evaluate("P_Put2016_eq7a", s).toFixed(1), "6.2"); passed++;
+  assert.strictEqual(L.evaluate("P_Put2016_eq7b", s).toFixed(1), "4.3"); passed++;
+  assert.strictEqual((L.evaluate("T_Put2016_eq9", s) - 273.15).toFixed(0), "963"); passed++;
+  assert.strictEqual(L.equilibriumTests(s).find((t) => /Amp–liq/.test(t.name)).value.toFixed(2), "0.27"); passed++;
+  // Mutch et al. (2016): Table 11, FY1305, Al_tot 0.719 apfu
+  const a = L.prepare({ Amp: { SiO2: 50.72, TiO2: 0.62, Al2O3: 4.22, FeOt: 11.72, MnO: 0.41, MgO: 15.97, CaO: 12.20, Na2O: 0.95, K2O: 0.44 } });
+  assert.ok(Math.abs(a.Amp.c13.Al - 0.719) < 0.003); passed++;
+}
+
 console.log(`core.test.js: ${passed} assertions passed`);
