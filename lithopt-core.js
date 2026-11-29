@@ -1009,7 +1009,7 @@
 
   const TOTAL_OK = { Bt: [92, 98], Amp: [95, 99.5], Liq: [0, 102] }; // others 98.5–101.5
   const sampleTotal = (c) => MINERAL_OXIDES.concat(["P2O5", "H2O"]).reduce((a, o) => a + num(c[o]), 0);
-  const totalOk = (ph, c) => { const t = sampleTotal(c), r = TOTAL_OK[ph] || [98.5, 101.5]; return t >= r[0] && t <= r[1]; };
+  const totalOk = (ph, c) => { const t = sampleTotal(c) - (ph === "Liq" ? num(c.H2O) : 0), r = TOTAL_OK[ph] || [98.5, 101.5]; return t >= r[0] && t <= r[1]; };
   /**
    * Rank the equations that can be evaluated for a sample. A transparent heuristic, not a substitute for petrography:
    *   phases present and result physically plausible  25

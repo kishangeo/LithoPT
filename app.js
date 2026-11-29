@@ -226,10 +226,10 @@
     const errs = [];
     for (const ph of L.SYSTEMS[state.system].phases) {
       if (ph === "Trace") continue;
-      const total = L.MINERAL_OXIDES.concat(ph === "Liq" ? ["P2O5", "H2O"] : ph === "Ol" ? ["NiO"] : []).reduce((a, o) => a + (state.sample[ph]?.[o] || 0), 0);
+      const total = L.MINERAL_OXIDES.concat(ph === "Liq" ? ["P2O5"] : ph === "Ol" ? ["NiO"] : []).reduce((a, o) => a + (state.sample[ph]?.[o] || 0), 0);
       const b = $(`sum_${ph}`);
       const ok = total > 0 && L.totalOk(ph, state.sample[ph] || {}); // hydrous phases have their own usual range
-      if (b) { b.textContent = `Σ ${total.toFixed(2)}`; b.className = "badge " + (ok ? "badge-success" : total >= 97 && total <= 102 ? "badge-warning" : total > 0 ? "badge-danger" : ""); }
+      if (b) { b.textContent = `Σ ${total.toFixed(2)}${ph === "Liq" ? " anhydrous" : ""}`; b.className = "badge " + (ok ? "badge-success" : total >= 97 && total <= 102 ? "badge-warning" : total > 0 ? "badge-danger" : ""); }
       const cb = $(`cat_${ph}`), basis = L.MINERAL_BASIS[PHASE_LABEL[ph]];
       if (cb) {
         let sf = null; try { sf = total > 0 ? L.structuralFormula(PHASE_LABEL[ph], state.sample[ph]) : null; } catch (e) { sf = null; }
@@ -285,7 +285,7 @@
     strip.append(
       stat("System", [L.SYSTEMS[state.system].name], `${nPh} of ${L.SYSTEMS[state.system].phases.length} phases entered`, null, null, true),
       stat("Evaluated", [String(nOk), el("small", { text: ` / ${eqs.length}` })], "equations with a valid result", eqs.length ? nOk / eqs.length : 0, "var(--accent)"),
-      stat("Calibration domain", [String(nIn), el("small", { text: ` / ${nDom}` })], nDom ? "equations inside their calibration data" : "no domain data for this system", nDom ? nIn / nDom : 0, "var(--ok)"),
+      stat("Calibration domain", nDom ? [String(nIn), el("small", { text: ` / ${nDom}` })] : ["—"],nDom ? "equations inside their calibration data" : "no domain data for this system", nDom ? nIn / nDom : null, "var(--ok)"),
       stat("Equilibrium tests", list.length ? [String(nPass), el("small", { text: ` / ${list.length}` })] : ["—"], list.length ? "tests passed" : "no applicable pair", list.length ? nPass / list.length : null, list.length && nPass < list.length ? "var(--warn)" : "var(--ok)"));
 
     const comp = $("componentSummary");
@@ -457,9 +457,9 @@
       const kbarPerKm = ((readNum("depthRho") || 2700) * 9.81) / 1e5;
       ctx.font = `${11 * zf}px ${FONT}`; ctx.lineWidth = 1; ctx.setLineDash([2, 4]);
       for (const G of [10, 20, 35]) {
-        const slope = kbarPerKm / G, tB = Math.min(x1, y1 / slope);
+        const slope = kbarPerKm / G, tA = Math.max(x0, y0 / slope); // label at the lower-left end, clear of the legend box (top right)
         ctx.strokeStyle = C.mute; ctx.beginPath(); ctx.moveTo(X(x0), Y(slope * x0)); ctx.lineTo(X(x1), Y(slope * x1)); ctx.stroke();
-        if (tB > x0 && slope * tB > y0) { ctx.fillStyle = C.mute; ctx.textAlign = "right"; ctx.fillText(`${G} °C/km`, X(tB) - 6, Y(slope * tB) + 14); ctx.textAlign = "left"; }
+        if (tA < x1 && slope * tA < y1) { ctx.fillStyle = C.mute; ctx.fillText(`${G} °C/km`, X(tA) + 6, Y(slope * tA) - 6); }
       }
       ctx.setLineDash([]);
     }
