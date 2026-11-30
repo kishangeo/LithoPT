@@ -512,7 +512,7 @@ dialog.modal.closing::backdrop { opacity: 0; transition: opacity 0.18s; }
 .toc-l2 { padding: 0.25rem 0.55rem 0.25rem 0.75rem; font-size: 0.77rem; }
 .toc-l2.current { color: var(--accent) !important; font-weight: 600; }
 #manualToc.searching .toc-group { display: none; }
-.search-hit { padding: 0.5rem 0.55rem !important; border-bottom: 1px dashed var(--border); animation: riseIn 0.3s var(--ease) both; }
+.search-hit { display: block; width: 100%; text-align: left; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 0.5rem 0.55rem !important; border-bottom: 1px dashed var(--border); animation: riseIn 0.3s var(--ease) both; }
 .search-hit small { display: block; font-size: 0.68rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
 .search-hit span { font-size: 0.78rem; line-height: 1.45; }
 mark { background: rgba(251, 191, 36, 0.4); color: inherit; border-radius: 3px; padding: 0 1px; }

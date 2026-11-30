@@ -1232,7 +1232,7 @@
           toc.appendChild(el("div", { class: "toc-group" }, [a, subs.length ? sub : null]));
         }
         toc.addEventListener("click", (ev) => {
-          const a = ev.target.closest("a"); if (!a || a.classList.contains("search-hit")) return; // search hits scroll themselves
+          const a = ev.target.closest("a"); if (!a) return;
           ev.preventDefault(); setToc(false); scrollToEl(document.getElementById(a.getAttribute("href").slice(1)));
         });
         // highlight the section being read
@@ -1272,9 +1272,9 @@
         for (const n of found.slice(0, 40)) {
           const t = n.textContent, i = t.toLowerCase().indexOf(q), from = Math.max(0, i - 40);
           let h = n; while (h && !/^H[234]$/.test(h.tagName)) h = h.previousElementSibling || h.parentElement;
-          const a = el("a", { href: "#", class: "search-hit" }, [el("small", { text: h && h !== n ? h.textContent : "" }),
+          const a = el("button", { type: "button", class: "search-hit" }, [el("small", { text: h && h !== n ? h.textContent : "" }),
             el("span", {}, [(from ? "…" : "") + t.slice(from, i), el("mark", { text: t.slice(i, i + q.length) }), t.slice(i + q.length, i + q.length + 60) + "…"])]);
-          a.addEventListener("click", (e2) => { e2.preventDefault(); scrollToEl(n.closest("tr") || n, "center"); });
+          a.addEventListener("click", () => { setToc(false); scrollToEl(n.closest("tr") || n, "center"); });
           toc.appendChild(a);
         }
       }, 150);
