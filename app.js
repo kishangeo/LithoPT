@@ -197,7 +197,7 @@
           for (const f of keys) state.sample[ph][f] = got[f];
           renderPhaseInputs(); toast(`${keys.length} values pasted into ${PHASE_LABEL[ph]}`);
         };
-        (navigator.clipboard && navigator.clipboard.readText ? navigator.clipboard.readText() : Promise.reject()).then((t) => (t.trim() ? use(t) : pasteDialog("Paste the analysis here", use)), () => pasteDialog("Paste the analysis here", use));
+        pasteDialog("Paste the analysis here", use);
       });
       let feSel = null;
       if (ph in L.FE3_PHASES) { // default = all Fe as Fe2+, the convention of the calibrations
@@ -459,7 +459,7 @@
       for (const G of [10, 20, 35]) {
         const slope = kbarPerKm / G, tA = Math.max(x0, y0 / slope); // label at the lower-left end, clear of the legend box (top right)
         ctx.strokeStyle = C.mute; ctx.beginPath(); ctx.moveTo(X(x0), Y(slope * x0)); ctx.lineTo(X(x1), Y(slope * x1)); ctx.stroke();
-        if (tA < x1 && slope * tA < y1) { ctx.fillStyle = C.mute; ctx.fillText(`${G} °C/km`, X(tA) + 6, Y(slope * tA) - 6); }
+        if (tA < x1 && slope * tA < y1) { const lb = `${G} °C/km`, right = X(tA) + 6 + ctx.measureText(lb).width > X(x1) - 4; ctx.fillStyle = C.mute; ctx.textAlign = right ? "right" : "left"; ctx.fillText(lb, right ? X(tA) - 6 : X(tA) + 6, Y(slope * tA) - 6); ctx.textAlign = "left"; }
       }
       ctx.setLineDash([]);
     }
@@ -1031,7 +1031,7 @@
     };
     return (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(done, () => prompt("Copy this text:", text));
   }
-  // fallback when clipboard reading is refused: prompt() would drop the line breaks of a table
+  // paste box (no clipboard permission prompt); prompt() would drop the line breaks of a table
   function pasteDialog(title, cb) {
     const d = $("pasteDialog"), t = $("pasteText"); $("pasteTitle").textContent = title; t.value = "";
     $("pasteOk").onclick = () => { d.close(); if (t.value.trim()) cb(t.value); };
@@ -1391,9 +1391,9 @@
         ps.value = "";
         nameDialog(v === "__save" ? "Save the current sample as" : "Delete the saved sample named", v === "__save" ? lastSaved : lastSaved || Object.keys(store.get(SAVED, {}))[0] || "", (name) => {
           const all = store.get(SAVED, {});
-          if (v === "__save") { all[name] = snapshot(); toast(`Saved “${name}” in this browser`); }
+          if (v === "__save") { all[name] = snapshot(); lastSaved = name; toast(`Saved “${name}” in this browser`); }
           else if (name in all) { delete all[name]; toast(`Deleted “${name}”`); } else { toast(`No saved sample named “${name}”`); return; }
-          store.set(SAVED, all); renderSaved();
+          store.set(SAVED, all); renderSaved(); if (v === "__save") ps.value = "saved:" + name;
         });
         return;
       }
@@ -1407,13 +1407,12 @@
       if (typing || ev.ctrlKey || ev.metaKey || ev.altKey || document.querySelector("dialog[open]")) return;
       const tabs = document.querySelectorAll(".tab-btn");
       if (/^[1-9]$/.test(ev.key) && tabs[+ev.key - 1]) { tabs[+ev.key - 1].click(); return; }
-      if (ev.key === "?") openDialog($("keysDialog"));
+      if (ev.key === "?" || (ev.shiftKey && ev.code === "Slash")) openDialog($("keysDialog"));
     });
     buildSystemSelect();
     // each part of the page starts independently, so one failure cannot leave the rest unwired
     for (const init of [initFormula, initBatch, initCatalog, initDiagramTools, initReports, initAdvisor]) { try { init(); } catch (e) { console.error(e); } }
-    $("batchPasteBtn").addEventListener("click", () => (navigator.clipboard && navigator.clipboard.readText ? navigator.clipboard.readText() : Promise.reject())
-      .then((t) => (t.trim() ? ingest(parseCsv(t)) : pasteDialog("Paste the table here (one row per line)", (x) => ingest(parseCsv(x)))), () => pasteDialog("Paste the table here (one row per line)", (t) => ingest(parseCsv(t)))));
+    $("batchPasteBtn").addEventListener("click", () => pasteDialog("Paste the table here (one row per line)", (t) => ingest(parseCsv(t))));
     $("runPtBtn").addEventListener("click", () => busy($("runPtBtn"), runPt));
     $("runEnsBtn").addEventListener("click", () => busy($("runEnsBtn"), runEnsemble));
     for (const [k, m] of Object.entries(L.DEPTH_MODELS)) $("depthModel").appendChild(el("option", { value: k, text: m.name }));

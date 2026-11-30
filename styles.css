@@ -108,7 +108,7 @@ sub, sup { font-size: 0.72em; }
 .tab-btn {
   position: relative; display: flex; align-items: center; gap: 0.7rem; width: 100%; text-align: left;
   padding: 0.62rem 0.75rem; border: 0; border-radius: 9px; background: transparent; color: var(--side-text);
-  font: 500 0.88rem var(--font-sans); cursor: pointer; transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s var(--ease);
+  font: 500 0.88rem var(--font-sans); cursor: pointer; transition: transform 0.2s var(--ease);
 }
 .tab-btn .ico { opacity: 0.75; transition: opacity 0.2s ease, transform 0.3s var(--ease); }
 .tab-btn:hover { background: rgba(255, 255, 255, 0.05); color: #fff; }
