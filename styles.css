@@ -956,3 +956,5 @@ th[title] { text-decoration: underline dotted var(--border-strong); text-underli
   .fe3-pill { flex: 1 1 100%; }
   .fe3-select { flex: 1; }
 }
+#manualNav { white-space: nowrap; display: inline-flex; align-items: center; gap: 0.25rem; }
+#manualNav[hidden] { display: none; }

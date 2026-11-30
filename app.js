@@ -1210,8 +1210,8 @@
         el("a", { class: "btn btn-primary btn-sm", href: "docs/LithoPT_User_Manual.pdf", target: "_blank", rel: "noopener" }, [icon("i-doc"), el("span", { text: "Open the PDF manual" })]));
     });
   }
-  function scrollToEl(t) {
-    t.scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "start" });
+  function scrollToEl(t, block = "start") {
+    t.scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block });
     t.classList.remove("hit-flash"); void t.offsetWidth; t.classList.add("hit-flash");
   }
   function initManual() {
@@ -1232,7 +1232,7 @@
           toc.appendChild(el("div", { class: "toc-group" }, [a, subs.length ? sub : null]));
         }
         toc.addEventListener("click", (ev) => {
-          const a = ev.target.closest("a"); if (!a) return;
+          const a = ev.target.closest("a"); if (!a || a.classList.contains("search-hit")) return; // search hits scroll themselves
           ev.preventDefault(); setToc(false); scrollToEl(document.getElementById(a.getAttribute("href").slice(1)));
         });
         // highlight the section being read
@@ -1255,7 +1255,7 @@
     $("manualTocToggle").addEventListener("click", () => setToc($("manualTocToggle").getAttribute("aria-expanded") !== "true"));
     // search: list matching passages; click to jump
     let timer, matches = [], cur = -1;
-    const step = (d) => { if (!matches.length) return; cur = (cur + d + matches.length) % matches.length; $("manualPos").textContent = `${cur + 1} / ${matches.length}`; scrollToEl(matches[cur].closest("tr") || matches[cur]); };
+    const step = (d) => { if (!matches.length) return; cur = (cur + d + matches.length) % matches.length; $("manualPos").textContent = `${cur + 1} / ${matches.length}`; scrollToEl(matches[cur].closest("tr") || matches[cur], "center"); };
     $("manualPrev").addEventListener("click", () => step(-1)); $("manualNext").addEventListener("click", () => step(1));
     $("manualSearch").addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); step(ev.shiftKey ? -1 : 1); } });
     $("manualSearch").addEventListener("input", (ev) => {
@@ -1274,7 +1274,7 @@
           let h = n; while (h && !/^H[234]$/.test(h.tagName)) h = h.previousElementSibling || h.parentElement;
           const a = el("a", { href: "#", class: "search-hit" }, [el("small", { text: h && h !== n ? h.textContent : "" }),
             el("span", {}, [(from ? "…" : "") + t.slice(from, i), el("mark", { text: t.slice(i, i + q.length) }), t.slice(i + q.length, i + q.length + 60) + "…"])]);
-          a.addEventListener("click", (e2) => { e2.preventDefault(); scrollToEl(n.closest("tr") || n); });
+          a.addEventListener("click", (e2) => { e2.preventDefault(); scrollToEl(n.closest("tr") || n, "center"); });
           toc.appendChild(a);
         }
       }, 150);
