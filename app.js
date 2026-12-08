@@ -270,7 +270,7 @@
       if (prevShown[e.id] !== undefined && prevShown[e.id] !== txt && !REDUCED) val.classList.add("flash");
       prevShown[e.id] = txt;
       lastRows.push({ e, txt, note, a });
-      const cells = [el("td", {}, [el("div", { class: "eq-name" }, [el("span", { class: `kind-dot kind-${e.kind}`, title: KIND_NAME[e.kind] }), refNode(e)]), el("div", { class: "eq-meta" }, [el("a", { class: "badge " + SRC_BADGE[e.src][0], href: "https://github.com/kishangeo/LithoPT/blob/main/test/core.test.js", target: "_blank", rel: "noopener noreferrer", title: e.src === "Published" ? "Coefficients transcribed from the cited paper and checked against it; the automated tests reproduce published worked examples (open the test file)" : "Not yet checked against the paper", text: SRC_BADGE[e.src][1] }), el("span", { class: "form-hint", text: e.range })])]),
+      const cells = [el("td", {}, [el("div", { class: "eq-name" }, [el("span", { class: `kind-dot kind-${e.kind}`, title: KIND_NAME[e.kind] }), refNode(e)]), el("div", { class: "eq-meta" }, [el("a", { class: "badge " + SRC_BADGE[e.src][0], href: `https://github.com/search?q=repo%3Akishangeo%2FLithoPT+path%3Atest+${encodeURIComponent(e.id)}&type=code`, target: "_blank", rel: "noopener noreferrer", title: e.src === "Published" ? `Coefficients transcribed from the cited paper and checked against it. Opens the automated tests that mention ${e.id} (none listed means it is covered only by the general checks)` : "Not yet checked against the paper", text: SRC_BADGE[e.src][1] }), el("span", { class: "form-hint", text: e.range })])]),
         el("td", { "data-label": "Result" }, [val, note ? el("div", { class: "form-hint", text: note }) : null, s && !note && L.limitWarning(e.id, s) ? el("div", { class: "form-hint", text: "⚠ " + L.limitWarning(e.id, s) }) : null]),
         el("td", { "data-label": "1σ (SEE)", text: e.see }), el("td", { "data-label": "Calibration domain" }, [domainNode(a)])];
       tbody.appendChild(el("tr", {}, cells));
@@ -295,7 +295,7 @@
     strip.append(
       stat("System", [L.SYSTEMS[state.system].name], `${nPh} of ${L.SYSTEMS[state.system].phases.length} phases entered`, null, null, true),
       stat("Evaluated", [String(nOk), el("small", { text: ` / ${eqs.length}` })], "equations with a valid result", eqs.length ? nOk / eqs.length : 0, "var(--accent)"),
-      stat("Calibration domain", nDom ? [String(nIn), el("small", { text: ` / ${nDom}` })] : ["no data"],nDom ? "equations inside their calibration data" : "no domain data for this system", nDom ? nIn / nDom : null, "var(--ok)"),
+      stat("Calibration domain", nDom ? [String(nIn), el("small", { text: ` / ${nDom}` })] : ["no data"],nDom ? `equations inside their calibration data${nOk > nDom ? `; ${nOk - nDom} have no calibration data to check` : ""}` : "no calibration data for these equations, so none could be checked", nDom ? nIn / nDom : null, "var(--ok)"),
       stat("Equilibrium tests", list.length ? [String(nPass), el("small", { text: ` / ${list.length}` })] : ["—"], list.length ? "tests passed" : "no applicable pair", list.length ? nPass / list.length : null, list.length && nPass < list.length ? "var(--warn)" : "var(--ok)"));
 
     const comp = $("componentSummary");
@@ -733,14 +733,20 @@
             batchSamples[batchSamples.length - 1].P = meta.P_kbar; batchSamples[batchSamples.length - 1].T = meta.T_C;
           } else unsolved = true;
         } catch (e) { unsolved = true; }
-        if (unsolved) { out["P–T from"] = "not solved (no thermometer–barometer pair): results that need P or T are left blank"; for (const k of missingCond) out[k] = ""; }
+        if (unsolved) {
+          const Pa = state.P || 5; // no barometer: thermometers are read at the calculator's pressure, stated in the row
+          if (missingCond.includes("P_kbar")) { meta.P_kbar = Pa; out.P_kbar = `${Pa} (assumed)`; }
+          if (missingCond.includes("T_C")) out.T_C = "";
+          out["P–T from"] = `not solved (no thermometer–barometer pair): ${missingCond.includes("P_kbar") ? `P assumed ${Pa} kbar (calculator value); ` : ""}results that need T are left blank`;
+          unsolved = missingCond.includes("T_C");
+        }
       }
       for (const e of L.EQUATIONS) {
         if (!L.SYSTEMS[e.system].phases.every((ph) => sample[ph])) continue;
         let v;
         try { v = L.evaluate(e.id, s, { P_kbar: meta.P_kbar, T_K: meta.T_C + 273.15, opt: state.opt }); } catch (err) { v = NaN; }
         if (unsolved) { // keep only results that do not depend on the unknown condition
-          let w; try { w = L.evaluate(e.id, s, { P_kbar: meta.P_kbar + 10, T_K: meta.T_C + 1273.15, opt: state.opt }); } catch (err) { w = NaN; }
+          let w; try { w = L.evaluate(e.id, s, { P_kbar: meta.P_kbar, T_K: meta.T_C + 1273.15, opt: state.opt }); } catch (err) { w = NaN; }
           if (!(Math.abs(w - v) < 1e-9)) v = NaN;
         }
         const unit = e.kind === "T" ? "T_C" : e.kind === "P" ? "P_kbar" : e.kind === "H2O" ? "H2O_wt" : "dFMQ";
@@ -894,6 +900,7 @@
 
   // ------------------------------------------------------------------ advisor: what the entered minerals unlock, and a ranked choice
   const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  let tabPop = false; // true while Back/Forward switches tabs, so no new history entry is made
   function goTab(id) { document.querySelector(`.tab-btn[data-tab="${id}"]`).click(); }
   function initAdvisor() {
     const chips = $("advChips"), picked = new Set();
@@ -1357,7 +1364,7 @@
     document.body.appendChild(a); a.click(); a.remove();
     toast(`Saved ${name} to your downloads`);
   }
-  function snapshot() { return { lithopt: L.VERSION, system: state.system, P: state.P, T: state.T, opt: state.opt, sample: state.sample, pt: [$("ptThermo").value, $("ptBaro").value] }; }
+  function snapshot() { return { lithopt: L.VERSION, system: state.system, P: state.P, T: state.T, opt: state.opt, sample: state.sample, pt: [$("ptThermo").value, $("ptBaro").value], preset: $("presetSelect").value }; }
   function restore(obj) {
     if (!obj || !L.SYSTEMS[obj.system]) throw new Error("Not a LithoPT state");
     const clean = {};
@@ -1379,6 +1386,7 @@
     Object.assign(state, { system: obj.system, P: Number.isFinite(+obj.P) ? +obj.P : 0, T: Number.isFinite(+obj.T) ? +obj.T : 0, sample: clean, opt });
     $("systemSelect").value = state.system; $("condP").value = state.P; $("condT").value = state.T;
     renderPhaseInputs();
+    $("presetSelect").value = typeof obj.preset === "string" && PRESETS[obj.preset] ? obj.preset : "";
     if (obj.pt) { refreshPtSelects(); if (L.EQ[obj.pt[0]]) $("ptThermo").value = obj.pt[0]; if (L.EQ[obj.pt[1]]) $("ptBaro").value = obj.pt[1]; }
   }
   function loadPreset(key) {
@@ -1400,7 +1408,10 @@
       tt.classList.remove("swap"); void tt.offsetWidth; tt.classList.add("swap"); // restart the title animation
       if (b.dataset.tab === "tab-pt") { drawPt(); $("ptStale").hidden = !(lastPt && lastPt.sig !== sig()); }
       if (scrollY > 0) scrollTo(0, 0); // each tab starts at its top, important on phones
+      if (!tabPop && history.state?.tab !== b.dataset.tab) history.pushState({ tab: b.dataset.tab }, "", location.pathname + location.search);
     }));
+    history.replaceState({ tab: document.querySelector(".tab-btn.active")?.dataset.tab }, "");
+    addEventListener("popstate", (ev) => { const t = ev.state && ev.state.tab; if (t) { tabPop = true; goTab(t); tabPop = false; } });
     $("themeToggleBtn").addEventListener("click", () => {
       const t = isDark() ? "light" : "dark";
       const root = document.documentElement;
@@ -1462,16 +1473,15 @@
       const f = ev.target.files[0]; if (!f) return;
       f.text().then((t) => { try { restore(JSON.parse(t)); toast("State loaded"); } catch (e) { toast("This file is not a valid LithoPT state (.json saved with “Save JSON”)"); } });
     });
-    let started = false;
+    let badLink = false;
     const fromHash = () => {
       const h = location.hash.match(/^#state=(.*)$/);
       if (!h) return false;
       try { restore(JSON.parse(decodeURIComponent(h[1]))); toast("Calculation restored from link"); return true; }
-      catch (e) { history.replaceState(null, "", location.pathname + location.search); setTimeout(() => toast(started ? "The link is damaged or incomplete; your current sample was kept" : "The link is damaged or incomplete; an example sample was opened instead"), 0); return false; }
+      catch (e) { history.replaceState(history.state, "", location.pathname + location.search); badLink = true; setTimeout(() => toast("The link is damaged or incomplete, so it was ignored"), 0); return false; }
     };
     const saved = store.get("lithopt-session", null);
-    const hadLink = location.hash.startsWith("#state=");
-    if (!fromHash()) { if (hadLink) { loadPreset("pelite"); } else  try { if (!saved) throw 0; restore(saved); toast("Restored your last session"); } catch (e) { loadPreset("pelite"); } }
+    if (!fromHash()) { try { if (!saved) throw 0; restore(saved); if (!badLink) toast("Restored your last session"); } catch (e) { loadPreset("pelite"); } }
     const keep = () => store.set("lithopt-session", snapshot());
     addEventListener("pagehide", keep); document.addEventListener("visibilitychange", () => document.hidden && keep());
     // first-run guide: shown until dismissed (remembered per browser)
@@ -1480,7 +1490,6 @@
     guide.hidden = seen();
     $("guideDismiss").addEventListener("click", hideGuide);
     $("guideExample").addEventListener("click", () => { ps.value = "basalt"; loadPreset("basalt"); $("resultsBody").closest(".table-responsive").scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "start" }); });
-    started = true;
     window.addEventListener("hashchange", fromHash); // links opened while the app is already open
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
   });
