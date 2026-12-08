@@ -960,3 +960,10 @@ th[title] { text-decoration: underline dotted var(--border-strong); text-underli
 #manualNav[hidden] { display: none; }
 
 .text-input[aria-invalid="true"] { border-color: var(--danger, #dc2626); }
+input.text-input[aria-invalid="true"] { border-color: var(--danger, #dc2626); box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.25); }
+.field-error { color: var(--danger, #dc2626); font-size: 0.72rem; }
+.field-error[hidden] { display: none; }
+@media (max-width: 767px) {
+  .eq-name a, .eq-name button, .eq-meta a.badge { min-height: 24px; display: inline-flex; align-items: center; }
+  .eq-meta a.badge { min-height: 26px; }
+}

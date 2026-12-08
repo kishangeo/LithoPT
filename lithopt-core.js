@@ -460,7 +460,8 @@
   // and the new Talk2012 / Palk2012. Coefficients at full precision from the authors' supplementary spreadsheet (rounded in their Table 3).
   const MAS = "10.1007/s00410-013-0927-9", MAS_RANGE = "Alkaline differentiated (trachytic–phonolitic) magmas only; barometers calibrated with experiments at 0.5–15 kbar";
   const kdFeMg = (s) => (s.Cpx.cat.Fe / s.Cpx.cat.Mg) / (s.Liq.p.Fe / s.Liq.p.Mg);
-  const mas = (id, kind, name, see, fn) => ({ id, system: "cpx_liq", kind, src: PUB, name: `Masotta et al. (2013) ${name}`, doi: MAS, see, range: MAS_RANGE, restricted: true, fn }); // restricted: left out of ensembles unless asked for
+  const mas = (id, kind, name, see, fn) => ({ id, system: "cpx_liq", kind, src: PUB, name: `Masotta et al. (2013) ${name}`, doi: MAS, see, range: MAS_RANGE, restricted: true, fn,
+    limit: (s) => { const alk = liqWt(s, "Na2O") + liqWt(s, "K2O"); return alk < 8 ? `melt Na₂O + K₂O = ${alk.toFixed(1)} wt%: outside the alkaline (trachytic–phonolitic) melts this equation was calibrated for` : null; } }); // ponytail: 8 wt% alkali cut is a heuristic for the trachyte–phonolite field // restricted: left out of ensembles unless asked for
   EQUATIONS.push(
     mas("T_Mas2013_eqTalk1", "T", "Talk1", "±31.6 °C", (s) => { const t = p96(s); return 1e4 / (6.742313 - 0.023237 * t.lnKex - 0.688394 * ln(t.mgLiq) - 0.153193 * ln(t.l.Ca)); }),
     mas("T_Mas2013_eqTalk2", "T", "Talk2", "±31.2 °C", (s, P) => { const t = p96(s); return 1e4 / (6.523963 - 0.039654 * t.lnKex - 0.680639 * ln(t.mgLiq) - 0.145757 * ln(t.l.Ca) + 0.079058 * P); }),

@@ -15,10 +15,10 @@
     if (document.getElementById("consentBanner")) return;
     const b = document.createElement("div");
     b.id = "consentBanner"; b.setAttribute("role", "region"); b.setAttribute("aria-label", "Cookie consent");
-    b.style.cssText = "position:fixed;left:1rem;right:1rem;bottom:" + (innerWidth < 768 ? "5rem" : "1rem") + ";z-index:9999;max-width:34rem;margin:0 auto;padding:0.9rem 1rem;" +
-      "background:var(--surface);color:inherit;border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);font-size:0.9rem";
+    b.style.cssText = "position:fixed;left:1rem;right:1rem;bottom:" + (innerWidth < 768 ? "4.5rem" : "1rem") + ";z-index:9999;max-width:34rem;margin:0 auto;padding:" + (innerWidth < 768 ? "0.5rem 0.7rem" : "0.9rem 1rem") + ";" +
+      "background:var(--surface);color:inherit;border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);font-size:" + (innerWidth < 768 ? "0.8rem" : "0.9rem");
     b.innerHTML = '<p style="margin:0 0 0.7rem">LithoPT can use Google Analytics cookies to count visits. Your mineral data never leave your browser. ' +
-      '<a href="https://github.com/kishangeo/LithoPT#privacy" target="_blank" rel="noopener">Privacy</a></p>' +
+      '<a href="#privacy">Privacy</a></p>' +
       '<div style="display:flex;gap:0.5rem;justify-content:flex-end"><button class="btn btn-secondary" data-c="no">Decline</button>' +
       '<button class="btn btn-primary" data-c="yes">Accept</button></div>';
     b.addEventListener("click", (e) => {

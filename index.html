@@ -381,7 +381,7 @@
       </main>
 
       <footer class="app-footer">
-        <p>LithoPT is released under the MIT License. Your mineral data never leave your browser (<a href="https://github.com/kishangeo/LithoPT#privacy" target="_blank" rel="noopener">Privacy</a> · <a href="#" id="cookieSettings">Cookie settings</a>). Cite the original calibration paper of every equation you use; the Share dialog lists them for your calculation.</p>
+        <p>LithoPT is released under the MIT License. Your mineral data never leave your browser (<a href="#privacy">Privacy</a> · <a href="#" id="cookieSettings">Cookie settings</a>). Cite the original calibration paper of every equation you use; the Share dialog lists them for your calculation.</p>
         <p><a href="https://github.com/kishangeo/LithoPT" target="_blank" rel="noopener">Source code</a> · <a href="https://doi.org/10.5281/zenodo.24341232" target="_blank" rel="noopener">Cite LithoPT (DOI 10.5281/zenodo.24341232)</a> · <a href="https://github.com/kishangeo/LithoPT/blob/main/test/core.test.js" target="_blank" rel="noopener">Validation tests</a></p>
         <p>Created by <a href="https://kishangeo.github.io/" target="_blank" rel="noopener">Kishan Tiwari</a>. Press <kbd>?</kbd> for keyboard shortcuts.</p>
       </footer>
@@ -442,6 +442,18 @@
     <div class="modal-body">
       <textarea id="pasteText" class="text-input" rows="10" spellcheck="false" style="width:100%;font-family:var(--font-mono);font-size:0.78rem"></textarea>
       <button id="pasteOk" class="btn btn-primary btn-block" type="button"><span>Use pasted text</span></button>
+    </div>
+  </dialog>
+  <dialog id="privacyDialog" class="modal" aria-labelledby="privacyTitle">
+    <div class="modal-head">
+      <div><h2 id="privacyTitle">Privacy and terms</h2><p>LithoPT is free software under the MIT License</p></div>
+      <button class="modal-close" data-close aria-label="Close"><svg class="ico"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <p><strong>Your analyses stay on your device.</strong> Compositions, results and saved sessions are processed and stored only in your browser; nothing is uploaded.</p>
+      <p><strong>Usage statistics, only if you accept.</strong> On first visit the hosted site asks for consent; only after Accept does it load Google Tag Manager to count visits and page events (page views, scrolling, device and approximate location from Google Analytics). This involves cookies and sends this usage information, not your data, to Google (<a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google's privacy policy</a>).</p>
+      <p><strong>Opting out.</strong> Click Decline, or use Cookie settings in the footer to choose again.</p>
+      <p><strong>Terms.</strong> LithoPT is provided "as is", without warranty of any kind, under the <a href="https://github.com/kishangeo/LithoPT/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>. Check results against the original papers before publishing them.</p>
     </div>
   </dialog>
   <dialog id="keysDialog" class="modal" aria-labelledby="keysTitle">
