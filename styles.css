@@ -958,3 +958,5 @@ th[title] { text-decoration: underline dotted var(--border-strong); text-underli
 }
 #manualNav { white-space: nowrap; display: inline-flex; align-items: center; gap: 0.25rem; }
 #manualNav[hidden] { display: none; }
+
+.text-input[aria-invalid="true"] { border-color: var(--danger, #dc2626); }

@@ -88,12 +88,13 @@
   // ------------------------------------------------------------------ helpers
   const fmt = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d) : "—");
   const toast = (msg) => { const t = $("toastNotification"); t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 2500); };
+  const toNum = (v) => { const t = String(v ?? "").trim(); return t === "" ? NaN : Number(t.replace(/^([-+]?\d*),(\d+)$/, "$1.$2")); }; // accepts a decimal comma
   const readNum = (id) => { const v = parseFloat($(id).value); return Number.isFinite(v) ? v : null; };
   const displayValue = (e, v) => e.kind === "T" ? `${fmt(v - 273.15)} °C` : e.kind === "P" ? `${fmt(v, 2)} kbar` : e.kind === "H2O" ? `${fmt(v, 2)} wt%` : `${fmt(v, 2)} ΔFMQ`;
   const KIND_NAME = { T: "Thermometer", P: "Barometer", H2O: "Hygrometer", fO2: "Oxybarometer" };
   const prevShown = {}; // last displayed value per equation, to highlight changes
   let lastRows = [];    // rows shown in the results table, reused by the share summary and feedback report
-  const SRC_BADGE = { Published: ["badge-success", "checked vs. paper"], Pending: ["badge-warning", "pending"] };
+  const SRC_BADGE = { Published: ["badge-success", "from paper"], Pending: ["badge-warning", "pending"] };
   const REDUCED = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const isDark = () => document.documentElement.dataset.theme === "dark";
   // Oxide keys → label with subscripts (SiO2 → SiO₂, FeOt → FeOₜ); other fields use FIELD_LABEL text.
@@ -111,7 +112,7 @@
   }
   function applic(e) { try { return L.applicability(e.id, state.sample); } catch (err) { return null; } }
   function domainNode(a) {
-    if (!a) return el("span", { class: "form-hint", text: "—" });
+    if (!a) return el("span", { class: "form-hint", title: "No calibration data set is available for this equation, so the distance to its calibration cannot be computed", text: "no data" });
     const cls = { inside: "badge-success", marginal: "badge-warning", outside: "badge-danger" }[a.status];
     return el("span", { class: "badge " + cls, title: `${a.dataset} (n = ${a.n}); D² = ${a.d2.toFixed(1)}; 95th/99th percentile of calibration data: ${a.p95.toFixed(1)}/${a.p99.toFixed(1)}`, text: `${a.status} (D² ${a.d2.toFixed(0)})` });
   }
@@ -177,11 +178,12 @@
       const fields = PHASE_FIELDS(ph).filter((f) => !FIELD_SYSTEMS[f] || FIELD_SYSTEMS[f].includes(state.system));
       const grid = el("div", { class: "grid-2col compact-grid" });
       for (const f of fields) {
-        const inp = el("input", { type: "number", class: "text-input", step: "any", min: "0", "aria-label": `${PHASE_LABEL[ph]} ${f}` });
+        const inp = el("input", { type: "text", inputmode: "decimal", class: "text-input", "aria-label": `${PHASE_LABEL[ph]} ${f}` });
         const v = state.sample[ph][f];
         inp.value = v === undefined ? "" : String(v);
         inp.addEventListener("input", () => {
-          const x = parseFloat(inp.value);
+          const x = toNum(inp.value), bad = inp.value.trim() !== "" && !Number.isFinite(x);
+          inp.setAttribute("aria-invalid", bad); inp.title = bad ? "Not a number: use digits with a decimal point or comma" : "";
           if (Number.isFinite(x)) state.sample[ph][f] = x; else delete state.sample[ph][f];
           compute();
         });
@@ -216,6 +218,13 @@
       const head = el("div", { class: "diag-header" }, [el("span", { class: "phase-tag" }, [el("span", { class: "phase-abbr", text: ph }), el("strong", { text: PHASE_LABEL[ph] })]), el("span", { class: "head-badges" }, [feSel, catB, sum, ph === "Trace" ? null : paste])]);
       const meter = ph === "Trace" ? null : el("div", { class: "sum-meter", id: `meter_${ph}` }, [el("span")]);
       box.appendChild(el("div", { class: "card-highlight" }, [head, meter, grid]));
+    }
+    // phases kept from another system still feed the P–T pairs, tests and share link: say so and offer to drop them
+    const extra = Object.keys(state.sample).filter((ph) => !L.SYSTEMS[state.system].phases.includes(ph) && Object.values(state.sample[ph]).some((v) => v > 0));
+    if (extra.length) {
+      const clr = el("button", { type: "button", class: "link-btn", text: "Remove them" });
+      clr.addEventListener("click", () => { for (const ph of extra) delete state.sample[ph]; renderPhaseInputs(); toast(`Removed ${extra.map((p) => PHASE_LABEL[p]).join(", ")}`); });
+      box.appendChild(el("p", { class: "form-hint stray-note" }, [el("span", { text: `This sample also holds ${extra.map((p) => PHASE_LABEL[p]).join(", ")} data from another system; it is used in the P–T pairs, equilibrium tests and share link. ` }), clr]));
     }
     compute();
   }
@@ -260,7 +269,7 @@
       if (prevShown[e.id] !== undefined && prevShown[e.id] !== txt && !REDUCED) val.classList.add("flash");
       prevShown[e.id] = txt;
       lastRows.push({ e, txt, note, a });
-      const cells = [el("td", {}, [el("div", { class: "eq-name" }, [el("span", { class: `kind-dot kind-${e.kind}`, title: KIND_NAME[e.kind] }), refNode(e)]), el("div", { class: "eq-meta" }, [el("span", { class: "badge " + SRC_BADGE[e.src][0], text: SRC_BADGE[e.src][1] }), el("span", { class: "form-hint", text: e.range })])]),
+      const cells = [el("td", {}, [el("div", { class: "eq-name" }, [el("span", { class: `kind-dot kind-${e.kind}`, title: KIND_NAME[e.kind] }), refNode(e)]), el("div", { class: "eq-meta" }, [el("a", { class: "badge " + SRC_BADGE[e.src][0], href: "https://github.com/kishangeo/LithoPT/blob/main/test/core.test.js", target: "_blank", rel: "noopener noreferrer", title: e.src === "Published" ? "Coefficients transcribed from the cited paper and checked against it; the automated tests reproduce published worked examples (open the test file)" : "Not yet checked against the paper", text: SRC_BADGE[e.src][1] }), el("span", { class: "form-hint", text: e.range })])]),
         el("td", { "data-label": "Result" }, [val, note ? el("div", { class: "form-hint", text: note }) : null, s && !note && L.limitWarning(e.id, s) ? el("div", { class: "form-hint", text: "⚠ " + L.limitWarning(e.id, s) }) : null]),
         el("td", { "data-label": "1σ (SEE)", text: e.see }), el("td", { "data-label": "Calibration domain" }, [domainNode(a)])];
       tbody.appendChild(el("tr", {}, cells));
@@ -285,7 +294,7 @@
     strip.append(
       stat("System", [L.SYSTEMS[state.system].name], `${nPh} of ${L.SYSTEMS[state.system].phases.length} phases entered`, null, null, true),
       stat("Evaluated", [String(nOk), el("small", { text: ` / ${eqs.length}` })], "equations with a valid result", eqs.length ? nOk / eqs.length : 0, "var(--accent)"),
-      stat("Calibration domain", nDom ? [String(nIn), el("small", { text: ` / ${nDom}` })] : ["—"],nDom ? "equations inside their calibration data" : "no domain data for this system", nDom ? nIn / nDom : null, "var(--ok)"),
+      stat("Calibration domain", nDom ? [String(nIn), el("small", { text: ` / ${nDom}` })] : ["no data"],nDom ? "equations inside their calibration data" : "no domain data for this system", nDom ? nIn / nDom : null, "var(--ok)"),
       stat("Equilibrium tests", list.length ? [String(nPass), el("small", { text: ` / ${list.length}` })] : ["—"], list.length ? "tests passed" : "no applicable pair", list.length ? nPass / list.length : null, list.length && nPass < list.length ? "var(--warn)" : "var(--ok)"));
 
     const comp = $("componentSummary");
@@ -347,8 +356,8 @@
     };
     const hasMc = mc && mc.T_C;
     box.appendChild(el("div", { class: "kpi-row" }, [
-      kpi("kpi-T", "Temperature", det.T_K - 273.15, 1, "°C", hasMc ? `± ${fmt(mc.T_C.sd)} °C (1σ MC)` : eT.name),
-      kpi("kpi-P", "Pressure", det.P_kbar, 2, "kbar", hasMc ? `± ${fmt(mc.P_kbar.sd, 2)} kbar (1σ MC)` : eP.name)]));
+      kpi("kpi-T", "Temperature", det.T_K - 273.15, 1, "°C", hasMc ? `± ${fmt(mc.T_C.sd)} °C (1σ ${$("mcCal").checked ? "total" : "analytical only"})` : eT.name),
+      kpi("kpi-P", "Pressure", det.P_kbar, 2, "kbar", hasMc ? `± ${fmt(mc.P_kbar.sd, 2)} kbar (1σ ${$("mcCal").checked ? "total" : "analytical only"})` : eP.name)]));
     row("Deterministic T", `${fmt(det.T_K - 273.15)} °C`);
     row("Deterministic P", `${fmt(det.P_kbar, 2)} kbar`);
     const dm = $("depthModel").value, depth = L.pressureToDepth(det.P_kbar, dm, readNum("depthRho") || 2700, depthOpt());
@@ -360,6 +369,7 @@
       row("Draws solved", `${mc.points.length} / ${mc.N}${mc.failed ? ` (${mc.failed} without intersection)` : ""}`);
     }
     row($("mcCal").checked ? "Calibration SEE (included above)" : "Calibration SEE (not included above)", `${eT.see}; ${eP.see}`);
+    if (mc && mc.T_C) row("Which ± to report", $("mcCal").checked ? "the σ above: it combines analytical and calibration error" : "switch on “Also propagate calibration error” and report that σ; the σ above is analytical error only");
     try {
       const g = L.intersectionGeometry(tId, pId, prepared(), det, opt);
       row("Intersection", `${g.condition}: curves cross at ${fmt(g.angle, 0)}° (T and P scaled by the two SEEs)${g.condition === "well-conditioned" ? "" : " — small errors move the solution a long way"}`);
@@ -678,6 +688,7 @@
     rd.onload = () => ingest(parseCsv(String(rd.result)));
     rd.readAsText(file);
   }
+  const MISSING = /^(n\.?d\.?|b\.?d\.?l\.?|<.*|-+|–|n\/?a|nan)$/i; // below detection / not determined → missing, not 0
   function runBatch(rows) {
     if (!rows.length) { toast("The file is empty."); return; }
     const head = rows[0].map((h) => h.trim()), phases = Object.keys(PHASE_LABEL);
@@ -690,21 +701,36 @@
       unknown.push(h); return null;
     });
     batchRows = []; batchSamples = [];
+    const missingCond = ["P_kbar", "T_C"].filter((k) => !head.includes(k));
     for (const r of rows.slice(1)) {
-      const sample = {}, meta = { Sample: "", P_kbar: 0, T_C: 0 }, bad = [];
+      const sample = {}, meta = { Sample: "", P_kbar: 0, T_C: 0 }, bad = [], nd = [];
       map.forEach((m, i) => {
         if (!m) return;
-        const v = (r[i] ?? "").trim();
-        if (m.k) { if (m.k === "Sample") meta.Sample = v; else if (v !== "") { const x = Number(v); if (Number.isFinite(x)) meta[m.k] = x; else bad.push(head[i]); } return; }
-        const x = Number(v);
+        let v = String(r[i] ?? "").trim();
+        if (m.k) { if (m.k === "Sample") meta.Sample = v; else if (v !== "") { const x = toNum(v); if (Number.isFinite(x)) meta[m.k] = x; else bad.push(head[i]); } return; }
+        if (MISSING.test(v)) { nd.push(head[i]); v = ""; }
+        const x = toNum(v);
         if (v !== "" && !Number.isFinite(x)) { bad.push(head[i]); return; }
         if (v !== "") (sample[m.ph] = sample[m.ph] || (m.ph === "Trace" ? Object.assign({}, TRACE_DEFAULTS) : {}))[m.f] = x;
       });
       const out = { Sample: meta.Sample, P_kbar: meta.P_kbar, T_C: meta.T_C };
+      if (nd.length) out.Note = `read as missing: ${nd.join(", ")}`;
       batchSamples.push(bad.length ? null : { name: meta.Sample, P: meta.P_kbar, T: meta.T_C, sample });
       if (bad.length) { out.Error = `non-numeric value in ${bad.join(", ")}; row skipped`; batchRows.push(out); continue; }
       let s;
       try { s = L.prepare(sample); } catch (e) { out.Error = e.message; batchRows.push(out); continue; }
+      if (missingCond.length) { // no conditions given: solve T and P together with the best-ranked pair for this sample
+        try {
+          const top = L.recommendModels(sample, { P_kbar: meta.P_kbar, T_K: meta.T_C + 273.15, eqOpt: state.opt, Pmin: 0, Pmax: 70 }).pairs[0];
+          const det = top && L.solvePT(top.T, top.P, s, { eqOpt: state.opt, Pmin: 0, Pmax: 70 });
+          if (det && det.converged) {
+            if (missingCond.includes("T_C")) meta.T_C = out.T_C = +(det.T_K - 273.15).toFixed(1);
+            if (missingCond.includes("P_kbar")) meta.P_kbar = out.P_kbar = +det.P_kbar.toFixed(2);
+            out["P–T from"] = `${L.EQ[top.T].name} + ${L.EQ[top.P].name}`;
+            batchSamples[batchSamples.length - 1].P = meta.P_kbar; batchSamples[batchSamples.length - 1].T = meta.T_C;
+          } else out["P–T from"] = "no thermometer–barometer pair; 0 kbar / 0 °C used";
+        } catch (e) { out["P–T from"] = "no P–T solution; 0 kbar / 0 °C used"; }
+      }
       for (const e of L.EQUATIONS) {
         if (!L.SYSTEMS[e.system].phases.every((ph) => sample[ph])) continue;
         let v;
@@ -717,9 +743,9 @@
     }
     const st = $("batchStatus");
     st.hidden = false;
-    const missingCond = ["P_kbar", "T_C"].filter((k) => !head.includes(k));
     st.textContent = `${batchRows.length} samples processed (click a sample name to open it in the calculator). Recognised columns: ${known.length}. Ignored columns: ${unknown.length ? unknown.join(", ") : "none"}.` +
-      (missingCond.length ? ` Warning: no ${missingCond.join(" or ")} column — thermometers were evaluated at 0 kbar and barometers at 0 °C; add the column(s) to use real conditions.` : "") +
+      (missingCond.length ? ` No ${missingCond.join(" or ")} column: each sample's T and P were solved together with its best-ranked thermometer–barometer pair (column "P–T from"), and all equations were evaluated there.` : "") +
+      (batchRows.some((r) => r.Note) ? " Some cells (n.d., b.d.l., <…, –) were read as missing values; see the Note column." : "") +
       " Physically implausible values are left blank.";
     const cols = [...new Set(batchRows.flatMap((r) => Object.keys(r)))];
     const thead = $("batchTable").tHead, tbody = $("batchTable").tBodies[0];
@@ -956,17 +982,17 @@
     if (head.some((h) => PHASE_LABEL[h.split("_")[0]] && h.includes("_"))) { runBatch(rows); return; }
     const ox = head.map(oxKey), iPhase = head.findIndex((h) => /^(phase|mineral)s?$/i.test(h)), iSample = head.findIndex((h) => /^(sample|point|analysis|label|id\b)/i.test(h));
     if (ox.filter(Boolean).length < 3) { runBatch(rows); return; } // not an oxide table: let the batch report the unknown columns
-    const iP = head.indexOf("P_kbar"), iT = head.indexOf("T_C"), items = [];
+    const iP = head.indexOf("P_kbar"), iT = head.indexOf("T_C"), items = []; let nMiss = 0;
     for (const r of rows.slice(1)) {
       const comp = {};
-      ox.forEach((k, i) => { const x = Number(String(r[i] ?? "").trim()); if (k && String(r[i] ?? "").trim() !== "" && Number.isFinite(x) && x >= 0) { const key = k === "Fe2O3" ? "FeOt" : k; comp[key] = (comp[key] || 0) + (k === "Fe2O3" ? x * FE2O3_TO_FEO : x); } });
+      ox.forEach((k, i) => { const c = String(r[i] ?? "").trim(); if (k && MISSING.test(c)) nMiss++; const x = toNum(c); if (k && c !== "" && Number.isFinite(x) && x >= 0) { const key = k === "Fe2O3" ? "FeOt" : k; comp[key] = (comp[key] || 0) + (k === "Fe2O3" ? x * FE2O3_TO_FEO : x); } });
       if (!Object.values(comp).some((v) => v > 0)) continue;
       const g = L.classifyMineral(comp), declared = iPhase >= 0 ? String(r[iPhase] ?? "").trim() : "", code = declared ? phaseCode(declared) : null;
       items.push({ sample: iSample >= 0 ? String(r[iSample] ?? "").trim() : "", declared, comp, g, phase: code || (g.supported ? g.phase : ""), P: iP >= 0 ? r[iP] : "", T: iT >= 0 ? r[iT] : "" });
     }
     if (!items.length) { toast("No oxide analyses were found in the file."); return; }
     prev.hidden = false;
-    prev.appendChild(el("p", { class: "form-hint", text: `${items.length} analyses, one per row${iPhase >= 0 ? "" : "; no Phase column, so each mineral was guessed from its stoichiometry"}. Check the phase of each row, then run the batch. Rows with the same Sample name form one sample (several analyses of one phase are averaged)${iSample >= 0 ? "" : "; with no Sample column all rows are treated as one sample"}.${ox.includes("Fe2O3") ? " Fe₂O₃ was converted to FeO and added to total iron." : ""}` }));
+    prev.appendChild(el("p", { class: "form-hint", text: `${items.length} analyses, one per row${iPhase >= 0 ? "" : "; no Phase column, so each mineral was guessed from its stoichiometry"}. Check the phase of each row, then run the batch. Rows with the same Sample name form one sample (several analyses of one phase are averaged)${iSample >= 0 ? "" : "; with no Sample column all rows are treated as one sample"}.${ox.includes("Fe2O3") ? " Fe₂O₃ was converted to FeO and added to total iron." : ""}${nMiss ? ` ${nMiss} cells such as n.d. or b.d.l. were read as missing values, not 0.` : ""}` }));
     const tb = el("tbody");
     for (const it of items) {
       const sel = el("select", { class: "select-input", "aria-label": "Phase" }, [el("option", { value: "", text: "skip this row" })].concat(Object.keys(PHASE_LABEL).filter((p) => p !== "Trace").map((p) => el("option", { value: p, text: `${p} · ${PHASE_LABEL[p]}` }))));
@@ -1321,6 +1347,7 @@
   function download(name, text, type) {
     const a = el("a", { href: URL.createObjectURL(new Blob([text], { type })), download: name });
     document.body.appendChild(a); a.click(); a.remove();
+    toast(`Saved ${name} to your downloads`);
   }
   function snapshot() { return { lithopt: L.VERSION, system: state.system, P: state.P, T: state.T, opt: state.opt, sample: state.sample, pt: [$("ptThermo").value, $("ptBaro").value] }; }
   function restore(obj) {
@@ -1418,21 +1445,21 @@
     for (const [k, m] of Object.entries(L.DEPTH_MODELS)) $("depthModel").appendChild(el("option", { value: k, text: m.name }));
     $("depthModel").addEventListener("change", () => { $("depthLayer").hidden = $("depthModel").value !== "two_layer"; });
     for (const [k, sys] of Object.entries(L.SYSTEMS)) $("ensSystems").appendChild(el("option", { value: k, text: sys.name }));
-    $("exportPngBtn").addEventListener("click", () => { const a = el("a", { href: $("ptCanvas").toDataURL("image/png"), download: "LithoPT_PT.png" }); document.body.appendChild(a); a.click(); a.remove(); });
+    $("exportPngBtn").addEventListener("click", () => { const a = el("a", { href: $("ptCanvas").toDataURL("image/png"), download: "LithoPT_PT.png" }); document.body.appendChild(a); a.click(); a.remove(); toast("Saved LithoPT_PT.png to your downloads"); });
     initDialogs(); initShare(); initFeedback(); initManual(); initGlossary();
     $("saveJsonBtn").addEventListener("click", () => download("LithoPT_state.json", JSON.stringify(snapshot(), null, 2), "application/json"));
     $("loadJsonInput").addEventListener("change", (ev) => {
       const f = ev.target.files[0]; if (!f) return;
-      f.text().then((t) => { try { restore(JSON.parse(t)); toast("State loaded"); } catch (e) { toast("Could not read file: " + e.message); } });
+      f.text().then((t) => { try { restore(JSON.parse(t)); toast("State loaded"); } catch (e) { toast("This file is not a valid LithoPT state (.json saved with “Save JSON”)"); } });
     });
     const fromHash = () => {
       const h = location.hash.match(/^#state=(.*)$/);
       if (!h) return false;
-      try { restore(JSON.parse(decodeURIComponent(h[1]))); toast("Calculation restored from link"); } catch (e) { toast("Link could not be read"); }
-      return true;
+      try { restore(JSON.parse(decodeURIComponent(h[1]))); toast("Calculation restored from link"); return true; }
+      catch (e) { setTimeout(() => toast("The link is damaged or incomplete; an example sample was opened instead"), 0); return false; }
     };
     const saved = store.get("lithopt-session", null);
-    if (!fromHash()) { try { if (!saved) throw 0; restore(saved); toast("Restored your last session"); } catch (e) { loadPreset("pelite"); } }
+    if (!fromHash()) { if (location.hash.startsWith("#state=")) { loadPreset("pelite"); } else  try { if (!saved) throw 0; restore(saved); toast("Restored your last session"); } catch (e) { loadPreset("pelite"); } }
     const keep = () => store.set("lithopt-session", snapshot());
     addEventListener("pagehide", keep); document.addEventListener("visibilitychange", () => document.hidden && keep());
     // first-run guide: shown until dismissed (remembered per browser)
@@ -1441,7 +1468,7 @@
     guide.hidden = seen();
     $("guideDismiss").addEventListener("click", hideGuide);
     $("guideExample").addEventListener("click", () => { ps.value = "basalt"; loadPreset("basalt"); $("systemSelect").focus(); });
-    window.addEventListener("hashchange", fromHash); // links opened while the app is already open
+    window.addEventListener("hashchange", () => { if (!fromHash() && location.hash.startsWith("#state=")) loadPreset("pelite"); }); // links opened while the app is already open
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
   });
 })();

@@ -13,3 +13,10 @@ url: "https://lithopt.vercel.app/"
 doi: 10.5281/zenodo.24341232
 date-released: 2026-11-29
 type: software
+keywords:
+  - thermobarometry
+  - geothermometry
+  - geobarometry
+  - petrology
+  - mineralogy
+  - Monte Carlo

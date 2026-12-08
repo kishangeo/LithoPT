@@ -43,7 +43,7 @@ test("P–T solution and Monte Carlo are reproducible and match Node", async ({ 
   const det = L.solvePT("T_Brey1990", "P_Brey1990", L.prepare(sample), { Pmin: 0, Pmax: 70 });
   expect(txt).toContain(`${(det.T_K - 273.15).toFixed(1)} °C`);
   expect(txt).toContain(`${det.P_kbar.toFixed(2)} kbar`);
-  const mc = L.monteCarloPT("T_Brey1990", "P_Brey1990", Object.assign({}, sample, { cpxFe2: "total" }), { Pmin: 0, Pmax: 70, N: 300, rel: 0.02, floor: 0.02, seed: 42 });
+  const mc = L.monteCarloPT("T_Brey1990", "P_Brey1990", Object.assign({}, sample, { cpxFe2: "total" }), { Pmin: 0, Pmax: 70, N: 300, rel: 0.02, floor: 0.02, seed: 42, calibration: true });
   expect(txt).toContain(`${mc.T_C.median.toFixed(1)} °C`);
   expect(page.errors).toEqual([]);
 });

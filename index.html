@@ -228,11 +228,11 @@
                   <div class="form-group"><label for="mcFloor">Absolute 1σ floor</label><div class="input-unit"><input type="number" inputmode="decimal" id="mcFloor" class="text-input" value="0.02" step="0.01" min="0"><span>wt%</span></div></div>
                   <div class="form-group"><label for="mcSeed">Random seed</label><input type="number" inputmode="decimal" id="mcSeed" class="text-input" value="42"></div>
                 </div>
-                <label class="switch"><input type="checkbox" id="mcCal"><span class="switch-track"></span>Also propagate calibration error (SEE of both equations)</label>
+                <label class="switch"><input type="checkbox" id="mcCal" checked><span class="switch-track"></span>Also propagate calibration error (SEE of both equations) — the σ to report</label>
                 <p class="form-hint">Every oxide of every phase is perturbed independently (σ = max(rel·x, floor)); components are recomputed and the coupled system re-solved for each draw. Optionally, each draw also receives Gaussian offsets with the published standard errors of the two equations.</p>
               </details>
               <div class="grid-2col compact-grid cond-grid">
-                <div class="form-group"><label for="depthModel">Pressure → depth</label><select id="depthModel" class="select-input"></select></div>
+                <div class="form-group" style="grid-column:1/-1"><label for="depthModel">Pressure → depth</label><select id="depthModel" class="select-input"></select></div>
                 <div class="form-group"><label for="depthRho">Density (upper layer if two-layer)</label><div class="input-unit"><input type="number" inputmode="decimal" id="depthRho" class="text-input" value="2700" step="50"><span>kg/m³</span></div></div>
               </div>
               <div id="depthLayer" class="grid-2col compact-grid cond-grid" hidden>
@@ -382,6 +382,7 @@
 
       <footer class="app-footer">
         <p>LithoPT is released under the MIT License. Your mineral data never leave your browser (<a href="https://github.com/kishangeo/LithoPT#privacy" target="_blank" rel="noopener">Privacy</a> · <a href="#" id="cookieSettings">Cookie settings</a>). Cite the original calibration paper of every equation you use; the Share dialog lists them for your calculation.</p>
+        <p><a href="https://github.com/kishangeo/LithoPT" target="_blank" rel="noopener">Source code</a> · <a href="https://doi.org/10.5281/zenodo.24341232" target="_blank" rel="noopener">Cite LithoPT (DOI 10.5281/zenodo.24341232)</a> · <a href="https://github.com/kishangeo/LithoPT/blob/main/test/core.test.js" target="_blank" rel="noopener">Validation tests</a></p>
         <p>Created by <a href="https://kishangeo.github.io/" target="_blank" rel="noopener">Kishan Tiwari</a>. Press <kbd>?</kbd> for keyboard shortcuts.</p>
       </footer>
     </div>
