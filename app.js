@@ -725,7 +725,16 @@
       if (missingCond.length) { // no conditions given: solve T and P together with the best-ranked pair for this sample
         try {
           const top = L.recommendModels(sample, { P_kbar: meta.P_kbar, T_K: meta.T_C + 273.15, eqOpt: state.opt, Pmin: 0, Pmax: 70 }).pairs[0];
-          const det = top && L.solvePT(top.T, top.P, s, { eqOpt: state.opt, Pmin: 0, Pmax: 70 });
+          let det = top && L.solvePT(top.T, top.P, s, { eqOpt: state.opt, Pmin: 0, Pmax: 70 });
+          // GASP: use the Al2SiO5 polymorph stable at the solution (Ky/Sil line of the P–T diagram, Pattison 1992)
+          const GASP = { P_Koziol1988_GASP: "P_Koziol1988_GASP_sil", P_Koziol1988_GASP_sil: "P_Koziol1988_GASP" };
+          if (det && det.converged && GASP[top.P]) {
+            const kyField = (d) => d.P_kbar > 4.5 + 0.0207 * (d.T_K - 273.15 - 550);
+            if (kyField(det) !== (top.P === "P_Koziol1988_GASP")) {
+              const alt = L.solvePT(top.T, GASP[top.P], s, { eqOpt: state.opt, Pmin: 0, Pmax: 70 });
+              if (alt.converged && kyField(alt) === (GASP[top.P] === "P_Koziol1988_GASP")) { det = alt; top.P = GASP[top.P]; }
+            }
+          }
           if (det && det.converged) {
             if (missingCond.includes("T_C")) meta.T_C = out.T_C = +(det.T_K - 273.15).toFixed(1);
             if (missingCond.includes("P_kbar")) meta.P_kbar = out.P_kbar = +det.P_kbar.toFixed(2);
@@ -751,6 +760,10 @@
         }
         const unit = e.kind === "T" ? "T_C" : e.kind === "P" ? "P_kbar" : e.kind === "H2O" ? "H2O_wt" : "dFMQ";
         out[`${e.id} [${unit}]`] = Number.isFinite(v) && L.plausible(e.id, v) ? +(e.kind === "T" ? v - 273.15 : v).toFixed(3) : "";
+      }
+      if (unsolved && out.T_C === "") { // no barometer: report the thermometers' median at the assumed P
+        const ts = Object.entries(out).filter(([k, v]) => / \[T_C\]$/.test(k) && typeof v === "number").map(([, v]) => v).sort((a, b) => a - b);
+        if (ts.length) out.T_C = `${+(ts.length % 2 ? ts[ts.length >> 1] : (ts[ts.length / 2 - 1] + ts[ts.length / 2]) / 2).toFixed(1)} (median of ${ts.length} thermometer${ts.length > 1 ? "s" : ""} at the assumed P)`;
       }
       for (const t of L.equilibriumTests(s, { T_K: meta.T_C + 273.15, P_kbar: meta.P_kbar })) out[t.name] = `${t.value.toFixed(3)} (${t.pass ? "pass" : "fail"})`;
       batchRows.push(out);
