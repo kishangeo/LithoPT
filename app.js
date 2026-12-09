@@ -111,8 +111,16 @@
     setTimeout(() => { try { fn(); } finally { btn.classList.remove("is-busy"); btn.disabled = false; } }, 30);
   }
   function applic(e) { try { return L.applicability(e.id, state.sample); } catch (err) { return null; } }
-  function domainNode(a) {
-    if (!a) return el("span", { class: "form-hint", title: "No calibration data set is available for this equation, so the distance to its calibration cannot be computed", text: "no data" });
+  // ponytail: equations without a calibration data set are checked against the T or P span stated in their range text only
+  function statedRange(e, v) {
+    const m = (e.range || "").match(e.kind === "T" ? /(\d+)\s*[–-]\s*(\d+)\s*°C/ : e.kind === "P" ? /(\d+(?:\.\d+)?)\s*[–-]\s*(\d+(?:\.\d+)?)\s*kbar/ : /^$x/);
+    if (!m || !Number.isFinite(v)) return null;
+    const x = e.kind === "T" ? v - 273.15 : v;
+    return { inside: x >= +m[1] && x <= +m[2], lo: m[1], hi: m[2] };
+  }
+  function domainNode(a, sr) {
+    if (!a && sr) return el("span", { class: "badge " + (sr.inside ? "badge-success" : "badge-warning"), title: `No calibration data set is available; compared with the range stated in the paper (${sr.lo}–${sr.hi})`, text: sr.inside ? "inside stated range" : "outside stated range" });
+    if (!a) return el("span", { class: "form-hint", title: "No calibration data set is available for this equation, so the distance to its calibration cannot be computed", text: "not checkable" });
     const cls = { inside: "badge-success", marginal: "badge-warning", outside: "badge-danger" }[a.status];
     return el("span", { class: "badge " + cls, title: `${a.dataset} (n = ${a.n}); D² = ${a.d2.toFixed(1)}; 95th/99th percentile of calibration data: ${a.p95.toFixed(1)}/${a.p99.toFixed(1)}`, text: `${a.status} (D² ${a.d2.toFixed(0)})` });
   }
@@ -136,7 +144,9 @@
     $("condT").addEventListener("input", () => { state.T = readNum("condT"); compute(); });
   }
 
-  const depthOpt = () => ({ h1: readNum("depthH1") ?? 15, rho2: readNum("depthRho2") || 2900 });
+  // densities outside 1000–6000 kg/m³ are flagged and the default is used instead
+  const rhoOf = (id, d) => { const v = readNum(id), ok = v == null || (v >= 1000 && v <= 6000); $(id).setAttribute("aria-invalid", !ok); $(id).title = ok ? "" : `Density must be 1000–6000 kg/m³; ${d} is used`; return ok && v ? v : d; };
+  const depthOpt = () => ({ h1: readNum("depthH1") ?? 15, rho2: rhoOf("depthRho2", 2900) });
   function renderSystemOptions() {
     const box = $("systemOptions");
     box.textContent = "";
@@ -182,10 +192,10 @@
         const v = state.sample[ph][f];
         inp.value = v === undefined ? "" : String(v);
         inp.addEventListener("input", () => {
-          const x = toNum(inp.value), bad = inp.value.trim() !== "" && !Number.isFinite(x);
-          inp.setAttribute("aria-invalid", bad); inp.title = bad ? "Not a number: use digits with a decimal point or comma" : "";
-          const msg = inp.nextElementSibling; if (msg) msg.hidden = !bad;
-          if (Number.isFinite(x)) state.sample[ph][f] = x; else delete state.sample[ph][f];
+          const x = toNum(inp.value), nan = inp.value.trim() !== "" && !Number.isFinite(x), out = Number.isFinite(x) && (x < 0 || (ph !== "Trace" && x > 100)), bad = nan || out;
+          inp.setAttribute("aria-invalid", bad); inp.title = nan ? "Not a number: use digits with a decimal point or comma" : out ? "Oxide values must be between 0 and 100 wt%" : "";
+          const msg = inp.nextElementSibling; if (msg) { msg.hidden = !bad; msg.textContent = out ? (ph === "Trace" ? "Must not be negative — ignored" : "Must be 0–100 wt% — ignored") : "Not a number — ignored"; }
+          if (Number.isFinite(x) && !out) state.sample[ph][f] = x; else delete state.sample[ph][f];
           compute();
         });
         grid.appendChild(el("div", { class: "form-group" }, [fieldLabel(f), inp, el("small", { class: "field-error", hidden: true, text: "Not a number — ignored" })]));
@@ -225,7 +235,7 @@
     if (extra.length) {
       const clr = el("button", { type: "button", class: "link-btn", text: "Remove them" });
       clr.addEventListener("click", () => { for (const ph of extra) delete state.sample[ph]; renderPhaseInputs(); toast(`Removed ${extra.map((p) => PHASE_LABEL[p]).join(", ")}`); });
-      box.appendChild(el("p", { class: "form-hint stray-note" }, [el("span", { text: `This sample also holds ${extra.map((p) => PHASE_LABEL[p]).join(", ")} data from another system; it is used in the P–T pairs, equilibrium tests and share link. ` }), clr]));
+      box.appendChild(el("p", { class: "form-hint stray-note" }, [el("span", { text: `${$("presetSelect").value ? "This example also includes" : "This sample also holds"} ${extra.map((p) => PHASE_LABEL[p]).join(", ")} data for equations of another system (e.g. a barometer to pair with these thermometers); it is used in the P–T pairs, equilibrium tests and share link. ` }), clr]));
     }
     compute();
   }
@@ -264,7 +274,8 @@
       }
       if (s && !note) nOk++;
       const a = applic(e);
-      if (a) { nDom++; if (a.status === "inside") nIn++; }
+      const sr = !a && s && !note ? statedRange(e, v) : null;
+      if (a) { nDom++; if (a.status === "inside") nIn++; } else if (sr) { nDom++; if (sr.inside) nIn++; }
       const txt = note ? "—" : displayValue(e, v);
       const val = el("strong", { text: txt });
       if (prevShown[e.id] !== undefined && prevShown[e.id] !== txt && !REDUCED) val.classList.add("flash");
@@ -272,7 +283,7 @@
       lastRows.push({ e, txt, note, a });
       const cells = [el("td", {}, [el("div", { class: "eq-name" }, [el("span", { class: `kind-dot kind-${e.kind}`, title: KIND_NAME[e.kind] }), refNode(e)]), el("div", { class: "eq-meta" }, [el("a", { class: "badge " + SRC_BADGE[e.src][0], href: `https://github.com/search?q=repo%3Akishangeo%2FLithoPT+path%3Atest+${encodeURIComponent(e.id)}&type=code`, target: "_blank", rel: "noopener noreferrer", title: e.src === "Published" ? `Coefficients transcribed from the cited paper and checked against it. Opens the automated tests that mention ${e.id} (none listed means it is covered only by the general checks)` : "Not yet checked against the paper", text: SRC_BADGE[e.src][1] }), el("span", { class: "form-hint", text: e.range })])]),
         el("td", { "data-label": "Result" }, [val, note ? el("div", { class: "form-hint", text: note }) : null, s && !note && L.limitWarning(e.id, s) ? el("div", { class: "form-hint", text: "⚠ " + L.limitWarning(e.id, s) }) : null]),
-        el("td", { "data-label": "1σ (SEE)", text: e.see }), el("td", { "data-label": "Calibration domain" }, [domainNode(a)])];
+        el("td", { "data-label": "1σ (SEE)", text: e.see }), el("td", { "data-label": "Calibration domain" }, [domainNode(a, sr)])];
       tbody.appendChild(el("tr", {}, cells));
     }
     const eb = $("calcErrors");
@@ -293,9 +304,9 @@
     const strip = $("calcStats");
     strip.textContent = "";
     strip.append(
-      stat("System", [L.SYSTEMS[state.system].name], `${nPh} of ${L.SYSTEMS[state.system].phases.length} phases entered`, null, null, true),
+      stat("System", [L.SYSTEMS[state.system].name], $("presetSelect").value ? `Example: ${$("presetSelect").selectedOptions[0].textContent}` : `${nPh} of ${L.SYSTEMS[state.system].phases.length} phases entered`, null, null, true),
       stat("Evaluated", [String(nOk), el("small", { text: ` / ${eqs.length}` })], "equations with a valid result", eqs.length ? nOk / eqs.length : 0, "var(--accent)"),
-      stat("Calibration domain", nDom ? [String(nIn), el("small", { text: ` / ${nDom}` })] : ["no data"],nDom ? `equations inside their calibration data${nOk > nDom ? `; ${nOk - nDom} have no calibration data to check` : ""}` : "no calibration data for these equations, so none could be checked", nDom ? nIn / nDom : null, "var(--ok)"),
+      stat("Calibration domain", nDom ? [String(nIn), el("small", { text: ` / ${nDom}` })] : ["not checkable"],nDom ? `equations inside their calibration data or stated range${nOk > nDom ? `; ${nOk - nDom} have no calibration data to check` : ""}` : "no calibration data for these equations, so none could be checked", nDom ? nIn / nDom : null, "var(--ok)"),
       stat("Equilibrium tests", list.length ? [String(nPass), el("small", { text: ` / ${list.length}` })] : ["—"], list.length ? "tests passed" : "no applicable pair", list.length ? nPass / list.length : null, list.length && nPass < list.length ? "var(--warn)" : "var(--ok)"));
 
     const comp = $("componentSummary");
@@ -347,7 +358,7 @@
     const mc = det.converged ? L.monteCarloPT(tId, pId, sampleWithOpt, Object.assign({}, opt, {
       N: Math.max(100, readNum("mcN") || 1000), rel: (readNum("mcRel") ?? 2) / 100, floor: readNum("mcFloor") ?? 0.02, seed: readNum("mcSeed") ?? 42,
       calibration: $("mcCal").checked })) : null;
-    lastPt = { tId, pId, det, mc, opt, sig: sig(), prep }; $("ptStale").hidden = true;
+    lastPt = det.converged ? { tId, pId, det, mc, opt, sig: sig(), prep } : null; $("ptStale").hidden = true;
     const row = (k, v) => box.appendChild(el("div", { class: "conv-item" }, [el("span", { class: "conv-lbl", text: k }), el("span", { class: "conv-val", text: v })]));
     if (!det.converged) { row("Status", `No solution: ${det.reason}`); drawPt(); return; }
     const eT = L.EQ[tId], eP = L.EQ[pId];
@@ -361,7 +372,7 @@
       kpi("kpi-P", "Pressure", det.P_kbar, 2, "kbar", hasMc ? `± ${fmt(mc.P_kbar.sd, 2)} kbar (1σ ${$("mcCal").checked ? "total" : "analytical only"})` : eP.name)]));
     row("Deterministic T", `${fmt(det.T_K - 273.15)} °C`);
     row("Deterministic P", `${fmt(det.P_kbar, 2)} kbar`);
-    const dm = $("depthModel").value, depth = L.pressureToDepth(det.P_kbar, dm, readNum("depthRho") || 2700, depthOpt());
+    const dm = $("depthModel").value, depth = L.pressureToDepth(det.P_kbar, dm, rhoOf("depthRho", 2700), depthOpt());
     row("Depth", Number.isFinite(depth) ? `${fmt(depth, 1)} km (${L.DEPTH_MODELS[dm].name})` : `outside the range of ${L.DEPTH_MODELS[dm].name}`);
     if (mc && mc.T_C) {
       row("Monte Carlo T (median, 16–84 %)", `${fmt(mc.T_C.median)} °C (${fmt(mc.T_C.p16)}–${fmt(mc.T_C.p84)})`);
@@ -465,7 +476,7 @@
     const curve = (pts, color) => { ctx.strokeStyle = color; ctx.lineWidth = 2.4; ctx.lineCap = "round"; ctx.beginPath(); let st = false;
       for (const [t, p] of pts) { if (!Number.isFinite(t) || !Number.isFinite(p)) { st = false; continue; } st ? ctx.lineTo(X(t), Y(p)) : ctx.moveTo(X(t), Y(p)); st = true; } ctx.stroke(); };
     if ($("ptGeotherms").checked) { // straight reference gradients from a 0 °C surface, for the density of the depth model
-      const kbarPerKm = ((readNum("depthRho") || 2700) * 9.81) / 1e5;
+      const kbarPerKm = ((rhoOf("depthRho", 2700)) * 9.81) / 1e5;
       ctx.font = `${11 * zf}px ${FONT}`; ctx.lineWidth = 1; ctx.setLineDash([2, 4]);
       for (const G of [10, 20, 35]) {
         const slope = kbarPerKm / G, tA = Math.max(x0, y0 / slope); // label at the lower-left end, clear of the legend box (top right)
@@ -864,7 +875,7 @@
       Object.assign(cx.style, { left: `${a.m.l * k}px`, width: `${(a.W - a.m.l - a.m.r) * k}px`, top: `${y * k}px` });
       Object.assign(cy.style, { top: `${a.m.t * k}px`, height: `${(a.H - a.m.t - a.m.b) * k}px`, left: `${x * k}px` });
       cx.hidden = cy.hidden = false;
-      const rho = readNum("depthRho") || 2700;
+      const rho = rhoOf("depthRho", 2700);
       ro.textContent = `${fmt(t, 0)} °C · ${fmt(p, 2)} kbar · ${p > 0 ? fmt(L.pressureToDepth(p, "constant", rho), 1) : "—"} km (ρ = ${rho} kg/m³)`;
     };
     cv.addEventListener("pointermove", readout); cv.addEventListener("pointerdown", readout); // pointer events: mouse, pen and a tap on touch screens
@@ -881,7 +892,7 @@
     let figure = null;
     if (solved) { drawPt(1, null, true); figure = $("ptCanvas").toDataURL("image/png"); drawPt(); }
     const r = window.LithoPTReport.build({ L, sample: state.sample, system: state.system, cond: { P_kbar: state.P ?? 0, T_C: state.T ?? 0 }, eqOpt: state.opt,
-      label: ($("presetSelect").selectedOptions[0] && $("presetSelect").value ? $("presetSelect").selectedOptions[0].textContent : L.SYSTEMS[state.system].name), rho: readNum("depthRho") || 2700,
+      label: ($("presetSelect").selectedOptions[0] && $("presetSelect").value ? $("presetSelect").selectedOptions[0].textContent : L.SYSTEMS[state.system].name), rho: rhoOf("depthRho", 2700),
       shareUrl: stateUrl(), figure, ens,
       pt: solved ? { tId: lastPt.tId, pId: lastPt.pId, det: lastPt.det, solveOpt: lastPt.opt,
         mc: { N: Math.max(100, readNum("mcN") || 1000), rel: (readNum("mcRel") ?? 2) / 100, floor: readNum("mcFloor") ?? 0.02, seed: readNum("mcSeed") ?? 42 } } : null });
@@ -1126,7 +1137,7 @@
     for (const r of lastRows) lines.push(`• ${r.e.name}: ${r.txt}${r.note ? ` (${r.note})` : ` (SEE ${r.e.see}${r.a ? `; ${r.a.status}` : ""})`}`);
     const t = lastPt && lastPt.det.converged ? lastPt : null;
     if (t) {
-      const dm = $("depthModel").value, z = L.pressureToDepth(t.det.P_kbar, dm, readNum("depthRho") || 2700, depthOpt());
+      const dm = $("depthModel").value, z = L.pressureToDepth(t.det.P_kbar, dm, rhoOf("depthRho", 2700), depthOpt());
       lines.push("", `P–T solution, ${L.EQ[t.tId].name} + ${L.EQ[t.pId].name}: ${fmt(t.det.T_K - 273.15)} °C, ${fmt(t.det.P_kbar, 2)} kbar${Number.isFinite(z) ? `, ≈ ${fmt(z, 1)} km` : ""}${t.sig !== sig() ? " (inputs changed since this solution)" : ""}`);
       if (t.mc && t.mc.T_C) lines.push(`Monte Carlo (N = ${t.mc.N}): T ${fmt(t.mc.T_C.median)} ± ${fmt(t.mc.T_C.sd)} °C, P ${fmt(t.mc.P_kbar.median, 2)} ± ${fmt(t.mc.P_kbar.sd, 2)} kbar, ρ = ${fmt(t.mc.rho, 3)}`);
     }
@@ -1424,6 +1435,8 @@
       if (!tabPop && history.state?.tab !== b.dataset.tab) history.pushState({ tab: b.dataset.tab }, "", location.pathname + location.search);
     }));
     history.replaceState({ tab: document.querySelector(".tab-btn.active")?.dataset.tab }, "");
+    const hashTab = location.hash.match(/^#(batch|calc|catalog|formula|glossary|manual|pt)$/); // deep links such as /#batch open that tab
+    if (hashTab) { tabPop = true; goTab("tab-" + hashTab[1]); tabPop = false; history.replaceState({ tab: "tab-" + hashTab[1] }, ""); }
     addEventListener("popstate", (ev) => { const t = ev.state && ev.state.tab; if (t) { tabPop = true; goTab(t); tabPop = false; } });
     $("themeToggleBtn").addEventListener("click", () => {
       const t = isDark() ? "light" : "dark";
@@ -1495,7 +1508,8 @@
     };
     const saved = store.get("lithopt-session", null);
     if (!fromHash()) { try { if (!saved) throw 0; restore(saved); if (!badLink) toast("Restored your last session"); } catch (e) { loadPreset("pelite"); } }
-    const keep = () => store.set("lithopt-session", snapshot());
+    const core = (x) => JSON.stringify([x.system, x.P, x.T, x.sample, x.opt]), first = core(snapshot()); // an untouched first visit is not saved, so the next load is not called a restored session
+    const keep = () => { const sn = snapshot(); if (saved || core(sn) !== first) store.set("lithopt-session", sn); };
     addEventListener("pagehide", keep); document.addEventListener("visibilitychange", () => document.hidden && keep());
     // first-run guide: shown until dismissed (remembered per browser)
     const guide = $("firstRun"), seen = () => { try { return localStorage.getItem("lithopt-guide") === "1"; } catch (e) { return false; } };
