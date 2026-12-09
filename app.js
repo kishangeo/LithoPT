@@ -88,6 +88,7 @@
   // ------------------------------------------------------------------ helpers
   const fmt = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d) : "—");
   const toast = (msg) => { const t = $("toastNotification"); t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 2500); };
+  addEventListener("scroll", () => $("toastNotification").classList.remove("show"), { passive: true }); // a message never sits over content being scrolled to
   const toNum = (v) => { const t = String(v ?? "").trim(); return t === "" ? NaN : Number(t.replace(/^([-+]?\d*),(\d+)$/, "$1.$2")); }; // accepts a decimal comma
   const readNum = (id) => { const v = parseFloat($(id).value); return Number.isFinite(v) ? v : null; };
   const displayValue = (e, v) => e.kind === "T" ? `${fmt(v - 273.15)} °C` : e.kind === "P" ? `${fmt(v, 2)} kbar` : e.kind === "H2O" ? `${fmt(v, 2)} wt%` : `${fmt(v, 2)} ΔFMQ`;
@@ -140,8 +141,12 @@
     }
     s.value = state.system;
     s.addEventListener("change", () => { state.system = s.value; renderPhaseInputs(); compute(); });
-    $("condP").addEventListener("input", () => { state.P = readNum("condP"); compute(); });
-    $("condT").addEventListener("input", () => { state.T = readNum("condT"); compute(); });
+    const cond = (id, key, lo, hi, unit) => $(id).addEventListener("input", () => { // out-of-range P or T is flagged and not used
+      const v = readNum(id), ok = v == null || (v >= lo && v <= hi);
+      $(id).setAttribute("aria-invalid", !ok); $(id).title = ok ? "" : `Must be ${lo}–${hi} ${unit}; the last valid value is used`;
+      if (ok) { state[key] = v; compute(); }
+    });
+    cond("condP", "P", 0, 200, "kbar"); cond("condT", "T", -273, 3000, "°C");
   }
 
   // densities outside 1000–6000 kg/m³ are flagged and the default is used instead
@@ -305,7 +310,7 @@
     strip.textContent = "";
     strip.append(
       stat("System", [L.SYSTEMS[state.system].name], $("presetSelect").value ? `Example: ${$("presetSelect").selectedOptions[0].textContent}` : `${nPh} of ${L.SYSTEMS[state.system].phases.length} phases entered`, null, null, true),
-      stat("Evaluated", [String(nOk), el("small", { text: ` / ${eqs.length}` })], "equations with a valid result", eqs.length ? nOk / eqs.length : 0, "var(--accent)"),
+      stat("Evaluated", [String(nOk), el("small", { text: ` / ${eqs.length}` })], (() => { const f = lastRows.find((x) => !x.note && x.txt !== "—"); return f ? `e.g. ${f.e.name}: ${f.txt}` : "equations with a valid result"; })(), eqs.length ? nOk / eqs.length : 0, "var(--accent)"),
       stat("Calibration domain", nDom ? [String(nIn), el("small", { text: ` / ${nDom}` })] : ["not checkable"],nDom ? `equations inside their calibration data or stated range${nOk > nDom ? `; ${nOk - nDom} have no calibration data to check` : ""}` : "no calibration data for these equations, so none could be checked", nDom ? nIn / nDom : null, "var(--ok)"),
       stat("Equilibrium tests", list.length ? [String(nPass), el("small", { text: ` / ${list.length}` })] : ["—"], list.length ? "tests passed" : "no applicable pair", list.length ? nPass / list.length : null, list.length && nPass < list.length ? "var(--warn)" : "var(--ok)"));
 
@@ -1407,15 +1412,17 @@
       if (m.mode === "droop" && L.FE3_PHASES[ph]) (opt.feMode = opt.feMode || {})[ph] = { mode: "droop" };
       else if (m.mode === "fixed" && Number.isFinite(m.ratio) && m.ratio >= 0 && m.ratio <= 1) (opt.feMode = opt.feMode || {})[ph] = { mode: "fixed", ratio: m.ratio };
     }
-    Object.assign(state, { system: obj.system, P: Number.isFinite(+obj.P) ? +obj.P : 0, T: Number.isFinite(+obj.T) ? +obj.T : 0, sample: clean, opt });
+    const inR = (v, lo, hi, d) => Number.isFinite(+v) && +v >= lo && +v <= hi ? +v : d; // links and files may carry absurd P or T
+    Object.assign(state, { system: obj.system, P: inR(obj.P, 0, 200, 0), T: inR(obj.T, -273, 3000, 0), sample: clean, opt });
     $("systemSelect").value = state.system; $("condP").value = state.P; $("condT").value = state.T;
-    renderPhaseInputs();
+    $("condP").removeAttribute("aria-invalid"); $("condT").removeAttribute("aria-invalid");
     $("presetSelect").value = typeof obj.preset === "string" && PRESETS[obj.preset] ? obj.preset : "";
+    renderPhaseInputs();
     if (obj.pt) { refreshPtSelects(); if (L.EQ[obj.pt[0]]) $("ptThermo").value = obj.pt[0]; if (L.EQ[obj.pt[1]]) $("ptBaro").value = obj.pt[1]; }
   }
   function loadPreset(key) {
     const p = PRESETS[key];
-    restore({ system: p.system, P: p.P, T: p.T, sample: JSON.parse(JSON.stringify(p.sample)), pt: p.pt });
+    restore({ system: p.system, P: p.P, T: p.T, sample: JSON.parse(JSON.stringify(p.sample)), pt: p.pt, preset: key });
     $("presetSelect").value = key;
     toast(`Loaded: ${p.label}`);
   }
@@ -1432,10 +1439,11 @@
       tt.classList.remove("swap"); void tt.offsetWidth; tt.classList.add("swap"); // restart the title animation
       if (b.dataset.tab === "tab-pt") { drawPt(); $("ptStale").hidden = !(lastPt && lastPt.sig !== sig()); }
       if (scrollY > 0) scrollTo(0, 0); // each tab starts at its top, important on phones
-      if (!tabPop && history.state?.tab !== b.dataset.tab) history.pushState({ tab: b.dataset.tab }, "", location.pathname + location.search);
+      if (!tabPop && history.state?.tab !== b.dataset.tab) history.pushState({ tab: b.dataset.tab }, "", location.pathname + location.search + "#" + b.dataset.tab.slice(4));
     }));
     history.replaceState({ tab: document.querySelector(".tab-btn.active")?.dataset.tab }, "");
     const hashTab = location.hash.match(/^#(batch|calc|catalog|formula|glossary|manual|pt)$/); // deep links such as /#batch open that tab
+    addEventListener("hashchange", () => { const h = location.hash.match(/^#(batch|calc|catalog|formula|glossary|manual|pt)$/); if (h && !document.querySelector(`.tab-btn.active[data-tab="tab-${h[1]}"]`)) goTab("tab-" + h[1]); });
     if (hashTab) { tabPop = true; goTab("tab-" + hashTab[1]); tabPop = false; history.replaceState({ tab: "tab-" + hashTab[1] }, ""); }
     addEventListener("popstate", (ev) => { const t = ev.state && ev.state.tab; if (t) { tabPop = true; goTab(t); tabPop = false; } });
     $("themeToggleBtn").addEventListener("click", () => {
