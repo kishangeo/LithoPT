@@ -86,7 +86,7 @@
       for (const p of withBasis) { try { sf[p] = L.structuralFormula(BASIS_NAME[p], sample[p]); } catch (e) { /* empty analysis */ } }
       const keys = ["Si", "Ti", "Al", "Cr", "Fe3", "Fe2", "Mn", "Mg", "Ca", "Na", "K"], cols = withBasis.filter((p) => sf[p]);
       if (cols.length) {
-        out.push("Cations per formula unit. Fe³⁺ by the charge-balance method of Droop (1987) where the ideal cation total is fixed; all Fe as Fe²⁺ in biotite and amphibole.",
+        out.push("Cations per formula unit, for checking the analyses only. In this table Fe³⁺ is estimated by the charge balance of Droop (1987) where the ideal cation total is fixed (all Fe as Fe²⁺ in biotite and amphibole). The equations do not use these Fe³⁺ values: they use the Fe³⁺ treatment set in the calculator, by default all Fe as Fe²⁺.",
           table(["Cation"].concat(cols.map((p) => `${p} (${sf[p].basis.nOx} O)`)), keys.map((k) => [k.replace(/^Fe(\d)$/, "Fe$1+")].concat(cols.map((p) => f(sf[p].cat[k], 3))))
             .concat([["Σ cations (all Fe²⁺)"].concat(cols.map((p) => f(sf[p].observedSum, 3))), ["Fe³⁺/ΣFe"].concat(cols.map((p) => (sf[p].basis.nCat && sf[p].cat.Fe > 0 ? f(sf[p].cat.Fe3 / sf[p].cat.Fe, 3) : "—")))])));
       }
@@ -119,18 +119,25 @@
     out.push("## 3. Equations, their basis and calibration domain");
     const used = pt ? [eT, eP] : avail.filter((e) => e.system === ctx.system);
     if (pt) out.push("The coupled solution uses the two equations described first; all other equations that can be evaluated for the phases entered are listed in the table that follows.");
+    const srTxt = (e) => {
+      let v; try { v = L.evaluate(e.id, s, { P_kbar: P, T_K: Tc + 273.15, opt: ctx.eqOpt }); } catch (err) { v = NaN; }
+      const sr = L.statedRange(e.id, v);
+      return sr && sr.inside != null ? `${sr.inside ? "inside" : "outside"} the range stated in the paper (${sr.lo}–${sr.hi}). No calibration data set is distributed, so the composition itself was not compared with the experiments.`
+        : "not checkable. No calibration data set is distributed and the paper states no T or P range, so compare the composition with the calibration range above by hand.";
+    };
     for (const e of used) {
       const [kind, why] = mechanism(e), a = L.applicability(e.id, sample);
       out.push(`### ${e.name}`, `- Identifier: ${e.id} · system: ${L.SYSTEMS[e.system].name}\n- Source: ${e.doi ? "https://doi.org/" + e.doi : e.ref || "see the Equations tab"}\n- Published standard error: ${e.see}\n- Calibration range: ${e.range}\n${L.limitWarning(e.id, s) ? `- **Warning:** ${L.limitWarning(e.id, s)}\n` : ""}- Type: ${kind}. ${why}\n- Calibration domain: ${a
         ? `${a.status} the ${a.dataset} (n = ${a.n}); squared Mahalanobis distance D² = ${f(a.d2)} against the 95th and 99th percentiles of the calibration data, ${f(a.p95)} and ${f(a.p99)}. ${a.status === "inside" ? "The composition resembles the calibration experiments." : a.status === "marginal" ? "The composition lies at the edge of the calibration data; expect an error larger than the published one." : "The composition is unlike the calibration experiments: the equation is being extrapolated and its published error does not apply."}`
-        : "not assessed. No calibration dataset is distributed for this equation, so compare the composition with the calibration range above by hand."}`);
+        : srTxt(e)}`);
     }
     const cond = { P_kbar: P, T_K: Tc + 273.15, opt: ctx.eqOpt }, rows = [], thermo = [];
     for (const e of avail) {
       let v; try { v = L.evaluate(e.id, s, cond); } catch (err) { v = NaN; }
       const ok = L.plausible(e.id, v), a = L.applicability(e.id, sample);
       if (ok && e.kind === "T" && e.system !== "liq_only") thermo.push({ e, T: v - 273.15 });
-      rows.push([e.name, L.SYSTEMS[e.system].name, !ok ? "—" : e.kind === "T" ? `${f(v - 273.15)} °C` : e.kind === "P" ? `${f(v, 2)} kbar` : e.kind === "H2O" ? `${f(v, 2)} wt% H₂O` : `${f(v, 2)} ΔFMQ`, e.see, a ? a.status : "not assessed"]);
+      const sr = !a && ok ? L.statedRange(e.id, v) : null;
+      rows.push([e.name, L.SYSTEMS[e.system].name, !ok ? "—" : e.kind === "T" ? `${f(v - 273.15)} °C` : e.kind === "P" ? `${f(v, 2)} kbar` : e.kind === "H2O" ? `${f(v, 2)} wt% H₂O` : `${f(v, 2)} ΔFMQ`, e.see, a ? a.status : sr && sr.inside != null ? `${sr.inside ? "inside" : "outside"} stated range` : "not checkable"]);
     }
     out.push(`All equations for the phases entered, thermometers at ${f(P, 2)} kbar and barometers at ${f(Tc)} °C:`, table(["Equation", "System", "Result", "SEE (1σ)", "Calibration domain"], rows));
 

@@ -87,8 +87,8 @@
 
   // ------------------------------------------------------------------ helpers
   const fmt = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d) : "—");
-  const toast = (msg) => { const t = $("toastNotification"); t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 2500); };
-  addEventListener("scroll", () => $("toastNotification").classList.remove("show"), { passive: true }); // a message never sits over content being scrolled to
+  const toast = (msg) => { const t = $("toastNotification"); t.textContent = msg; t.classList.add("show"); t.dataset.at = Date.now(); setTimeout(() => t.classList.remove("show"), 2500); };
+  addEventListener("scroll", () => { const t = $("toastNotification"); if (Date.now() - (+t.dataset.at || 0) > 1200) t.classList.remove("show"); }, { passive: true }); // a message never sits over content being scrolled to
   const toNum = (v) => { const t = String(v ?? "").trim(); return t === "" ? NaN : Number(t.replace(/^([-+]?\d*),(\d+)$/, "$1.$2")); }; // accepts a decimal comma
   const readNum = (id) => { const v = parseFloat($(id).value); return Number.isFinite(v) ? v : null; };
   const displayValue = (e, v) => e.kind === "T" ? `${fmt(v - 273.15)} °C` : e.kind === "P" ? `${fmt(v, 2)} kbar` : e.kind === "H2O" ? `${fmt(v, 2)} wt%` : `${fmt(v, 2)} ΔFMQ`;
@@ -112,12 +112,12 @@
     setTimeout(() => { try { fn(); } finally { btn.classList.remove("is-busy"); btn.disabled = false; } }, 30);
   }
   function applic(e) { try { return L.applicability(e.id, state.sample); } catch (err) { return null; } }
-  // ponytail: equations without a calibration data set are checked against the T or P span stated in their range text only
-  function statedRange(e, v) {
-    const m = (e.range || "").match(e.kind === "T" ? /(\d+)\s*[–-]\s*(\d+)\s*°C/ : e.kind === "P" ? /(\d+(?:\.\d+)?)\s*[–-]\s*(\d+(?:\.\d+)?)\s*kbar/ : /^$x/);
-    if (!m || !Number.isFinite(v)) return null;
-    const x = e.kind === "T" ? v - 273.15 : v;
-    return { inside: x >= +m[1] && x <= +m[2], lo: m[1], hi: m[2] };
+  const statedRange = (e, v) => Number.isFinite(v) ? L.statedRange(e.id, v) : null;
+  // shows a visible message under a field (not only a tooltip); empty msg clears it
+  function flagField(id, msg) {
+    const i = $(id), g = i.closest(".form-group") || i.parentElement; let m = g.querySelector(".field-error");
+    if (!m) g.appendChild(m = el("small", { class: "field-error" }));
+    i.setAttribute("aria-invalid", !!msg); m.hidden = !msg; m.textContent = msg || "";
   }
   function domainNode(a, sr) {
     if (!a && sr) return el("span", { class: "badge " + (sr.inside ? "badge-success" : "badge-warning"), title: `No calibration data set is available; compared with the range stated in the paper (${sr.lo}–${sr.hi})`, text: sr.inside ? "inside stated range" : "outside stated range" });
@@ -143,14 +143,15 @@
     s.addEventListener("change", () => { state.system = s.value; renderPhaseInputs(); compute(); });
     const cond = (id, key, lo, hi, unit) => $(id).addEventListener("input", () => { // out-of-range P or T is flagged and not used
       const v = readNum(id), ok = v == null || (v >= lo && v <= hi);
-      $(id).setAttribute("aria-invalid", !ok); $(id).title = ok ? "" : `Must be ${lo}–${hi} ${unit}; the last valid value is used`;
+      flagField(id, ok ? "" : `Must be ${lo}–${hi} ${unit}; the last valid value is used`);
       if (ok) { state[key] = v; compute(); }
     });
     cond("condP", "P", 0, 200, "kbar"); cond("condT", "T", -273, 3000, "°C");
   }
 
   // densities outside 1000–6000 kg/m³ are flagged and the default is used instead
-  const rhoOf = (id, d) => { const v = readNum(id), ok = v == null || (v >= 1000 && v <= 6000); $(id).setAttribute("aria-invalid", !ok); $(id).title = ok ? "" : `Density must be 1000–6000 kg/m³; ${d} is used`; return ok && v ? v : d; };
+  const rhoOf = (id, d) => { const v = readNum(id), ok = v == null || (v >= 1000 && v <= 6000); flagField(id, ok ? "" : `Must be 1000–6000 kg/m³; ${d} is used`); return ok && v ? v : d; };
+  const mcN = () => { const v = readNum("mcN"), ok = v == null || (v >= 100 && v <= 20000); flagField("mcN", ok ? "" : "Must be 100–20 000; 1000 is used"); return ok && v ? v : 1000; }; // large N would freeze the tab
   const depthOpt = () => ({ h1: readNum("depthH1") ?? 15, rho2: rhoOf("depthRho2", 2900) });
   function renderSystemOptions() {
     const box = $("systemOptions");
@@ -270,12 +271,14 @@
     const eqs = L.EQUATIONS.filter((x) => x.system === state.system);
     let nOk = 0, nIn = 0, nDom = 0;
     lastRows = [];
+    const lowTot = L.SYSTEMS[state.system].phases.filter((ph) => ph !== "Trace" && state.sample[ph]).map((ph) => [ph, L.MINERAL_OXIDES.reduce((a, o) => a + (state.sample[ph][o] || 0), 0)]).filter(([, t]) => t > 0 && t < 85);
     for (const e of eqs) {
       let v = NaN, note = "";
       if (s) {
         try { v = L.evaluate(e.id, s, cond); } catch (err) { note = err.message; }
         if (!note && !Number.isFinite(v)) note = "undefined for this composition (e.g. log of a non-positive component)";
         else if (!note && !L.plausible(e.id, v)) note = "physically implausible — composition far outside the calibration of this equation";
+        if (note && (state.T == null || state.P == null)) note = `needs ${state.T == null ? "a temperature" : "a pressure"}: the field above is empty`;
       }
       if (s && !note) nOk++;
       const a = applic(e);
@@ -286,8 +289,9 @@
       if (prevShown[e.id] !== undefined && prevShown[e.id] !== txt && !REDUCED) val.classList.add("flash");
       prevShown[e.id] = txt;
       lastRows.push({ e, txt, note, a });
-      const cells = [el("td", {}, [el("div", { class: "eq-name" }, [el("span", { class: `kind-dot kind-${e.kind}`, title: KIND_NAME[e.kind] }), refNode(e)]), el("div", { class: "eq-meta" }, [el("a", { class: "badge " + SRC_BADGE[e.src][0], href: `https://github.com/search?q=repo%3Akishangeo%2FLithoPT+path%3Atest+${encodeURIComponent(e.id)}&type=code`, target: "_blank", rel: "noopener noreferrer", title: e.src === "Published" ? `Coefficients transcribed from the cited paper and checked against it. Opens the automated tests that mention ${e.id} (none listed means it is covered only by the general checks)` : "Not yet checked against the paper", text: SRC_BADGE[e.src][1] }), el("span", { class: "form-hint", text: e.range })])]),
-        el("td", { "data-label": "Result" }, [val, note ? el("div", { class: "form-hint", text: note }) : null, s && !note && L.limitWarning(e.id, s) ? el("div", { class: "form-hint", text: "⚠ " + L.limitWarning(e.id, s) }) : null]),
+      const cells = [el("td", {}, [el("div", { class: "eq-name" }, [el("span", { class: `kind-dot kind-${e.kind}`, title: KIND_NAME[e.kind] }), refNode(e)]), el("div", { class: "eq-meta" }, [el("a", { class: "badge " + SRC_BADGE[e.src][0], href: `https://github.com/kishangeo/LithoPT/blob/main/test/core.test.js#:~:text=${encodeURIComponent(e.id)}`, target: "_blank", rel: "noopener noreferrer", title: e.src === "Published" ? `Coefficients transcribed from the cited paper and checked against it. Opens the automated tests that mention ${e.id} (none listed means it is covered only by the general checks)` : "Not yet checked against the paper", text: SRC_BADGE[e.src][1] }), el("span", { class: "form-hint", text: e.range })])]),
+        el("td", { "data-label": "Result" }, [val, note ? el("div", { class: "form-hint", text: note }) : null, s && !note && L.limitWarning(e.id, s) ? el("div", { class: "form-hint", text: "⚠ " + L.limitWarning(e.id, s) }) : null,
+          !note && lowTot.length ? el("div", { class: "form-hint", text: `⚠ ${lowTot.map(([p, t]) => `${PHASE_LABEL[p]} total ${t.toFixed(1)} wt%`).join(", ")}: an oxide is missing or was rejected, so this result is unreliable` }) : null]),
         el("td", { "data-label": "1σ (SEE)", text: e.see }), el("td", { "data-label": "Calibration domain" }, [domainNode(a, sr)])];
       tbody.appendChild(el("tr", {}, cells));
     }
@@ -361,7 +365,7 @@
     try { det = L.solvePT(tId, pId, prep, opt); } catch (e) { det = { converged: false, reason: e.message }; }
     const sampleWithOpt = Object.assign({}, state.sample, { cpxFe2: state.opt.cpxFe2, feMode: state.opt.feMode });
     const mc = det.converged ? L.monteCarloPT(tId, pId, sampleWithOpt, Object.assign({}, opt, {
-      N: Math.max(100, readNum("mcN") || 1000), rel: (readNum("mcRel") ?? 2) / 100, floor: readNum("mcFloor") ?? 0.02, seed: readNum("mcSeed") ?? 42,
+      N: mcN(), rel: (readNum("mcRel") ?? 2) / 100, floor: readNum("mcFloor") ?? 0.02, seed: readNum("mcSeed") ?? 42,
       calibration: $("mcCal").checked })) : null;
     lastPt = det.converged ? { tId, pId, det, mc, opt, sig: sig(), prep } : null; $("ptStale").hidden = true;
     const row = (k, v) => box.appendChild(el("div", { class: "conv-item" }, [el("span", { class: "conv-lbl", text: k }), el("span", { class: "conv-val", text: v })]));
@@ -721,7 +725,7 @@
     batchRows = []; batchSamples = [];
     const missingCond = ["P_kbar", "T_C"].filter((k) => !head.includes(k));
     for (const r of rows.slice(1)) {
-      const sample = {}, meta = { Sample: "", P_kbar: 0, T_C: 0 }, bad = [], nd = [];
+      const sample = {}, meta = { Sample: "", P_kbar: 0, T_C: 0 }, bad = [], nd = [], rng = [];
       map.forEach((m, i) => {
         if (!m) return;
         let v = String(r[i] ?? "").trim();
@@ -729,14 +733,17 @@
         if (MISSING.test(v)) { nd.push(head[i]); v = ""; }
         const x = toNum(v);
         if (v !== "" && !Number.isFinite(x)) { bad.push(head[i]); return; }
+        if (v !== "" && (x < 0 || (m.ph !== "Trace" && x > 100))) { rng.push(head[i]); return; } // same 0–100 wt% rule as the calculator
         if (v !== "") (sample[m.ph] = sample[m.ph] || (m.ph === "Trace" ? Object.assign({}, TRACE_DEFAULTS) : {}))[m.f] = x;
       });
       const out = { Sample: meta.Sample, P_kbar: meta.P_kbar, T_C: meta.T_C };
-      if (nd.length) out.Note = `read as missing: ${nd.join(", ")}`;
+      const notes = [nd.length ? `read as missing: ${nd.join(", ")}` : "", rng.length ? `outside 0–100 wt%, ignored: ${rng.join(", ")}` : ""].filter(Boolean);
+      if (notes.length) out.Note = notes.join("; ");
+      const skip = (msg) => { out.Error = msg; for (const k of missingCond) out[k] = ""; batchRows.push(out); }; // a skipped row shows no P or T that look like results
       batchSamples.push(bad.length ? null : { name: meta.Sample, P: meta.P_kbar, T: meta.T_C, sample });
-      if (bad.length) { out.Error = `non-numeric value in ${bad.join(", ")}; row skipped`; batchRows.push(out); continue; }
+      if (bad.length) { skip(`non-numeric value in ${bad.join(", ")}; row skipped`); continue; }
       let s;
-      try { s = L.prepare(sample); } catch (e) { out.Error = e.message; batchRows.push(out); continue; }
+      try { s = L.prepare(sample); } catch (e) { skip(e.message); continue; }
       let unsolved = false;
       if (missingCond.length) { // no conditions given: solve T and P together with the best-ranked pair for this sample
         try {
@@ -900,7 +907,7 @@
       label: ($("presetSelect").selectedOptions[0] && $("presetSelect").value ? $("presetSelect").selectedOptions[0].textContent : L.SYSTEMS[state.system].name), rho: rhoOf("depthRho", 2700),
       shareUrl: stateUrl(), figure, ens,
       pt: solved ? { tId: lastPt.tId, pId: lastPt.pId, det: lastPt.det, solveOpt: lastPt.opt,
-        mc: { N: Math.max(100, readNum("mcN") || 1000), rel: (readNum("mcRel") ?? 2) / 100, floor: readNum("mcFloor") ?? 0.02, seed: readNum("mcSeed") ?? 42 } } : null });
+        mc: { N: mcN(), rel: (readNum("mcRel") ?? 2) / 100, floor: readNum("mcFloor") ?? 0.02, seed: readNum("mcSeed") ?? 42 } } : null });
     r.html = window.LithoPTReport.toHtml(r.markdown); // escaped by toHtml
     r.stale = !!(lastPt && !solved && lastPt.det.converged);
     lastReport = r;
@@ -1077,7 +1084,7 @@
         shown++;
         body.appendChild(el("tr", {}, [el("td", { text: L.SYSTEMS[e.system].name }), el("td", {}, [el("span", { class: "eq-name" }, [el("span", { class: `kind-dot kind-${e.kind}` }), KIND_NAME[e.kind]])]),
           el("td", { text: e.name }), el("td", { text: e.see }), el("td", { text: e.range }), el("td", { text: SRC_BADGE[e.src][1] }),
-          el("td", { text: (() => { const k = Object.entries(L.DOMAINS() || {}).find(([, d]) => d.equations.includes(e.id)); return k ? `${k[1].label} (n = ${k[1].n})` : "—"; })() }),
+          el("td", { text: (() => { const k = Object.entries(L.DOMAINS() || {}).find(([, d]) => d.equations.includes(e.id)); return k ? `${k[1].label} (n = ${k[1].n})` : L.statedRange(e.id, NaN) ? "stated T/P range only" : "none"; })() }),
           el("td", {}, [e.doi ? el("a", { href: "https://doi.org/" + e.doi, target: "_blank", rel: "noopener noreferrer", text: e.doi }) : el("span", { text: e.ref || "" })])]));
       }
       $("catalogCount").textContent = shown === L.EQUATIONS.length ? String(shown) : `${shown} of ${L.EQUATIONS.length}`;
@@ -1420,11 +1427,11 @@
     renderPhaseInputs();
     if (obj.pt) { refreshPtSelects(); if (L.EQ[obj.pt[0]]) $("ptThermo").value = obj.pt[0]; if (L.EQ[obj.pt[1]]) $("ptBaro").value = obj.pt[1]; }
   }
-  function loadPreset(key) {
+  function loadPreset(key, quiet) {
     const p = PRESETS[key];
     restore({ system: p.system, P: p.P, T: p.T, sample: JSON.parse(JSON.stringify(p.sample)), pt: p.pt, preset: key });
     $("presetSelect").value = key;
-    toast(`Loaded: ${p.label}`);
+    if (!quiet) toast(`Loaded: ${p.label}`);
   }
 
   // ------------------------------------------------------------------ init
@@ -1445,7 +1452,7 @@
     const hashTab = location.hash.match(/^#(batch|calc|catalog|formula|glossary|manual|pt)$/); // deep links such as /#batch open that tab
     addEventListener("hashchange", () => { const h = location.hash.match(/^#(batch|calc|catalog|formula|glossary|manual|pt)$/); if (h && !document.querySelector(`.tab-btn.active[data-tab="tab-${h[1]}"]`)) goTab("tab-" + h[1]); });
     if (hashTab) { tabPop = true; goTab("tab-" + hashTab[1]); tabPop = false; history.replaceState({ tab: "tab-" + hashTab[1] }, ""); }
-    addEventListener("popstate", (ev) => { const t = ev.state && ev.state.tab; if (t) { tabPop = true; goTab(t); tabPop = false; } });
+    addEventListener("popstate", (ev) => { document.querySelectorAll("dialog[open]").forEach((d) => d.close()); const t = ev.state && ev.state.tab; if (t) { tabPop = true; goTab(t); tabPop = false; } });
     $("themeToggleBtn").addEventListener("click", () => {
       const t = isDark() ? "light" : "dark";
       const root = document.documentElement;
@@ -1515,7 +1522,7 @@
       catch (e) { history.replaceState(history.state, "", location.pathname + location.search); badLink = true; setTimeout(() => toast("The link is damaged or incomplete, so it was ignored"), 0); return false; }
     };
     const saved = store.get("lithopt-session", null);
-    if (!fromHash()) { try { if (!saved) throw 0; restore(saved); if (!badLink) toast("Restored your last session"); } catch (e) { loadPreset("pelite"); } }
+    if (!fromHash()) { try { if (!saved) throw 0; restore(saved); if (!badLink) toast("Restored your last session"); } catch (e) { loadPreset("pelite", true); } } // first visit: no message over the header; the System card names the example
     const core = (x) => JSON.stringify([x.system, x.P, x.T, x.sample, x.opt]), first = core(snapshot()); // an untouched first visit is not saved, so the next load is not called a restored session
     const keep = () => { const sn = snapshot(); if (saved || core(sn) !== first) store.set("lithopt-session", sn); };
     addEventListener("pagehide", keep); document.addEventListener("visibilitychange", () => document.hidden && keep());

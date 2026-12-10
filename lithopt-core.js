@@ -916,6 +916,15 @@
   if (DOMAINS) for (const [k, d] of Object.entries(DOMAINS)) for (const id of d.equations) DOMAIN_OF[id] = k;
   /** Squared Mahalanobis distance of a sample from an equation's calibration data, vs. the 95th/99th percentiles of that data. */
   /** Warning text when a prepared sample breaks a compositional limit stated by the equation's source, else null. */
+  // ponytail: equations without a calibration data set are checked against the T or P span stated in their range text only
+  function statedRange(eqId, v) {
+    const e = EQ[eqId]; if (!e) return null;
+    const m = (e.range || "").match(e.kind === "T" ? /(\d+)\s*[–-]\s*(\d+)\s*°C/ : e.kind === "P" ? /(\d+(?:\.\d+)?)\s*[–-]\s*(\d+(?:\.\d+)?)\s*kbar/ : /^$x/);
+    if (!m) return null;
+    if (!Number.isFinite(v)) return { lo: m[1], hi: m[2] };
+    const x = e.kind === "T" ? v - 273.15 : v;
+    return { inside: x >= +m[1] && x <= +m[2], lo: m[1], hi: m[2] };
+  }
   function limitWarning(eqId, s) { const e = EQ[eqId]; try { return e && e.limit ? e.limit(s) : null; } catch (err) { return null; } }
   function applicability(eqId, sample) {
     const key = DOMAIN_OF[eqId];
@@ -1066,7 +1075,7 @@
     VERSION, OX, ATOMIC_WEIGHT, MINERAL_OXIDES, LIQUID_OXIDES, SYSTEMS, EQUATIONS, EQ, MINERAL_BASIS,
     cationsPerOxygen, cationFractions, droopRecalc, structuralFormula, fe3Fraction, FE3_PHASES,
     phases: { garnet, biotite, clinopyroxene, orthopyroxene, feldspar, olivine, spinel, liquid },
-    DEPTH_MODELS, pressureToDepth, applicability, limitWarning, ensemblePT, seeOf, plausible, PLAUSIBLE, DOMAINS: () => DOMAINS,
+    DEPTH_MODELS, pressureToDepth, applicability, statedRange, limitWarning, ensemblePT, seeOf, plausible, PLAUSIBLE, DOMAINS: () => DOMAINS,
     prepare, evaluate, equilibriumTests, solvePT, monteCarloPT, perturbSample, mulberry32, stats,
     intersectionGeometry, classifyMineral, recommendModels, phasesPresent, totalOk
   };
