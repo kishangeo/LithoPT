@@ -304,4 +304,13 @@ near(L.evaluate("T_Montierth1995", L.prepare({ Liq: { SiO2: 51, TiO2: 2.2, Al2O3
   assert.ok(G[80][25][1] > G[60][25][1] && G[60][25][1] > G[40][25][1], "hotter at 50 km for higher heat flow"); passed++;
 }
 
+{ // Calibration-domain summaries: Neave & Putirka (2017) and Wang et al. (2021); equations without one return null
+  const cpx = { SiO2: 51.2, TiO2: 0.33, Al2O3: 7.25, FeOt: 5.89, MnO: 0.16, MgO: 17.7, CaO: 17.5, Na2O: 0.44 }; // Wang et al. (2021) Table S1, Baker & Eggler (1987) run 802
+  for (const id of ["P_Wang2021_eq1", "T_Wang2021_eq2"]) { const a = L.applicability(id, { Cpx: cpx }); assert.strictEqual(a.status, "inside", id); assert.strictEqual(a.n, 559); passed += 2; }
+  const omph = { SiO2: 55.5, TiO2: 0.1, Al2O3: 10.5, FeOt: 4.0, MnO: 0.05, MgO: 9.0, CaO: 13.8, Na2O: 6.8 }; // omphacite, far from any magmatic calibration
+  assert.strictEqual(L.applicability("P_Wang2021_eq1", { Cpx: omph }).status, "outside"); passed++;
+  assert.strictEqual(L.applicability("P_Put2008_eq32a", { Cpx: cpx }), null, "no summary, no verdict"); passed++;
+  assert.deepStrictEqual(Object.keys(L.DOMAINS()).sort(), ["NeavePutirka2017", "Wang2021"]); passed++;
+}
+
 console.log(`core.test.js: ${passed} assertions passed`);

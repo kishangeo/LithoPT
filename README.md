@@ -38,7 +38,7 @@ Your mineral data never leave the browser (see [Privacy](#privacy)), and after t
 | `test/fuzz.js`, `test/e2e/` | Robustness test; browser tests (Playwright) that compare displayed values with the engine |
 | `validation/crosscheck_thermobar.py`, `validation/crosscheck.js` | Optional: compares LithoPT with Thermobar run locally as an independent reference, on synthetic compositions only |
 
-The calibration-domain check (shrinkage Mahalanobis D² of an analysis from an equation's calibration data) is built into the engine and is active for every equation with a summary in `lithopt-domains.js`; version 4.0 ships the summary for the Neave & Putirka (2017) barometer.
+The calibration-domain check (shrinkage Mahalanobis D² of an analysis from an equation's calibration data) is built into the engine and is active for every equation with a summary in `lithopt-domains.js`; summaries are shipped for the Neave & Putirka (2017) clinopyroxene–liquid barometer and for the Wang et al. (2021) clinopyroxene-only barometer and thermometer. Every other equation is compared with the T or P range stated in its paper.
 
 ## Five-minute tutorial
 
@@ -48,6 +48,11 @@ The calibration-domain check (shrinkage Mahalanobis D² of an analysis from an e
 4. Open *P–T & Monte Carlo*, pick one thermometer and one barometer, and press *Solve P–T* for the intersection and its correlated uncertainty. *Run model ensemble* solves all compatible pairs.
 5. *Share* gives a link that reproduces the calculation exactly, and the list of papers to cite.
 6. *Interpretation report* (below the results in either tab) explains the result in words and downloads it as Markdown or prints it to PDF.
+
+### New in 4.6
+
+- **Second calibration-domain summary**: the clinopyroxene-only barometer and thermometer of Wang et al. (2021) are now checked against their 559 calibration and validation experiments (seven clinopyroxene oxides). On the authors' 508 independent test experiments the barometer errs by 3.5 kbar inside the domain and 4.2 kbar outside it, and the thermometer by 81 and 117 °C (`paper/evaluate.js`).
+- **Stated-range check**: equations without published calibration data are compared with the T or P range stated in their paper.
 
 ### New in 4.5
 
@@ -109,13 +114,14 @@ python -m http.server 8000      # then open http://localhost:8000
 
 ### Tests and reproduction
 
-Requirements: Node.js ≥ 18; Python ≥ 3.9 with `numpy`, `pandas` and `openpyxl` for the optional scripts.
+Requirements: Node.js ≥ 18; Python ≥ 3.9 with `numpy`, `pandas`, `openpyxl` and `matplotlib` for the optional scripts.
 
 ```bash
 npm test                                   # unit and robustness tests
 npx playwright test                        # browser tests
 pip install thermobar==1.0.73 && npm run crosscheck   # optional external cross-check
-python validation/make_domains.py <folder with 5968_Appendix1.xlsx of Neave & Putirka (2017)> && node paper/evaluate.js   # numbers in the paper
+python validation/make_domains.py <folder or zip with 5968_Appendix1.xlsx of Neave & Putirka (2017)> <folder or zip with Table S1.xlsx of Wang et al. (2021)> && node paper/evaluate.js   # numbers in the paper
+python paper/make_figures.py               # figures of the paper, from paper/results.json
 ```
 
 Using the engine from Node:
@@ -147,7 +153,7 @@ Columns LithoPT doesn't recognise are listed back to you rather than guessed. A 
 
 ## Citing
 
-> Tiwari, K. (2026). LithoPT: browser-based thermobarometry with calibration-domain diagnostics and model-choice uncertainty (Version v4.4.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24341232
+> Tiwari, K. (2026). LithoPT: browser-based thermobarometry with calibration-domain diagnostics and model-choice uncertainty (Version v4.6.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24341232
 
 Cite LithoPT **and** the original publication of every equation you use. The *Equations & references* tab lists each one with its DOI, and the Share dialog builds the citation list for your calculation.
 

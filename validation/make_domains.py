@@ -5,15 +5,17 @@ Only summary statistics (mean vector, precision matrix, percentiles of D2) are w
 themselves are not redistributed. Also writes validation/_experiments.json (git-ignored) for the scripts
 in paper/, which evaluate LithoPT against the same authors' independent test data.
 
-Usage: python validation/make_domains.py <folder containing 5968_Appendix1.xlsx>
-Source: Neave & Putirka (2017), Am. Mineral. 102, 777-794, Appendix 1 (deposit item AM-17-45968).
+Usage: python validation/make_domains.py <folder or zip with 5968_Appendix1.xlsx> <folder or zip with "Table S1.xlsx">
+Sources: Neave & Putirka (2017), Am. Mineral. 102, 777-794, Appendix 1 (deposit item AM-17-45968);
+         Wang et al. (2021), Eur. J. Mineral. 33, 621-637, Supplement, Table S1.
 """
-import json, os, sys
+import io, json, os, sys, zipfile
 import numpy as np
 import pandas as pd
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = sys.argv[1] if len(sys.argv) > 1 else "."
+SRC_WANG = sys.argv[2] if len(sys.argv) > 2 else "."
 LAMBDA = 0.05  # shrinkage of the covariance towards its diagonal
 LIQ = ["SiO2", "TiO2", "Al2O3", "FeOt", "MnO", "MgO", "CaO", "Na2O", "K2O", "Cr2O3", "P2O5", "H2O"]
 CPX = ["SiO2", "TiO2", "Al2O3", "FeOt", "MnO", "MgO", "CaO", "Na2O", "K2O", "Cr2O3"]
@@ -21,8 +23,16 @@ CPX = ["SiO2", "TiO2", "Al2O3", "FeOt", "MnO", "MgO", "CaO", "Na2O", "K2O", "Cr2
 FEATURES = [f"Liq_{o}" for o in LIQ[:9]] + [f"Cpx_{o}" for o in ["SiO2", "TiO2", "Al2O3", "FeOt", "MgO", "CaO", "Na2O"]]
 
 
+def book(src, name):
+    """The workbook `name` from a folder or from a zip archive (at any depth in it)."""
+    if not zipfile.is_zipfile(src):
+        return os.path.join(src, name)
+    z = zipfile.ZipFile(src)
+    return io.BytesIO(z.read(next(n for n in z.namelist() if n.endswith(name) and "__MACOSX" not in n)))
+
+
 def read(sheet):
-    df = pd.read_excel(os.path.join(SRC, "5968_Appendix1.xlsx"), sheet_name=sheet, header=None)
+    df = pd.read_excel(book(SRC, "5968_Appendix1.xlsx"), sheet_name=sheet, header=None)
     rows = []
     for r in range(6, df.shape[0]):
         v = df.iloc[r]
@@ -38,25 +48,44 @@ def read(sheet):
     return rows
 
 
-def matrix(rows):
-    return np.array([[r[f.split("_")[0]][f.split("_")[1]] for f in FEATURES] for r in rows])
+def read_wang(sheet, p, liq0, cpx0):
+    """Wang et al. (2021) Table S1: P (kbar) in column p, T (deg C) next to it, then 12 melt and 10 clinopyroxene oxides."""
+    df = pd.read_excel(book(SRC_WANG, "Table S1.xlsx"), sheet_name=sheet, header=None)
+    wcpx = ["SiO2", "TiO2", "Al2O3", "Cr2O3", "FeOt", "MnO", "MgO", "CaO", "Na2O", "K2O"]  # column order differs from Neave & Putirka
+    rows = []
+    for r in range(2, df.shape[0]):
+        v = df.iloc[r]
+        num = lambda x: float(x) if isinstance(x, (int, float)) and not pd.isna(x) else 0.0
+        if not isinstance(v[p], (int, float)) or not isinstance(v[p + 1], (int, float)) or pd.isna(v[p]) or pd.isna(v[p + 1]):
+            continue
+        cpx = {o: num(v[cpx0 + i]) for i, o in enumerate(wcpx)}
+        if cpx["SiO2"] > 0:
+            rows.append({"ref": str(v[0]), "P_kbar": float(v[p]), "T_C": float(v[p + 1]), "Liq": {o: num(v[liq0 + i]) for i, o in enumerate(LIQ)}, "Cpx": cpx})
+    return rows
+
+
+def summary(rows, features, label, equations):
+    X = np.array([[r[f.split("_")[0]][f.split("_")[1]] for f in features] for r in rows])
+    mu, S = X.mean(axis=0), np.cov(X, rowvar=False)
+    prec = np.linalg.inv((1 - LAMBDA) * S + LAMBDA * np.diag(np.diag(S)))
+    d2 = np.einsum("ij,jk,ik->i", X - mu, prec, X - mu)
+    return {"label": label, "n": int(len(rows)), "equations": equations, "features": features,
+            "mean": [round(float(v), 6) for v in mu], "precision": [[float(f"{v:.6g}") for v in row] for row in prec],
+            "d2_p95": round(float(np.percentile(d2, 95)), 3), "d2_p99": round(float(np.percentile(d2, 99)), 3)}
 
 
 cal, glob, thol = read("Calibration data"), read("Global test data"), read("Tholeiite test data")
-X = matrix(cal)
-mu, S = X.mean(axis=0), np.cov(X, rowvar=False)
-S = (1 - LAMBDA) * S + LAMBDA * np.diag(np.diag(S))
-prec = np.linalg.inv(S)
-d2 = np.einsum("ij,jk,ik->i", X - mu, prec, X - mu)
-domains = {"NeavePutirka2017": {
-    "label": "Neave & Putirka (2017) calibration experiments", "n": int(len(cal)), "equations": ["P_Neave2017"], "features": FEATURES,
-    "mean": [round(float(v), 6) for v in mu], "precision": [[float(f"{v:.6g}") for v in row] for row in prec],
-    "d2_p95": round(float(np.percentile(d2, 95)), 3), "d2_p99": round(float(np.percentile(d2, 99)), 3)}}
+wcal, wtest = read_wang("Cali&Validation data", 4, 6, 19), read_wang("Test data", 3, 5, 18)
+domains = {"NeavePutirka2017": summary(cal, FEATURES, "Neave & Putirka (2017) calibration experiments", ["P_Neave2017"]),
+           # a clinopyroxene-only calibration: the domain is defined by the clinopyroxene alone
+           "Wang2021": summary(wcal, FEATURES[9:], "Wang et al. (2021) calibration and validation experiments", ["P_Wang2021_eq1", "T_Wang2021_eq2"])}
 
 js = ("// Calibration-domain summaries generated by validation/make_domains.py. Do not edit.\n"
       "// Summary statistics only; see that script for the published source of each dataset.\n"
       "(function (root, d) { if (typeof module === \"object\" && module.exports) module.exports = d; else root.LithoPT_DOMAINS = d; })"
       "(typeof self !== \"undefined\" ? self : this, " + json.dumps(domains, separators=(",", ":")) + ");\n")
 open(os.path.join(HERE, "..", "lithopt-domains.js"), "w", encoding="utf8", newline="\n").write(js)
-json.dump({"calibration": cal, "global_test": glob, "tholeiite_test": thol}, open(os.path.join(HERE, "_experiments.json"), "w"))
-print(f"calibration n={len(cal)}, global test n={len(glob)}, tholeiite test n={len(thol)}; D2 p95={domains['NeavePutirka2017']['d2_p95']}, p99={domains['NeavePutirka2017']['d2_p99']}")
+json.dump({"calibration": cal, "global_test": glob, "tholeiite_test": thol, "wang_calibration": wcal, "wang_test": wtest}, open(os.path.join(HERE, "_experiments.json"), "w"))
+for k, d in domains.items():
+    print(f"{k}: n={d['n']}, {len(d['features'])} variables, D2 p95={d['d2_p95']}, p99={d['d2_p99']}")
+print(f"Neave & Putirka: global test n={len(glob)}, tholeiite test n={len(thol)}; Wang et al.: test n={len(wtest)}")

@@ -1,5 +1,5 @@
 {
- "version": "4.5.1",
+ "version": "4.6.0",
  "systems": {
   "grt_bt": {
    "name": "Garnet–biotite Fe–Mg exchange",
@@ -1705,6 +1705,25 @@
    "p99": 31.419,
    "equations": [
     "P_Neave2017"
+   ]
+  },
+  "Wang2021": {
+   "label": "Wang et al. (2021) calibration and validation experiments",
+   "n": 559,
+   "features": [
+    "Cpx_SiO2",
+    "Cpx_TiO2",
+    "Cpx_Al2O3",
+    "Cpx_FeOt",
+    "Cpx_MgO",
+    "Cpx_CaO",
+    "Cpx_Na2O"
+   ],
+   "p95": 16.472,
+   "p99": 37.533,
+   "equations": [
+    "P_Wang2021_eq1",
+    "T_Wang2021_eq2"
    ]
   }
  },

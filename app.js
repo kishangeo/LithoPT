@@ -315,7 +315,7 @@
     strip.append(
       stat("System", [L.SYSTEMS[state.system].name], $("presetSelect").value ? `Example: ${$("presetSelect").selectedOptions[0].textContent}` : `${nPh} of ${L.SYSTEMS[state.system].phases.length} phases entered`, null, null, true),
       stat("Evaluated", [String(nOk), el("small", { text: ` / ${eqs.length}` })], (() => { const f = lastRows.find((x) => !x.note && x.txt !== "—"); return f ? `e.g. ${f.e.name}: ${f.txt}` : "equations with a valid result"; })(), eqs.length ? nOk / eqs.length : 0, "var(--accent)"),
-      stat("Calibration domain", nDom ? [String(nIn), el("small", { text: ` / ${nDom}` })] : ["not checkable"],nDom ? `equations inside their calibration data or stated range${nOk > nDom ? `; ${nOk - nDom} have no calibration data to check` : ""}` : "no calibration data for these equations, so none could be checked", nDom ? nIn / nDom : null, "var(--ok)"),
+      stat("Calibration domain", nDom ? [String(nIn), el("small", { text: ` / ${nDom}` })] : ["not checkable"],nDom ? `equations inside their calibration data or stated range${nOk > nDom ? `; ${nOk - nDom} ${nOk - nDom === 1 ? "has" : "have"} no calibration data to check` : ""}` : "no calibration data for these equations, so none could be checked", nDom ? nIn / nDom : null, "var(--ok)"),
       stat("Equilibrium tests", list.length ? [String(nPass), el("small", { text: ` / ${list.length}` })] : ["—"], list.length ? "tests passed" : "no applicable pair", list.length ? nPass / list.length : null, list.length && nPass < list.length ? "var(--warn)" : "var(--ok)"));
 
     const comp = $("componentSummary");

@@ -1,5 +1,5 @@
 /**
- * LithoPT core engine v4.5.1
+ * LithoPT core engine v4.6.0
  * Author: Kishan Tiwari <kishantiwari@iitkgp.ac.in>
  *
  * Pure, DOM-free calculation library: stoichiometry, mineral components, thermobarometric
@@ -19,7 +19,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const VERSION = "4.5.1";
+  const VERSION = "4.6.0";
   const R = 8.314462618; // J mol⁻¹ K⁻¹ (CODATA 2018)
   const ln = Math.log, log10 = Math.log10;
 
@@ -909,7 +909,7 @@
   function pressureToDepth(P, model = "constant", rho, opt) { return DEPTH_MODELS[model].fn(P, rho, opt); }
 
   // Calibration-domain summaries (mean, precision matrix, D² percentiles of each calibration dataset) are loaded
-  // from lithopt-domains.js when present. None are distributed at present.
+  // from lithopt-domains.js when present (written by validation/make_domains.py from published calibration data).
   let DOMAINS = null;
   try { DOMAINS = typeof module === "object" && module.exports ? require("./lithopt-domains.js") : (typeof self !== "undefined" ? self.LithoPT_DOMAINS || null : null); } catch (e) { DOMAINS = null; }
   const DOMAIN_OF = {};

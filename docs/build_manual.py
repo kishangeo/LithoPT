@@ -187,7 +187,7 @@ TABLE([["Criterion", "Points"],
        ["Analytical totals of the phases used (10) and the Fe–Mg equilibrium tests involving them (10)", "20"],
        ["Published SEE: thermometers 15 at ≤ 25 °C to 0 at ≥ 75 °C; barometers 15 at ≤ 1 kbar to 0 at ≥ 4 kbar", "15"],
        ["Pairs only: intersection angle (Section 7), full at ≥ 60°", "10"]], [13, 3])
-P("Single equations are scaled from 90 to 100 points. The score ranks what the numbers can show; it cannot check textures, that the minerals grew together, or that buffering phases such as quartz, an Al₂SiO₅ polymorph or rutile are present. Because calibration-domain summaries exist for only one equation, most equations receive the same domain points, and the ranking is then driven by the published error and the intersection angle. *Apply and solve P–T* selects the pair in the P–T tab and solves it.")
+P("Single equations are scaled from 90 to 100 points. The score ranks what the numbers can show; it cannot check textures, that the minerals grew together, or that buffering phases such as quartz, an Al₂SiO₅ polymorph or rutile are present. Because calibration-domain summaries exist for only three equations, most equations receive the same domain points, and the ranking is then driven by the published error and the intersection angle. *Apply and solve P–T* selects the pair in the P–T tab and solves it.")
 
 # ============================================================== 3 background
 H1("3. Scientific background")
@@ -381,7 +381,9 @@ TABLE([["Calibration dataset", "n", "Variables", "D² 95th / 99th", "Equations"]
       [[d["label"], d["n"], len(d["features"]), f"{d['p95']:.1f} / {d['p99']:.1f}", ", ".join(d["equations"])] for d in D["domains"].values()], [6.5, 1.2, 1.8, 2.8, 3.2])
 g, t = RES["domain"]["global_test"]["groups"], RES["domain"]["tholeiite_test"]["groups"]
 P(f"**Test on independent data.** Neave and Putirka (2017) published, with their calibration experiments, test experiments that were not used in the calibration. Evaluating their barometer at the experimental temperature on the global test set, the root-mean-square error is {g['inside']['rmse']} kbar for the {g['inside']['n']} experiments inside the domain, {g['marginal']['rmse']} kbar for {g['marginal']['n']} marginal ones and {g['outside']['rmse']} kbar for the {g['outside']['n']} outside it (calibration data: {RES['domain']['calibration']['groups']['inside']['rmse']} kbar). On the smaller tholeiite test set, which is compositionally close to the calibration, the errors are {t['inside']['rmse']} kbar inside (n = {t['inside']['n']}) and {t['outside']['rmse']} kbar outside (n = {t['outside']['n']}), i.e. no worse outside. A result flagged *outside* should therefore not be trusted without independent support, but the flag is a warning about extrapolation, not a prediction of the error of an individual analysis; *inside* does not guarantee accuracy (other assumptions, such as equilibrium, must also hold).")
-P("A summary is available at present only for the Neave and Putirka (2017) barometer, whose authors published their calibration dataset; for other equations the *Within calibration?* column shows a dash, and analyses should be compared with the calibration range stated in Chapter 6. Summaries are added as calibration datasets become available (`validation/make_domains.py`).")
+w = RES["domainWang"]["test"]
+P(f"**A second calibration.** The clinopyroxene-only barometer and thermometer of Wang et al. (2021) have a summary built from the seven major oxides of clinopyroxene in their {RES['domainWang']['calibration']['n']} calibration and validation experiments. On the {w['n']} test experiments that the authors kept apart, the barometer errs by {w['groups']['inside']['rmse']} kbar inside the domain (n = {w['groups']['inside']['n']}), {w['groups']['marginal']['rmse']} kbar for marginal analyses (n = {w['groups']['marginal']['n']}) and {w['groups']['outside']['rmse']} kbar outside it (n = {w['groups']['outside']['n']}); the thermometer, given the reported melt H₂O, errs by {w['groupsT']['inside']['rmse']:.0f}, {w['groupsT']['marginal']['rmse']:.0f} and {w['groupsT']['outside']['rmse']:.0f} °C. The order is the same as for the clinopyroxene–liquid barometer, but the separation is smaller: a domain defined by the crystal alone cannot see the melt.")
+P("Summaries are available at present for these three equations, whose authors published their calibration datasets. Every other equation is compared with the T or P range stated in its paper (*inside/outside stated range*), or is marked *not checkable* when the paper states none; analyses should then be compared with the calibration range in Chapter 6. Summaries are added as calibration datasets become available (`validation/make_domains.py`).")
 
 P("**Stated compositional limits.** Where a paper states an explicit compositional limit, LithoPT checks it and adds a warning to the result, the P–T summary, the advisor and the report, without hiding the value. At present this applies to the Ridolfi & Renzulli (2012) equations, calibrated for Mg-rich calcic amphibole with Mg/(Mg + Fe²⁺) > 0.5 on 13 cations; Fe²⁺ follows the amphibole's Fe³⁺ setting. Limits are not invented for equations whose sources state none.")
 H1("10. Equilibrium, input and plausibility tests")
@@ -465,7 +467,7 @@ B(["Check equilibrium (K_D tests, textures, zoning) before interpreting mineral�
    "Trace-element thermometers require realistic a_{TiO₂} and a_{SiO₂} when rutile or quartz is absent.",
    "Liquid-only thermometers give the temperature of saturation in a phase; they are meaningful only if that phase was present.",
    "The advisor score and the interpretation report are fixed rules applied to the numbers. They do not replace petrographic evidence of equilibrium, and the report's text should be checked before it is quoted.",
-   "Limitations: Fe³⁺ in biotite and amphibole is not estimated; GASP activity models are user-supplied; analytical errors are treated as independent and Gaussian; covariances of regression coefficients are not propagated; calibration-domain summaries exist for one dataset; the Cr-in-garnet barometer of Ryan et al. (1996), machine-learning thermobarometers and elastic (host–inclusion) barometry are not included."])
+   "Limitations: Fe³⁺ in biotite and amphibole is not estimated; GASP activity models are user-supplied; analytical errors are treated as independent and Gaussian; covariances of regression coefficients are not propagated; calibration-domain summaries exist for two datasets (three equations); the Cr-in-garnet barometer of Ryan et al. (1996), machine-learning thermobarometers and elastic (host–inclusion) barometry are not included."])
 
 H1("16. Glossary")
 GL = [
@@ -552,7 +554,7 @@ B(["Bose, K., Ganguly, J., 1995. Quartz–coesite transition revisited: reversed
 
 
 
-cp = doc.core_properties; cp.author = cp.last_modified_by = "Kishan Tiwari"; cp.title = "LithoPT User Manual"
+cp = doc.core_properties; cp.author = cp.last_modified_by = "kishan tiwari"; cp.title = ""
 out = os.path.join(H, "..", "LithoPT_User_Manual.docx")
 doc.save(out); print("saved", out)
 
