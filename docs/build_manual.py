@@ -10,7 +10,7 @@ from docx.oxml import OxmlElement
 
 H = os.path.dirname(os.path.abspath(__file__))
 D = json.load(open(os.path.join(H, "equations.json"), encoding="utf8"))  # written by docs/export_equations.js
-RES = json.load(open(os.path.join(H, "..", "paper", "results.json"), encoding="utf8"))  # written by paper/evaluate.js
+RES = json.load(open(os.path.join(H, "..", "validation", "_results.json"), encoding="utf8"))  # local evaluation output, not distributed
 VER = D["version"]
 
 doc = docx.Document()

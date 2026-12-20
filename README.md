@@ -32,7 +32,6 @@ Your mineral data never leave the browser (see [Privacy](#privacy)), and after t
 | `app.js`, `index.html`, `styles.css` | User interface |
 | `sw.js`, `manifest.webmanifest` | Offline cache and home-screen installation |
 | `lithopt-domains.js`, `validation/make_domains.py` | Calibration-domain summaries (means, inverse covariances, D² percentiles; no experimental data) and the script that derives them from a published calibration dataset |
-| `paper/evaluate.js` | Computes every number reported in the accompanying paper (`paper/results.json`) |
 | `docs/` | User manual (PDF) and its builder, which also writes the in-app manual and glossary |
 | `test/core.test.js` | Unit tests: each equation against its printed form, Droop Fe³⁺, the solver and Monte Carlo reproducibility |
 | `test/fuzz.js`, `test/e2e/` | Robustness test; browser tests (Playwright) that compare displayed values with the engine |
@@ -51,7 +50,7 @@ The calibration-domain check (shrinkage Mahalanobis D² of an analysis from an e
 
 ### New in 4.6
 
-- **Second calibration-domain summary**: the clinopyroxene-only barometer and thermometer of Wang et al. (2021) are now checked against their 559 calibration and validation experiments (seven clinopyroxene oxides). On the authors' 508 independent test experiments the barometer errs by 3.5 kbar inside the domain and 4.2 kbar outside it, and the thermometer by 81 and 117 °C (`paper/evaluate.js`).
+- **Second calibration-domain summary**: the clinopyroxene-only barometer and thermometer of Wang et al. (2021) are now checked against their 559 calibration and validation experiments (seven clinopyroxene oxides). On the authors' 508 independent test experiments the barometer errs by 3.5 kbar inside the domain and 4.2 kbar outside it, and the thermometer by 81 and 117 °C.
 - **Stated-range check**: equations without published calibration data are compared with the T or P range stated in their paper.
 
 ### New in 4.5
@@ -120,8 +119,7 @@ Requirements: Node.js ≥ 18; Python ≥ 3.9 with `numpy`, `pandas`, `openpyxl` 
 npm test                                   # unit and robustness tests
 npx playwright test                        # browser tests
 pip install thermobar==1.0.73 && npm run crosscheck   # optional external cross-check
-python validation/make_domains.py <folder or zip with 5968_Appendix1.xlsx of Neave & Putirka (2017)> <folder or zip with Table S1.xlsx of Wang et al. (2021)> && node paper/evaluate.js   # numbers in the paper
-python paper/make_figures.py               # figures of the paper, from paper/results.json
+python validation/make_domains.py <folder or zip with 5968_Appendix1.xlsx of Neave & Putirka (2017)> <folder or zip with Table S1.xlsx of Wang et al. (2021)>   # calibration-domain summaries
 ```
 
 Using the engine from Node:

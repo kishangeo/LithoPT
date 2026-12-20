@@ -2,8 +2,8 @@
 Author: Kishan Tiwari <kishantiwari@iitkgp.ac.in>
 
 Only summary statistics (mean vector, precision matrix, percentiles of D2) are written; the experiments
-themselves are not redistributed. Also writes validation/_experiments.json (git-ignored) for the scripts
-in paper/, which evaluate LithoPT against the same authors' independent test data.
+themselves are not redistributed. Also writes validation/_experiments.json (git-ignored) for local
+evaluation of LithoPT against the same authors' independent test data.
 
 Usage: python validation/make_domains.py <folder or zip with 5968_Appendix1.xlsx> <folder or zip with "Table S1.xlsx">
 Sources: Neave & Putirka (2017), Am. Mineral. 102, 777-794, Appendix 1 (deposit item AM-17-45968);
