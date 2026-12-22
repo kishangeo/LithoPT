@@ -6,7 +6,6 @@ __pycache__/
 paper/
 validation/crosscheck_thermobar.json
 validation/_experiments.json
-validation/_results.json
 LithoPT_User_Manual.docx
 .vercel
 qa/first-users/

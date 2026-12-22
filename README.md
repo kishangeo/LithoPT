@@ -50,7 +50,7 @@ The calibration-domain check (shrinkage Mahalanobis D² of an analysis from an e
 
 ### New in 4.6
 
-- **Second calibration-domain summary**: the clinopyroxene-only barometer and thermometer of Wang et al. (2021) are now checked against their 559 calibration and validation experiments (seven clinopyroxene oxides). On the authors' 508 independent test experiments the barometer errs by 3.5 kbar inside the domain and 4.2 kbar outside it, and the thermometer by 81 and 117 °C.
+- **Second calibration-domain summary**: the clinopyroxene-only barometer and thermometer of Wang et al. (2021) are now checked against their 559 calibration and validation experiments (seven clinopyroxene oxides).
 - **Stated-range check**: equations without published calibration data are compared with the T or P range stated in their paper.
 
 ### New in 4.5
