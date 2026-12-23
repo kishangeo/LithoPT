@@ -49,6 +49,27 @@ The calibration-domain check (shrinkage Mahalanobis D² of an analysis from an e
 5. *Share* gives a link that reproduces the calculation exactly, and the list of papers to cite.
 6. *Interpretation report* (below the results in either tab) explains the result in words and downloads it as Markdown or prints it to PDF.
 
+### New in 4.7.2
+
+**Corrected import of tables and pasted analyses** (results can differ from 4.7.1)
+
+- **Iron**: a table listing FeO, Fe2O3 and total iron had its iron counted more than once; a stated total is now used. `Cpx_FeO` and similar columns were left out, so iron was missing. Pasting FeO and Fe2O3 together kept only Fe2O3.
+- **Missing values**: when several analyses of a mineral were averaged, `n.d.` or blank cells counted as 0. They are now left out.
+- **Paste**: a pasted analysis replaces the earlier one; before, oxides it did not list kept their old values.
+- **Absent minerals**: a mineral whose cells are all 0 no longer stops the whole row.
+- **Empty P or T field in the Calculator** means unknown; before, some results and equilibrium tests used 0 kbar or 0 °C. Batch rows without a temperature no longer show tests at 0 °C.
+- **Opening a batch sample** in the Calculator keeps the Fe³⁺ settings and chooses the system that uses most of its minerals.
+- **Share links, saved samples and JSON files** now carry the P–T, Monte Carlo, depth and ensemble settings; before, a recipient could get other uncertainties from the same link.
+- **CSV files** saved by Excel in the older Windows encoding, or with a title line, are read correctly, and an edited file can be chosen again.
+- **P–T diagram**: ensemble pairs and batch points of earlier data are no longer drawn with a new solution.
+
+**Easier and faster**
+
+- Columns can be named `SiO2_Cpx` as well as `Cpx_SiO2`, and P and T can be in GPa, MPa or K.
+- Workbooks with several worksheets: choose which one to read; before, only one was read without saying so. Title rows and a row of mineral names above the oxides, as in many published tables, are understood.
+- *Plot on P–T diagram* adds each sample's P–T solution, 1σ errors and correlation to the batch table and its CSV export, and Excel now shows the column names of that file correctly.
+- Large batch tables run about ten times faster, and the page shows progress.
+
 ### New in 4.7.1
 
 - **Batch processing, corrected choice of equations**: when P and T are both blank, most barometers that depend on temperature were left out of the automatic choice, because it was made at 0 kbar and 0 °C. All suitable pairs are now ranked, so many such rows give a different P and T from 4.7.0. The Advisor did the same when both fields were empty.
@@ -171,10 +192,10 @@ L.monteCarloPT("T_Brey1990", "P_Brey1990", sample, { N: 1000, rel: 0.02, seed: 1
 The CSV needs one row per sample. Columns:
 
 - `Sample`, `P_kbar` and `T_C`;
-- one column per oxide, named `Phase_Oxide`. Phase codes are `Grt Bt Cpx Opx Liq Ol Pl Kfs Amp Sp`, and oxides are `SiO2 TiO2 Al2O3 Cr2O3 FeOt MnO MgO CaO Na2O K2O`. Melts can also have `P2O5`, `H2O`, `Fe3Fet` and `Zr_ppm`, and garnet `Ni_ppm`;
+- one column per oxide, named `Phase_Oxide` or `Oxide_Phase`. Phase codes are `Grt Bt Cpx Opx Liq Ol Pl Kfs Amp Sp`, and oxides are `SiO2 TiO2 Al2O3 Cr2O3 FeOt MnO MgO CaO Na2O K2O`. Melts can also have `P2O5`, `H2O`, `Fe3Fet` and `Zr_ppm`, and garnet `Ni_ppm`;
 - trace-element columns named `Trace_Ti_zrc`, `Trace_Zr_rt`, `Trace_Zr_ttn`, `Trace_Ti_qz`, `Trace_Ti_bt_apfu`, `Trace_XMg_bt`, `Trace_aTiO2` and `Trace_aSiO2`.
 
-Columns LithoPT doesn't recognise are listed back to you rather than guessed. A row with a non-numeric value in a recognised column is skipped and reported. See `sample_data.csv` for an example.
+Headers with other units (`P (GPa)`, `T_K`) are converted. Iron can be `FeOt`, `FeO`, `Fe2O3` or both; a stated total is used first. Columns LithoPT doesn't recognise are listed back to you rather than guessed. A row with a non-numeric value in a recognised column is skipped and reported. See `sample_data.csv` for an example.
 
 ## Privacy
 
@@ -184,7 +205,7 @@ Columns LithoPT doesn't recognise are listed back to you rather than guessed. A 
 
 ## Citing
 
-> Tiwari, K. (2026). LithoPT: browser-based thermobarometry with calibration-domain diagnostics and model-choice uncertainty (Version v4.7.1) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24341232
+> Tiwari, K. (2026). LithoPT: browser-based thermobarometry with calibration-domain diagnostics and model-choice uncertainty (Version v4.7.2) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24341232
 
 Cite LithoPT **and** the original publication of every equation you use. The *Equations & references* tab lists each one with its DOI, and the Share dialog builds the citation list for your calculation.
 

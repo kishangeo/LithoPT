@@ -1,6 +1,6 @@
 # Third-party notices
 
-*LithoPT v4.7.1 · Kishan Tiwari (kishantiwari@iitkgp.ac.in)*
+*LithoPT v4.7.2 · Kishan Tiwari (kishantiwari@iitkgp.ac.in)*
 
 LithoPT contains no third-party source code. Published data that it uses are listed under *Published data*.
 

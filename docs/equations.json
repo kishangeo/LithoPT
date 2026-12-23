@@ -1,5 +1,5 @@
 {
- "version": "4.7.1",
+ "version": "4.7.2",
  "systems": {
   "grt_bt": {
    "name": "Garnet–biotite Fe–Mg exchange",
@@ -1508,7 +1508,7 @@
    "range": "Metaluminous to alkaline melts, 45–80 wt% SiO2, An17–95, 750–1244 °C, to 350 MPa; Fe as FeO",
    "doi": "10.2138/am-2015-5232",
    "ref": null,
-   "code": "(s, T, P) => H_Waters2015(s, T, P || 0)"
+   "code": "(s, T, P) => H_Waters2015(s, T, P ?? 0)"
   },
   {
    "id": "H_Masotta2019",
@@ -1640,7 +1640,7 @@
    "range": "Natural silicate melts, 1200–1630 °C; requires measured Fe3+/ΣFe; ΔFMQ uses the FMQ buffer of Frost (1991)",
    "doi": "10.1007/BF00307328",
    "ref": null,
-   "code": "(s, T, P) => {\n      const f = num(s.raw.Liq.Fe3Fet), x = s.Liq.mfAll, Pa = (P || 0) * 1e8, T0 = 1673;\n      if (!(f > 0 && f < 1)) return NaN;\n      const rest = 1.1492e4 / T - 6.675 - 2.243 * x.Al2O3 - 1.828 * x.FeOt + 3.201 * x.CaO + 5.854 * x.Na2O + 6.215 * x.K2O\n        - 3.36 * (1 - T0 / T - ln(T / T0)) - 7.01e-7 * Pa / T - 1.54e-10 * (T - T0) * Pa / T + 3.85e-17 * Pa * Pa / T;\n      const logfO2 = (ln(f / (2 * (1 - f))) - rest) / 0.196 / Math.LN10; // X_Fe2O3/X_FeO = f/[2(1 − f)]\n      return logfO2 - (-25096.3 / T + 8.735 + 0.110 * ((P || 0) * 1000 - 1) / T);\n    }"
+   "code": "(s, T, P) => {\n      const f = num(s.raw.Liq.Fe3Fet), x = s.Liq.mfAll, Pa = (P ?? 0) * 1e8, T0 = 1673;\n      if (!(f > 0 && f < 1)) return NaN;\n      const rest = 1.1492e4 / T - 6.675 - 2.243 * x.Al2O3 - 1.828 * x.FeOt + 3.201 * x.CaO + 5.854 * x.Na2O + 6.215 * x.K2O\n        - 3.36 * (1 - T0 / T - ln(T / T0)) - 7.01e-7 * Pa / T - 1.54e-10 * (T - T0) * Pa / T + 3.85e-17 * Pa * Pa / T;\n      const logfO2 = (ln(f / (2 * (1 - f))) - rest) / 0.196 / Math.LN10; // X_Fe2O3/X_FeO = f/[2(1 − f)]\n      return logfO2 - (-25096.3 / T + 8.735 + 0.110 * ((P ?? 0) * 1000 - 1) / T);\n    }"
   },
   {
    "id": "T_Ryan1996",

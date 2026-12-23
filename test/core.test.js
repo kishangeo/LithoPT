@@ -384,4 +384,12 @@ near(L.evaluate("T_Montierth1995", L.prepare({ Liq: { SiO2: 51, TiO2: 2.2, Al2O3
   const a = L.applicability("P_Neave2017", { Cpx, Liq }), b = L.applicability("P_Neave2017", { Cpx, Liq: Object.assign({}, Liq, { K2O: a.main.expected }) });
   assert.ok(a.status === "outside" && a.main.phase === "Liq" && a.main.oxide === "K2O" && b.status === "inside"); assert.ok(Math.abs(a.d2 * (1 - a.main.share) - b.d2) < 1e-6 * a.d2); passed += 2;
 }
+{ // topOnly skips pairs that cannot win; the winner must not change
+  const Liq = { SiO2: 50, TiO2: 1.5, Al2O3: 15, FeOt: 10, MnO: 0.2, MgO: 7, CaO: 11, Na2O: 2.6, K2O: 0.3 };
+  for (const [Al2O3, Na2O] of [[2, 0.2], [3.5, 0.35], [7, 1.1]]) for (const T_K of [273.15, 1423]) {
+    const smp = { Cpx: { SiO2: 51.5, TiO2: 0.7, Al2O3, FeOt: 7.5, MgO: 16, CaO: 20, Na2O }, Liq }, o = { P_kbar: 0, T_K, Pmin: 0, Pmax: 70 };
+    const all = L.recommendModels(smp, o), top = L.recommendModels(smp, { ...o, topOnly: true });
+    assert.ok(all.pairs.length > top.pairs.length); assert.deepStrictEqual(top.pairs[0], all.pairs[0]); passed += 2;
+  }
+}
 console.log(`core.test.js: ${passed} assertions passed`);

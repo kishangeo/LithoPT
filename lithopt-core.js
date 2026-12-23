@@ -1,5 +1,5 @@
 /**
- * LithoPT core engine v4.7.1
+ * LithoPT core engine v4.7.2
  * Author: Kishan Tiwari <kishantiwari@iitkgp.ac.in>
  *
  * Pure, DOM-free calculation library: stoichiometry, mineral components, thermobarometric
@@ -19,7 +19,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const VERSION = "4.7.1";
+  const VERSION = "4.7.2";
   const R = 8.314462618; // J mol⁻¹ K⁻¹ (CODATA 2018)
   const ln = Math.log, log10 = Math.log10;
 
@@ -679,7 +679,7 @@
       - 7.8289140199477 * m.SiO2 + 50.1063951084878 * m.Al2O3 - 14.114740308799 * m.FeOt - 23.9996276026497 * m.MgO + 15.9003801663855 * m.CaO - 18.6326909831708 * m.Na2O - 24.0180473651546 * m.K2O;
   }
   add("H_Waters2015", "plag_liq", "H2O", "Waters & Lange (2015) hygrometer", "10.2138/am-2015-5232", "±0.35 wt%", "Metaluminous to alkaline melts, 45–80 wt% SiO2, An17–95, 750–1244 °C, to 350 MPa; Fe as FeO",
-    (s, T, P) => H_Waters2015(s, T, P || 0));
+    (s, T, P) => H_Waters2015(s, T, P ?? 0));
   // ---- Masotta & Mollo (2019) eq. 2, plagioclase–liquid hygrometer for trachytic melts (T in °C) ----
   //      Coefficients from the authors' spreadsheet (Table S1); the paper rounds the T term to 0.035, which lowers H2O by 0.17 wt% at 1000 °C.
   add("H_Masotta2019", "plag_liq", "H2O", "Masotta & Mollo (2019) hygrometer", "10.3390/min9060375", "±0.29 wt%", "Trachytic melts, 850–1020 °C, 1.2–7.6 wt% H2O (±0.84 wt% on test data)",
@@ -705,12 +705,12 @@
   // ---- Kress & Carmichael (1991) eq. 7 with Table 7: melt fO2 from Fe3+/ΣFe; reported relative to FMQ of Frost (1991) ----
   add("fO2_Kress1991", "liq_only", "fO2", "Kress & Carmichael (1991) melt fO2 from Fe3+/ΣFe", "10.1007/BF00307328", "not stated", "Natural silicate melts, 1200–1630 °C; requires measured Fe3+/ΣFe; ΔFMQ uses the FMQ buffer of Frost (1991)",
     (s, T, P) => {
-      const f = num(s.raw.Liq.Fe3Fet), x = s.Liq.mfAll, Pa = (P || 0) * 1e8, T0 = 1673;
+      const f = num(s.raw.Liq.Fe3Fet), x = s.Liq.mfAll, Pa = (P ?? 0) * 1e8, T0 = 1673;
       if (!(f > 0 && f < 1)) return NaN;
       const rest = 1.1492e4 / T - 6.675 - 2.243 * x.Al2O3 - 1.828 * x.FeOt + 3.201 * x.CaO + 5.854 * x.Na2O + 6.215 * x.K2O
         - 3.36 * (1 - T0 / T - ln(T / T0)) - 7.01e-7 * Pa / T - 1.54e-10 * (T - T0) * Pa / T + 3.85e-17 * Pa * Pa / T;
       const logfO2 = (ln(f / (2 * (1 - f))) - rest) / 0.196 / Math.LN10; // X_Fe2O3/X_FeO = f/[2(1 − f)]
-      return logfO2 - (-25096.3 / T + 8.735 + 0.110 * ((P || 0) * 1000 - 1) / T);
+      return logfO2 - (-25096.3 / T + 8.735 + 0.110 * ((P ?? 0) * 1000 - 1) / T);
     });
 
   // ---- Ni-in-garnet thermometers for mantle garnet; Ni in coexisting olivine from opt.niOl (default 3000 ppm) ----
@@ -774,11 +774,11 @@
    * ponytail: accepted range = prediction ± 2 SEE of Table 2 (EnFs 0.13, CaTs 0.05; Table 3 gives none); the paper sets no cut-off.
    */
   function equilibriumTests(s, cond = {}) {
-    const T = cond.T_K, P = (cond.P_kbar || 0) * 1000; // P in bar
+    const T = cond.T_K, P = (cond.P_kbar ?? 0) * 1000, known = T > 0 && Number.isFinite(P); // P in bar; tests that need T and P are left out when one is unknown
     const tests = [], add = (name, value, lo, hi) => { if (Number.isFinite(value)) tests.push({ name, value, lo: +lo.toFixed(3), hi: +hi.toFixed(3), pass: value >= lo && value <= hi }); };
     const liqFeMg = s.Liq ? (s.Liq.p.Fe * (1 - Math.min(0.99, num(s.raw.Liq.Fe3Fet)))) / s.Liq.p.Mg : NaN;
     if (s.Ol && s.Liq) add("Ol–liq K_D(Fe–Mg), Roeder & Emslie (1970)", (s.Ol.cat.Fe / s.Ol.cat.Mg) / liqFeMg, 0.27, 0.33);
-    if (s.Ol && s.Liq && T > 0) { // Toplis (2005) eq. 10, SiO2 adjusted for alkalis and H2O (eqs 11–14); ±0.03 holds almost all of his data
+    if (s.Ol && s.Liq && known) { // Toplis (2005) eq. 10, SiO2 adjusted for alkalis and H2O (eqs 11–14); ±0.03 holds almost all of his data
       const m = s.Liq.mfAll, si = 100 * m.SiO2, alk = 100 * (m.Na2O + m.K2O), r = 100 / (100 - si);
       const psi = si <= 60 ? (0.46 * r - 0.93) * alk + (-5.33 * r + 9.69) : (11 - 5.5 * r) * Math.exp(-0.13 * alk);
       const siA = si + psi * alk + 0.8 * num(s.raw.Liq.H2O), RT = R * T, k = Math.exp(-6766 / RT - 7.34 / R + ln(0.036 * siA - 0.22) + 3000 * (1 - 2 * s.Ol.Fo) / RT + 0.035 * (P - 1) / RT);
@@ -791,7 +791,7 @@
     if (s.Opx && s.Liq) { const k = 0.4805 - 0.3733 * s.Liq.p.Si; add("Opx–liq K_D(Fe–Mg), Putirka (2008)", (s.Opx.cat.Fe / s.Opx.cat.Mg) / liqFeMg, k - 0.06, k + 0.06); }
     if (s.Amp && s.Liq) add("Amp–liq K_D(Fe–Mg), Putirka (2016) eq. 2", (s.Amp.c23.Fe / s.Amp.c23.Mg) / (s.Liq.p.Fe / s.Liq.p.Mg), 0.17, 0.39); // total Fe, as calibrated
     if (s.Cpx && s.Opx) add("Cpx–Opx K_D(Fe–Mg), Putirka (2008)", (s.Cpx.cat.Fe / s.Cpx.cat.Mg) / (s.Opx.cat.Fe / s.Opx.cat.Mg), 0.95, 1.23);
-    if (s.Cpx && s.Liq && T > 0) {
+    if (s.Cpx && s.Liq && known) {
       const l = s.Liq.p, c = s.Cpx.P, Fm = l.Fe + l.Mg;
       const comp = (name, obs, lnX, see) => { const x = Math.exp(lnX); add(`Cpx–liq ${name}, Putirka (1999)`, obs, Math.max(0, x - 2 * see), x + 2 * see); };
       comp("EnFs", c.EnFs, -1.68 + 17000 / T + 9.2 * ln(T / 1670) + 0.02 * P / T - 6.4e-7 * P ** 2 / T + 0.46 * ln(Fm ** 2 * l.Si ** 2) - 2.96e3 * c.EnFs * c.DiHd / T + 0.96 * ln(l.Mg) + 4.8 * ln(l.Si) - 5.3e4 * l.Si * l.Ca / T, 0.13);
@@ -1076,7 +1076,8 @@
    *   analytical totals of the phases used (10) and Fe–Mg equilibrium tests involving them (10)  20
    *   published SEE: thermometers 15 at ≤ 25 °C to 0 at ≥ 75 °C; barometers 15 at ≤ 1 kbar to 0 at ≥ 4 kbar  15
    * Single equations are scaled from 90 to 100. Pairs: mean of the two, plus up to 10 for the intersection angle (≥ 60° full).
-   * opt: { P_kbar, T_K (conditions for single equations), eqOpt, Pmin, Pmax, restricted }
+   * opt: { P_kbar, T_K (conditions for single equations), eqOpt, Pmin, Pmax, restricted,
+   *        topOnly (skip pairs that cannot win: pairs[0] is unchanged, the rest of the list is incomplete) }
    */
   const REF_COND = [[5, 600], [5, 1100], [20, 900], [40, 1200]].map(([P_kbar, t]) => ({ P_kbar, T_K: t + 273.15 }));
   function recommendModels(sample, opt = {}) {
@@ -1109,18 +1110,22 @@
       single.push({ here, id: e.id, kind: e.kind, value: v, see: e.see, raw, dom, score: Math.round(((raw - (rng ? dom : 0)) / 90) * 100), parts: { phases: 25, domain: rng ? 0 : dom, health, precision: +prec.toFixed(1) }, why: why1.concat(why), whyPair: why });
     }
     const by = (k) => single.filter((x) => x.kind === k).sort((a, b) => b.score - a.score);
-    const Ts = by("T"), Ps = by("P"), pairs = [];
-    for (const t of Ts) for (const p of Ps) {
+    const Ts = by("T"), Ps = by("P"), pairs = [], todo = Ts.flatMap((t) => Ps.map((p) => ({ t, p }))).map((q, i) => Object.assign(q, { i }));
+    let best = -1;
+    if (opt.topOnly) todo.sort((a, b) => b.t.raw + b.p.raw - a.t.raw - a.p.raw || a.i - b.i);
+    for (const { t, p, i } of todo) {
+      if (opt.topOnly && Math.round((t.raw + p.raw) / 2 + 10) < best) break; // highest score this and all later pairs could reach
       let r, g;
       try { r = solvePT(t.id, p.id, s, opt); } catch (err) { continue; }
       if (!r.converged || !plausible(t.id, r.T_K) || !plausible(p.id, r.P_kbar)) continue;
       try { g = intersectionGeometry(t.id, p.id, s, r, opt); } catch (err) { continue; }
       const oT = outsideRange(t.id, r.T_K), oP = outsideRange(p.id, r.P_kbar);
       const geo = Number.isFinite(g.angle) ? 10 * Math.min(1, g.angle / 60) : 0;
-      pairs.push({ T: t.id, P: p.id, T_C: r.T_K - 273.15, P_kbar: r.P_kbar, angle: g.angle, condition: g.condition, score: Math.round((t.raw - (oT ? t.dom : 0) + p.raw - (oP ? p.dom : 0)) / 2 + geo),
+      pairs.push({ i, T: t.id, P: p.id, T_C: r.T_K - 273.15, P_kbar: r.P_kbar, angle: g.angle, condition: g.condition, score: Math.round((t.raw - (oT ? t.dom : 0) + p.raw - (oP ? p.dom : 0)) / 2 + geo),
         why: [`${g.condition === "well-conditioned" ? "✓" : "⚠"} ${g.condition} intersection (${fx(g.angle)}° in SEE-scaled P–T space)`].concat([oT, oP].filter(Boolean), [...new Set(t.whyPair.concat(p.whyPair).filter((w) => w[0] !== "·"))]) });
+      best = Math.max(best, pairs[pairs.length - 1].score);
     }
-    pairs.sort((a, b) => b.score - a.score);
+    pairs.sort((a, b) => b.score - a.score || a.i - b.i);
     return { thermometers: Ts.filter((x) => x.here), barometers: Ps.filter((x) => x.here), others: single.filter((x) => x.here && x.kind !== "T" && x.kind !== "P"), pairs };
   }
   const fx = (v) => (Number.isFinite(v) ? v.toFixed(0) : "—");

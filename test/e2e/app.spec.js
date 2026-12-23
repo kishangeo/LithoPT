@@ -186,3 +186,161 @@ test("manual search: a result card moves the counter and marks the passage", asy
   await expect(page.locator("#manualPos")).toHaveText(/^6 \/ /);
   for (const a of await page.locator('#manualBody a[href*="doi.org"]').evaluateAll((x) => x.map((n) => n.href))) expect((a.match(/\(/g) || []).length).toBe((a.match(/\)/g) || []).length);
 });
+
+test("import: iron columns, other column names, missing values and absent phases", async ({ page }) => {
+  const ox = ["SiO2", "TiO2", "Al2O3", "FeOt", "MgO", "CaO", "Na2O"], cpx = [51.5, 0.7, 3.5, 7.5, 16, 20, 0.35], liq = [50, 1.5, 15, 10, 7, 11, 2.6];
+  const load = async (rows, preview) => {
+    await page.click('[data-tab="tab-batch"]');
+    await page.setInputFiles("#csvFileInput", { name: "i.csv", mimeType: "text/csv", buffer: Buffer.from(rows.map((r) => r.join(",")).join("\n")) });
+    if (preview) await page.getByText("Run batch with these phases").click();
+    await expect(page.locator("#batchStatus")).toContainText("processed");
+    return page.locator("#batchTable").evaluate((t) => { const h = [...t.tHead.rows[0].cells].map((c) => c.textContent); return Object.fromEntries([...t.tBodies[0].rows[0].cells].map((c, i) => [h[i], c.textContent])); });
+  };
+  const wide = (name) => [["Sample", ...ox.map((o) => name("Cpx", o)), ...ox.map((o) => name("Liq", o))], ["a", ...cpx, ...liq]];
+  const ref = await load(wide((p, o) => `${p}_${o}`)), same = (r) => { for (const k of ["T_C", "P_kbar", "P_Neave2017 [P_kbar]"]) expect(r[k]).toBe(ref[k]); };
+  expect(+ref["P_Neave2017 [P_kbar]"]).toBeGreaterThan(0);
+  same(await load(wide((p, o) => `${p}_${o === "FeOt" ? "FeO" : o}`)));
+  same(await load(wide((p, o) => `${o}_${p}`)));
+  const zero = wide((p, o) => `${p}_${o}`); zero[0].push("Opx_SiO2", "Opx_MgO", "Cpx_FeO_error"); zero[1].push(0, 0, 0.1); same(await load(zero));
+  const rowHead = ["Sample", "Phase", "SiO2", "TiO2", "Al2O3", "FeO", "Fe2O3", "FeOt", "FeO error", "MgO", "CaO", "Na2O"];
+  const line = (ph, v, na = v[6]) => ["a", ph, ...v.slice(0, 3), v[3] - 1, 1.1113, v[3], 0.1, v[4], v[5], na];
+  same(await load([rowHead, line("Cpx", cpx), line("Cpx", cpx, "n.d."), line("Liq", liq)], true));
+  // units in the P and T headers
+  const cond = wide((p, o) => `${p}_${o}`), at = (h, v) => cond.map((r, i) => [r[0], ...(i ? v : h), ...r.slice(1)]);
+  const a = await load(at(["P_kbar", "T_C"], [2, 1150])), b = await load(at(["P (GPa)", "T_K"], [0.2, 1423.15]));
+  expect([b.P_kbar, b.T_C]).toEqual(["2", "1150"]); expect(b["P_Neave2017 [P_kbar]"]).toBe(a["P_Neave2017 [P_kbar]"]);
+  expect(page.errors).toEqual([]);
+});
+
+test("batch: a sample opens in the calculator with the same Fe3+ settings and results", async ({ page }) => {
+  await page.selectOption("#presetSelect", "eclogite");
+  await page.locator('select[aria-label*="Clinopyroxene"][aria-label*="Fe3+"]').selectOption("droop");
+  const { sample } = await page.evaluate(() => window.LithoPTApp.snapshot()), cols = ["Grt", "Cpx"].flatMap((ph) => Object.keys(sample[ph]).filter((o) => sample[ph][o] > 0).map((o) => [ph, o]));
+  await page.click('[data-tab="tab-batch"]');
+  await page.setInputFiles("#csvFileInput", { name: "e.csv", mimeType: "text/csv", buffer: Buffer.from([["Sample", "P_kbar", "T_C", ...cols.map((c) => c.join("_"))], ["e", 20, 600, ...cols.map(([p, o]) => sample[p][o])]].map((r) => r.join(",")).join("\n")) });
+  await page.locator("#batchTable .link-btn").first().click();
+  expect((await page.evaluate(() => window.LithoPTApp.snapshot())).opt.feMode).toEqual({ Cpx: { mode: "droop" } });
+  const v = L.evaluate("T_EllisGreen1979", L.prepare({ Grt: sample.Grt, Cpx: sample.Cpx, feMode: { Cpx: { mode: "droop" } } }), { P_kbar: 20, T_K: 873.15 }) - 273.15;
+  await expect(page.locator("#resultsBody")).toContainText(v.toFixed(1));
+});
+
+test("an empty T or P field is unknown, not zero, also after reopening a share link", async ({ page }) => {
+  const clear = async (key, id) => { await page.selectOption("#presetSelect", key); await page.fill(id, ""); await page.locator(id).blur(); };
+  const result = (name) => page.locator("#resultsBody tr", { hasText: name }).first().locator("td").nth(1);
+  await clear("basalt", "#condT");
+  await expect(page.locator("#eqTests")).not.toContainText("EnFs");
+  await expect(page.locator("#eqTests")).toContainText("Putirka (2008)");
+  await expect(result("Putirka (2008) eq. 31")).toContainText("needs a temperature");
+  await clear("pelite", "#condP");
+  await expect(result("Ferry & Spear (1978)")).toContainText("needs a pressure");
+  const st = await page.evaluate(() => JSON.stringify(window.LithoPTApp.snapshot()));
+  expect(JSON.parse(st).P).toBeNull();
+  await page.goto("about:blank"); await page.goto("/#state=" + encodeURIComponent(st));
+  await expect(page.locator("#condT")).toHaveValue(String(JSON.parse(st).T));
+  await expect(page.locator("#condP")).toHaveValue("");
+  expect(page.errors).toEqual([]);
+});
+
+test("a pasted analysis replaces the previous one and is no longer called an example", async ({ page }) => {
+  await page.selectOption("#presetSelect", "basalt");
+  const cpx = () => page.evaluate(() => window.LithoPTApp.snapshot().sample.Cpx);
+  const paste = async (t) => { await page.getByLabel("Paste Clinopyroxene analysis").click(); await page.fill("#pasteText", t); await page.click("#pasteOk"); };
+  expect((await cpx()).Na2O).toBeGreaterThan(0);
+  await paste("SiO2\tAl2O3\tFeO\tFe2O3\tMgO\tCaO\n50\t4\t6\t2\t15\t21");
+  await expect.poll(cpx).toEqual({ SiO2: 50, Al2O3: 4, FeOt: 7.7996, MgO: 15, CaO: 21 }); // 6 + 2 x 0.8998
+  await expect(page.locator("#presetSelect")).toHaveValue("");
+  await expect(page.locator("#calcStats")).not.toContainText("Example");
+  await paste("Na2O\t0.4"); // a single oxide is added to the analysis
+  await expect.poll(cpx).toEqual({ SiO2: 50, Al2O3: 4, FeOt: 7.7996, MgO: 15, CaO: 21, Na2O: 0.4 });
+  expect(page.errors).toEqual([]);
+});
+
+test("diagram: no ensemble pairs or batch points left over from other data", async ({ page }) => {
+  const orange = () => page.evaluate(() => { const c = document.querySelector("#ptCanvas"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] === 217 && d[i + 1] === 119 && d[i + 2] === 6) n++; return n; });
+  const solve = async () => { await page.click('[data-tab="tab-pt"]'); await page.click("#runPtBtn"); await expect(page.locator("#ptSummary")).toContainText("Deterministic T"); await page.waitForTimeout(1200); };
+  await page.selectOption("#presetSelect", "pelite"); await solve();
+  await page.click("#runEnsBtn"); await expect(page.locator("#ensSummary")).toContainText("Pairs solved"); await page.waitForTimeout(1200);
+  expect(await orange()).toBeGreaterThan(0);
+  await page.click('[data-tab="tab-calc"]'); const x = page.getByLabel("Garnet MgO", { exact: true }); await x.fill("4.4"); await x.blur(); await solve();
+  expect(await orange()).toBe(0);
+  const { sample } = await page.evaluate(() => window.LithoPTApp.snapshot()), cols = ["Grt", "Bt", "Pl"].flatMap((ph) => Object.keys(sample[ph]).map((o) => [ph, o]));
+  const file = { name: "b.csv", mimeType: "text/csv", buffer: Buffer.from([["Sample", ...cols.map((c) => c.join("_"))], ["s", ...cols.map(([p, o]) => sample[p][o])]].map((r) => r.join(",")).join("\n")) };
+  await page.click('[data-tab="tab-batch"]'); await page.setInputFiles("#csvFileInput", file); await page.click("#batchPlotBtn");
+  await expect(page.locator("#ptBatchList li")).toHaveCount(1); await expect(page.locator("#ptBatchBox")).toBeVisible();
+  // the plotted solution and its uncertainty are in the table: same numbers as the engine
+  const added = await page.locator("#batchTable").evaluate((t) => { const h = [...t.tHead.rows[0].cells].map((c) => c.textContent); return Object.fromEntries([...t.tBodies[0].rows[0].cells].map((c, i) => [h[i], c.textContent])); });
+  const ref = L.monteCarloPT(await page.inputValue("#ptThermo"), await page.inputValue("#ptBaro"), Object.fromEntries(["Grt", "Bt", "Pl"].map((ph) => [ph, sample[ph]])), { N: 200, rel: 0.02, floor: 0.02, seed: 42, calibration: true, Pmin: 0, Pmax: 70 });
+  await page.click('[data-tab="tab-batch"]');
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#batchExportBtn")]), csv = require("fs").readFileSync(await dl.path(), "utf8");
+  expect(csv.startsWith("\ufeffSample,")).toBe(true); expect(csv).toContain("T 1σ"); // the byte-order mark makes Excel read the names correctly
+  expect([added["T 1σ"], added["P 1σ"], added["ρ(T,P)"]]).toEqual([String(+ref.T_C.sd.toFixed(1)), String(+ref.P_kbar.sd.toFixed(2)), String(+ref.rho.toFixed(3))]);
+  await page.click('[data-tab="tab-batch"]'); await page.setInputFiles("#csvFileInput", { ...file, name: "c.csv" });
+  await page.click('[data-tab="tab-pt"]'); await expect(page.locator("#ptBatchBox")).toBeHidden();
+  expect(page.errors).toEqual([]);
+});
+
+/** Smallest .xlsx the app reads: uncompressed zip, inline strings. sheets: [name, rows]; file numbers run backwards, so tab order must come from the workbook. */
+function xlsx(sheets) {
+  const x = (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;"), n = sheets.length, col = (i) => (i > 25 ? "A" : "") + String.fromCharCode(65 + (i % 26));
+  const files = { "xl/workbook.xml": `<workbook xmlns:r="r"><sheets>${sheets.map(([s], i) => `<sheet name="${x(s)}" r:id="r${i}"/>`).join("")}</sheets></workbook>`,
+    "xl/_rels/workbook.xml.rels": `<Relationships>${sheets.map((_, i) => `<Relationship Id="r${i}" Target="worksheets/sheet${n - i}.xml"/>`).join("")}</Relationships>` };
+  sheets.forEach(([, rows], i) => { files[`xl/worksheets/sheet${n - i}.xml`] = `<worksheet><sheetData>${rows.map((r, j) => `<row>${r.map((v, k) => (v === "" ? "" : typeof v === "number" ? `<c r="${col(k)}${j + 1}"><v>${v}</v></c>` : `<c r="${col(k)}${j + 1}" t="inlineStr"><is><t>${x(v)}</t></is></c>`)).join("")}</row>`).join("")}</sheetData></worksheet>`; });
+  const local = [], central = []; let off = 0;
+  for (const [name, text] of Object.entries(files)) {
+    const nm = Buffer.from(name), d = Buffer.from(text), l = Buffer.alloc(30), e = Buffer.alloc(46);
+    l.writeUInt32LE(0x04034b50, 0); l.writeUInt32LE(d.length, 18); l.writeUInt32LE(d.length, 22); l.writeUInt16LE(nm.length, 26);
+    e.writeUInt32LE(0x02014b50, 0); e.writeUInt32LE(d.length, 20); e.writeUInt32LE(d.length, 24); e.writeUInt16LE(nm.length, 28); e.writeUInt32LE(off, 42);
+    local.push(l, nm, d); central.push(e, nm); off += 30 + nm.length + d.length;
+  }
+  const c = Buffer.concat(central), end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(Object.keys(files).length, 8); end.writeUInt16LE(Object.keys(files).length, 10); end.writeUInt32LE(c.length, 12); end.writeUInt32LE(off, 16);
+  return Buffer.concat([...local, c, end]);
+}
+
+test("workbook: tab order, worksheet choice, title rows, mineral names above the oxides", async ({ page }) => {
+  const ox = ["SiO2", "TiO2", "Al2O3", "FeOt", "MgO", "CaO", "Na2O"], cpx = [51.5, 0.7, 3.5, 7.5, 16, 20, 0.35], liq = [50, 1.5, 15, 10, 7, 11, 2.6], pad = ox.map(() => "").slice(1);
+  const pairs = [["Table S1. Experiments"], ["", "Liquid (glass) composition", ...pad, "Clinopyroxene composition", ...pad, "Cation proportions", ...pad], ["Experiment", ...ox, ...ox, ...ox, "P (GPa)", "T_K"], ["run group A"], ["A1", ...liq, ...cpx, ...cpx.map((v) => v / 60), 0.2, 1423.15]];
+  await page.click('[data-tab="tab-batch"]');
+  await page.setInputFiles("#csvFileInput", { name: "w.xlsx", mimeType: "application/zip", buffer: xlsx([["Read me", [["Notes"]]], ["Pairs", pairs], ["Cpx only", [["Sample", ...ox.map((o) => `${o}_Cpx`)], ["B1", ...cpx]]]]) });
+  const status = page.locator("#batchStatus"), row = () => page.locator("#batchTable").evaluate((t) => { const h = [...t.tHead.rows[0].cells].map((x) => x.textContent); return Object.fromEntries([...t.tBodies[0].rows[0].cells].map((x, i) => [h[i], x.textContent])); });
+  await expect(status).toContainText("1 sample processed"); await expect(status).toContainText("1 row without data left out");
+  await expect(page.locator("#batchSheet")).toHaveValue("Pairs");
+  await expect(page.locator("#batchSheet option")).toHaveText(["Read me", "Pairs", "Cpx only"]);
+  const obj = (v) => Object.fromEntries(ox.map((o, i) => [o, v[i]])), r = await row(), want = L.evaluate("P_Neave2017", L.prepare({ Cpx: obj(cpx), Liq: obj(liq) }), { T_K: 1423.15 });
+  expect([r.Sample, r.P_kbar, r.T_C, r["P_Neave2017 [P_kbar]"]]).toEqual(["A1", "2", "1150", String(+want.toFixed(3))]);
+  await page.selectOption("#batchSheet", "Cpx only");
+  await expect.poll(async () => (await row()).Sample).toBe("B1");
+  await page.setInputFiles("#csvFileInput", { name: "n.csv", mimeType: "text/csv", buffer: Buffer.from([["Sample", ...ox.map((o) => `Cpx_${o}`)], ["C1", ...cpx]].map((q) => q.join(",")).join("\n")) });
+  await expect.poll(async () => (await row()).Sample).toBe("C1"); await expect(page.locator("#batchSheetBox")).toBeHidden();
+  expect(page.errors).toEqual([]);
+});
+
+test("a share link carries the Monte Carlo, depth and ensemble settings", async ({ page, context }) => {
+  await page.selectOption("#presetSelect", "basalt"); await page.click('[data-tab="tab-pt"]');
+  const set = { mcN: "400", mcSeed: "7", mcRel: "5", ptPmax: "40", depthRho2: "3000" };
+  await page.selectOption("#depthModel", "two_layer");
+  for (const [k, v] of Object.entries(set)) await page.fill("#" + k, v);
+  const solve = async (p) => { await p.click('[data-tab="tab-pt"]'); await p.click("#runPtBtn"); await expect(p.locator("#ptSummary")).toContainText("Draws solved"); return p.locator("#ptSummary").innerText(); };
+  const sent = await solve(page); expect(sent).toContain("/ 400");
+  await page.click("#shareBtn"); const url = await page.inputValue("#shareStateUrl");
+  const other = await context.browser().newContext(), q = await other.newPage(); await q.goto(url);
+  expect(await solve(q)).toBe(sent);
+  // hostile values fall back to the defaults
+  const bad = JSON.parse(decodeURIComponent(url.split("#state=")[1])); bad.set = { mcN: 1e9, mcRel: "<b>", depthModel: "__proto__", exclude: ["constructor", 3], systems: 5 };
+  await q.goto("about:blank"); await q.goto("/#state=" + encodeURIComponent(JSON.stringify(bad)));
+  await expect(q.locator("#mcN")).toHaveValue("1000"); await expect(q.locator("#depthModel")).toHaveValue("constant");
+  expect(await q.evaluate(() => window.LithoPTApp.snapshot().set)).toEqual({});
+  await other.close();
+});
+
+test("CSV: Windows encoding, title line with semicolons, choosing the same file again", async ({ page }) => {
+  const ox = ["SiO2", "TiO2", "Al2O3", "FeOt", "MgO", "CaO", "Na2O"], v = [51.5, 0.7, 3.5, 7.5, 16, 20, 0.35], load = (buffer) => page.setInputFiles("#csvFileInput", { name: "x.csv", mimeType: "text/csv", buffer });
+  const cells = page.locator("#batchTable tbody tr").first().locator("td");
+  await page.click('[data-tab="tab-batch"]');
+  await load(Buffer.from(["Sample,T (°C),P_kbar," + ox.map((o) => "Cpx_" + o), "Käse,1150,2," + v].join("\n"), "latin1"));
+  await expect(cells.nth(0)).toHaveText("Käse"); await expect(cells.nth(2)).toHaveText("1150");
+  await expect(page.locator("#csvFileInput")).toHaveValue("");
+  await load(Buffer.from(["Table S1, my data", "Sample;T_C;P_kbar;" + ox.map((o) => "Cpx_" + o).join(";"), "b;1100;3;" + v.map((x) => String(x).replace(".", ",")).join(";")].join("\n")));
+  await expect(cells.nth(0)).toHaveText("b"); await expect(cells.nth(1)).toHaveText("3");
+  await expect(page.locator("#batchTable tbody")).toContainText(String(+L.evaluate("P_Wang2021_eq1", L.prepare({ Cpx: Object.fromEntries(ox.map((o, i) => [o, v[i]])) }), { T_K: 1373.15 }).toFixed(3)));
+  expect(page.errors).toEqual([]);
+});

@@ -108,10 +108,10 @@
     return lab;
   }
   // Animate a number up to its final text; the final text is exactly `final`.
-  // Show a spinner on the button while a synchronous job runs (lets the browser paint first).
+  // Show a spinner on the button while a job runs (lets the browser paint first).
   function busy(btn, fn) {
     btn.classList.add("is-busy"); btn.disabled = true;
-    setTimeout(() => { try { fn(); } finally { btn.classList.remove("is-busy"); btn.disabled = false; } }, 30);
+    setTimeout(async () => { try { await fn(); } finally { btn.classList.remove("is-busy"); btn.disabled = false; } }, 30);
   }
   /** The oxide behind an out-of-range status, with the value expected from the other oxides. */
   const mainOxide = (a) => `${PHASE_LABEL[a.main.phase]} ${a.main.oxide} ${fmt(a.main.value, 2)} wt% (about ${fmt(a.main.expected, 2)} expected from the other oxides)`;
@@ -144,6 +144,8 @@
 
   /** Sample with the iron settings of the calculator, which the engine reads from the sample. */
   const withOpt = (smp) => Object.assign({}, smp, { cpxFe2: state.opt.cpxFe2, feMode: state.opt.feMode });
+  /** Calculator conditions; an empty field is unknown (NaN), so equations that need it give no result instead of one at 0. */
+  const condNow = () => ({ P_kbar: state.P ?? NaN, T_K: (state.T ?? NaN) + 273.15 });
   function prepared() { return L.prepare(withOpt(state.sample)); }
   function eqAvailable(e) { return L.SYSTEMS[e.system].phases.every((ph) => state.sample[ph] && Object.values(state.sample[ph]).some((v) => v > 0)); }
 
@@ -220,6 +222,7 @@
           inp.setAttribute("aria-invalid", bad); inp.title = nan ? "Not a number: use digits with a decimal point or comma" : out ? "Oxide values must be between 0 and 100 wt%" : "";
           const msg = inp.nextElementSibling; if (msg) { msg.hidden = !bad; msg.textContent = out ? (ph === "Trace" ? "Must not be negative — ignored" : "Must be 0–100 wt% — ignored") : "Not a number — ignored"; }
           if (Number.isFinite(x) && !out) state.sample[ph][f] = x; else delete state.sample[ph][f];
+          $("presetSelect").value = ""; // no longer the example
           compute();
         });
         grid.appendChild(el("div", { class: "form-group" }, [fieldLabel(f), inp, el("small", { class: "field-error", hidden: true, text: "Not a number — ignored" })]));
@@ -231,8 +234,12 @@
         const use = (text) => {
           const got = parseOxidePaste(text || "", fields), keys = Object.keys(got).filter((f) => fields.includes(f));
           if (!keys.length) { toast("No oxide values were recognised in the pasted text"); return; }
+          // a whole analysis replaces the previous one: oxides it does not list must not stay behind
+          const old = got.SiO2 === undefined && keys.length < 4 ? [] : fields.filter((f) => !keys.includes(f) && state.sample[ph][f] > 0 && [...L.LIQUID_OXIDES, "NiO"].includes(f));
+          for (const f of old) delete state.sample[ph][f];
           for (const f of keys) state.sample[ph][f] = got[f];
-          renderPhaseInputs(); toast(`${keys.length} values pasted into ${PHASE_LABEL[ph]}`);
+          $("presetSelect").value = "";
+          renderPhaseInputs(); toast(`${keys.length} values pasted into ${PHASE_LABEL[ph]}${old.length ? `; earlier ${old.join(", ")} removed` : ""}`);
         };
         pasteDialog("Paste the analysis here", use);
       });
@@ -286,7 +293,7 @@
     let s = null;
     try { s = prepared(); } catch (e) { errs.push(e.message); }
     for (const [x, y] of L.copiedPhases(state.sample)) errs.push(`${PHASE_LABEL[x]} and ${PHASE_LABEL[y]} have the same analysis: check that one was not pasted twice`);
-    const cond = { P_kbar: state.P ?? 0, T_K: (state.T ?? 0) + 273.15, opt: state.opt };
+    const cond = Object.assign(condNow(), { opt: state.opt });
     const eqs = L.EQUATIONS.filter((x) => x.system === state.system);
     let nOk = 0, nIn = 0, nDom = 0;
     lastRows = [];
@@ -320,7 +327,7 @@
 
     const tests = $("eqTests");
     tests.textContent = "";
-    const list = s ? L.equilibriumTests(s, { T_K: (state.T ?? 0) + 273.15, P_kbar: state.P ?? 0 }) : [];
+    const list = s ? L.equilibriumTests(s, condNow()) : [];
     if (!list.length) tests.textContent = "None of the equations for the entered phases defines an equilibrium test.";
     for (const t of list) tests.appendChild(el("div", { class: "eq-row" }, [el("span", { class: "badge " + (t.pass ? "badge-success" : "badge-danger"), text: t.pass ? "pass" : "fail" }), ` ${t.name}: ${fmt(t.value, 3)} (accepted ${t.lo}–${t.hi})`]));
 
@@ -333,7 +340,7 @@
     const strip = $("calcStats");
     strip.textContent = "";
     strip.append(
-      stat("System", [L.SYSTEMS[state.system].name], $("presetSelect").value ? `Example: ${$("presetSelect").selectedOptions[0].textContent}` : `${nPh} of ${L.SYSTEMS[state.system].phases.length} phases entered`, null, null, true),
+      stat("System", [L.SYSTEMS[state.system].name], PRESETS[$("presetSelect").value] ? `Example: ${$("presetSelect").selectedOptions[0].textContent}` : `${nPh} of ${L.SYSTEMS[state.system].phases.length} phases entered`, null, null, true),
       stat("Evaluated", [String(nOk), el("small", { text: ` / ${eqs.length}` })], (() => { const f = lastRows.find((x) => !x.note && x.txt !== "—"); return f ? `e.g. ${f.e.name}: ${f.txt}` : "equations with a valid result"; })(), eqs.length ? nOk / eqs.length : 0, "var(--accent)"),
       stat("Calibration domain", nDom ? [String(nIn), el("small", { text: ` / ${nDom}` })] : ["not checkable"],nDom ? `equations inside their calibration data or stated range${nOk > nDom ? `; ${nOk - nDom} ${nOk - nDom === 1 ? "has" : "have"} no calibration data to check` : ""}` : "no calibration data for these equations, so none could be checked", nDom ? nIn / nDom : null, "var(--ok)"),
       stat("Equilibrium tests", list.length ? [String(nPass), el("small", { text: ` / ${list.length}` })] : ["—"], list.length ? "tests passed" : "no applicable pair", list.length ? nPass / list.length : null, list.length && nPass < list.length ? "var(--warn)" : "var(--ok)"));
@@ -388,7 +395,7 @@
     const box = $("ptSummary");
     box.textContent = "";
     if (!tId || !pId) { box.appendChild(el("p", { text: "Enter the phases required by at least one thermometer and one barometer in the Calculator tab." })); return; }
-    const opt = { Pmin: readNum("ptPmin") ?? 0, Pmax: readNum("ptPmax") ?? 70, eqOpt: state.opt };
+    const opt = { Pmin: readNum("ptPmin") ?? 0, Pmax: readNum("ptPmax") ?? 70, eqOpt: JSON.parse(JSON.stringify(state.opt)) }; // a copy: the curves keep the options of the solution
     let det;
     const prep = prepared();
     try { det = L.solvePT(tId, pId, prep, opt); } catch (e) { det = { converged: false, reason: e.message }; }
@@ -571,7 +578,7 @@
       }
       ctx.setLineDash([]);
     }
-    const n = 80, cond = { opt: state.opt }, nk = Math.max(1, Math.round(n * k));
+    const n = 80, cond = { opt: opt.eqOpt }, nk = Math.max(1, Math.round(n * k));
     if (sol) {
     curve([...Array(nk + 1)].map((_, i) => { const p = y0 + ((y1 - y0) * i) / n; return [L.evaluate(tId, s, Object.assign({ P_kbar: p }, cond)) - 273.15, p]; }), C.T);
     curve([...Array(nk + 1)].map((_, i) => { const t = x0 + ((x1 - x0) * i) / n; return [t, L.evaluate(pId, s, Object.assign({ T_K: t + 273.15 }, cond))]; }), C.P);
@@ -581,7 +588,7 @@
       for (let i = 0; i < np; i++) { const q = mc.points[i]; ctx.beginPath(); ctx.arc(X(q.T_K - 273.15), Y(q.P_kbar), 1.9, 0, 2 * Math.PI); ctx.fill(); }
       if (mc.T_C) { ctx.globalAlpha = k; for (const j of [1, 2]) drawEllipse(ctx, X, Y, mc, j, C.ell); ctx.globalAlpha = 1; }
     }
-    if (lastEns) for (const q of lastEns.pairs) {
+    if (lastEns && lastEns.sig === lastPt.sig) for (const q of lastEns.pairs) { // not the ensemble of another sample
       if (!q.converged || q.T_C < x0 || q.T_C > x1 || q.P_kbar < y0 || q.P_kbar > y1) continue;
       const cx = X(q.T_C), cy = Y(q.P_kbar), r = 5.5 * k;
       ctx.beginPath(); ctx.moveTo(cx, cy - r); ctx.lineTo(cx + r, cy); ctx.lineTo(cx, cy + r); ctx.lineTo(cx - r, cy); ctx.closePath();
@@ -671,7 +678,7 @@
       const ph = codeOf(sel.value);
       if (!ph || !state.sample[ph]) { toast(`The current system has no ${sel.value.toLowerCase()} input; choose a system that uses it first`); return; }
       for (const o of L.MINERAL_OXIDES) if (o in state.sample[ph] || vals[o]) state.sample[ph][o] = vals[o] || 0;
-      renderPhaseInputs(); goTab("tab-calc"); toast(`${sel.value} sent to the calculator`);
+      $("presetSelect").value = ""; renderPhaseInputs(); goTab("tab-calc"); toast(`${sel.value} sent to the calculator`);
     });
     function run() {
       const body = $("sfBody"); body.textContent = "";
@@ -692,28 +699,37 @@
   // ------------------------------------------------------------------ batch
   let batchRows = [], batchSamples = [], batchPts = [];
   // Each sample uses the pair selected in the P–T tab when its phases allow it, otherwise its best-ranked pair; 200 Monte Carlo draws give the 1σ ellipse.
-  function plotBatch() {
+  async function plotBatch() {
+    const list = $("ptBatchList"), btn = $("batchPlotBtn").querySelector("span"), label = "Plot on P–T diagram", step = pacer((i) => { btn.textContent = `Calculating ${i} of ${batchSamples.length}…`; });
     const tSel = $("ptThermo").value, pSel = $("ptBaro").value, opt = { Pmin: readNum("ptPmin") ?? 0, Pmax: readNum("ptPmax") ?? 70, eqOpt: state.opt };
     const has = (id, smp) => id && L.SYSTEMS[L.EQ[id].system].phases.every((ph) => smp[ph]);
-    batchPts = batchSamples.map((b, i) => {
+    const one = (b, i) => {
       const q = { n: i + 1, name: (b && b.name) || `row ${i + 1}`, ok: false };
       if (!b) return q;
       try {
         let tId = tSel, pId = pSel;
         if (!has(tId, b.sample) || !has(pId, b.sample)) {
-          const top = L.recommendModels(withOpt(b.sample), Object.assign({ P_kbar: b.P, T_K: b.T + 273.15 }, opt)).pairs[0];
+          const top = L.recommendModels(withOpt(b.sample), Object.assign({ P_kbar: b.P, T_K: b.T + 273.15, topOnly: true }, opt)).pairs[0];
           if (!top) return q; tId = top.T; pId = top.P;
         }
         const prep = L.prepare(withOpt(b.sample)), det = L.solvePT(tId, pId, prep, opt); if (!det.converged) return q;
         const mc = L.monteCarloPT(tId, pId, withOpt(b.sample), Object.assign({ N: 200, rel: (readNum("mcRel") ?? 2) / 100, floor: readNum("mcFloor") ?? 0.02, seed: readNum("mcSeed") ?? 42, calibration: $("mcCal").checked }, opt));
         return Object.assign(q, { ok: true, tId, pId, beyond: [[tId, det.T_K], [pId, det.P_kbar]].filter(([id, v]) => L.outsideLimits(id, b.sample, prep, v)).map(([id]) => L.EQ[id].name), T_C: det.T_K - 273.15, P_kbar: det.P_kbar, mc, sdT: mc.T_C && mc.T_C.sd, sdP: mc.P_kbar && mc.P_kbar.sd });
       } catch (e) { return q; }
+    };
+    const pts = [];
+    for (const [i, b] of batchSamples.entries()) { if (!await step(i)) { btn.textContent = label; return; } pts.push(one(b, i)); }
+    batchPts = pts; btn.textContent = label;
+    batchPts.forEach((q, i) => { // the same results in the table and its export
+      const r = batchRows[i], v = (x, d) => (Number.isFinite(x) ? +x.toFixed(d) : "");
+      Object.assign(r, { "Plotted T_C": v(q.T_C, 1), "T 1σ": v(q.sdT, 1), "Plotted P_kbar": v(q.P_kbar, 2), "P 1σ": v(q.sdP, 2), "ρ(T,P)": v(q.mc && q.mc.rho, 3), "Plotted pair": q.ok ? `${L.EQ[q.tId].name} + ${L.EQ[q.pId].name}` : "no P–T solution" });
     });
-    const list = $("ptBatchList"); list.textContent = "";
+    renderBatchTable();
+    list.textContent = "";
     for (const q of batchPts) list.appendChild(el("li", { text: q.ok ? `${q.n}. ${q.name}: ${fmt(q.T_C)} ± ${fmt(q.sdT)} °C, ${fmt(q.P_kbar, 2)} ± ${fmt(q.sdP, 2)} kbar (${L.EQ[q.tId].name} + ${L.EQ[q.pId].name})${q.beyond.length ? ` ⚠ outside the limits of ${q.beyond.join(" and ")}` : ""}` : `${q.n}. ${q.name}: no P–T solution` }));
     $("ptBatchBox").hidden = false; $("ptBatch").checked = true;
     goTab("tab-pt"); drawPt();
-    toast(`${batchPts.filter((q) => q.ok).length} of ${batchPts.length} sample${batchPts.length === 1 ? "" : "s"} plotted on the P–T diagram`);
+    toast(`${batchPts.filter((q) => q.ok).length} of ${batchPts.length} sample${batchPts.length === 1 ? "" : "s"} plotted on the P–T diagram; uncertainties added to the batch table`);
   }
   function initBatch() {
     const dz = $("csvDropzone"), fi = $("csvFileInput");
@@ -722,7 +738,7 @@
     dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("drag"); });
     dz.addEventListener("dragleave", () => dz.classList.remove("drag"));
     dz.addEventListener("drop", (e) => { e.preventDefault(); dz.classList.remove("drag"); if (e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]); });
-    fi.addEventListener("change", () => fi.files[0] && readFile(fi.files[0]));
+    fi.addEventListener("change", () => { if (fi.files[0]) readFile(fi.files[0]); fi.value = ""; }); // emptied, so the same file can be chosen again after editing it
     $("batchTemplateBtn").addEventListener("click", () => {
       const cols = ["Sample", "P_kbar", "T_C"];
       for (const ph of ["Grt", "Bt", "Pl"]) for (const o of L.MINERAL_OXIDES) cols.push(`${ph}_${o}`);
@@ -734,12 +750,12 @@
       const cols = batchCols();
       // quote where needed; text starting with = + - @ is prefixed so spreadsheets do not run it as a formula
       const esc = (v) => { let t = String(v); if (typeof v === "string" && /^[=+\-@\t\r]/.test(t)) t = "'" + t; return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
-      download("LithoPT_batch_results.csv", [cols.join(",")].concat(batchRows.map((r) => cols.map((c) => esc(r[c] ?? "")).join(","))).join("\n"), "text/csv");
+      download("LithoPT_batch_results.csv", "\ufeff" + [cols.join(",")].concat(batchRows.map((r) => cols.map((c) => esc(r[c] ?? "")).join(","))).join("\n"), "text/csv");
     });
   }
   function parseCsv(text) {
-    // one delimiter per file, taken from the header line, so a ";" inside a sample name does not shift columns
-    const first = text.split(/\r?\n/, 1)[0], count = (c) => first.split(c).length;
+    // one delimiter per file, taken from the header line (the first with three or more cells: title lines may stand above it), so a ";" inside a sample name does not shift columns
+    const lines = text.split(/\r?\n/, 15), first = lines.find((l) => [",", ";", "\t"].some((c) => l.split(c).filter((x) => x.trim()).length >= 3 && nOxides(l.split(c)) > 0)) || lines[0], count = (c) => first.split(c).length;
     const sep = [",", ";", "\t"].reduce((a, c) => (count(c) > count(a) ? c : a), ",");
     const rows = []; let row = [], cur = "", q = false;
     for (let i = 0; i < text.length; i++) {
@@ -754,46 +770,76 @@
     return rows.filter((r) => r.some((c) => c.trim() !== ""));
   }
   function readFile(file) {
-    const rd = new FileReader();
     if (file.size > 20e6) { toast("The file is larger than 20 MB."); return; }
     if (/\.xls$/i.test(file.name)) { toast("Legacy .xls files are not read: save the sheet as .xlsx or .csv."); return; }
-    if (/\.xlsx$/i.test(file.name)) { file.arrayBuffer().then(readXlsx).then(ingest).catch((e) => toast("Could not read the workbook: " + e.message)); return; }
-    rd.onload = () => ingest(parseCsv(String(rd.result)));
-    rd.readAsText(file);
+    if (/\.xlsx$/i.test(file.name)) { file.arrayBuffer().then(readXlsx).then(chooseSheet).catch((e) => toast("Could not read the workbook: " + e.message)); return; }
+    file.arrayBuffer().then((buf) => {
+      const b = new Uint8Array(buf), dec = (enc, o) => new TextDecoder(enc, o).decode(buf);
+      let text;
+      if ((b[0] === 0xff && b[1] === 0xfe) || (b[0] === 0xfe && b[1] === 0xff)) text = dec(b[0] === 0xff ? "utf-16le" : "utf-16be");
+      else try { text = dec("utf-8", { fatal: true }); } catch (e) { text = dec("windows-1252"); } // CSV as older Excel versions save it
+      ingest(parseCsv(text));
+    }).catch((e) => toast("Could not read the file: " + e.message));
   }
   const MISSING = /^(n\.?d\.?|b\.?d\.?l\.?|<.*|-+|–|n\/?a|nan)$/i; // below detection / not determined → missing, not 0
   /** Columns of the results: identification and warnings first, then the union of the equation columns (systems differ between rows). */
   function batchCols() {
-    const all = new Set(batchRows.flatMap((r) => Object.keys(r))), lead = ["Sample", "P_kbar", "T_C", "P–T from", "Check", "Note", "Error"].filter((c) => all.has(c));
+    const all = new Set(batchRows.flatMap((r) => Object.keys(r))), lead = ["Sample", "P_kbar", "T_C", "P–T from", "Plotted T_C", "T 1σ", "Plotted P_kbar", "P 1σ", "ρ(T,P)", "Plotted pair", "Check", "Note", "Error"].filter((c) => all.has(c));
     const last = all.delete("Outside limits") ? ["Outside limits"] : []; // long, so after the results
     return [...new Set([...lead, ...all]), ...last];
   }
-  function runBatch(rows) {
+  let job = 0; // number of the running batch or plot; a newer one makes the older stop
+  /** Lets the page redraw and respond during a long loop, at most every 60 ms; false when a newer job has started. */
+  function pacer(show) {
+    const id = ++job; let t = performance.now();
+    return async (i) => { if (performance.now() - t > 60) { show(i); await new Promise((r) => setTimeout(r)); t = performance.now(); } return id === job; };
+  }
+  function renderBatchTable() {
+    const cols = batchCols();
+    const thead = $("batchTable").tHead, tbody = $("batchTable").tBodies[0];
+    thead.textContent = ""; tbody.textContent = "";
+    thead.appendChild(el("tr", {}, cols.map((c) => el("th", { text: c }))));
+    batchRows.forEach((r, i) => tbody.appendChild(el("tr", {}, cols.map((c) => {
+      if (c !== "Sample" || !batchSamples[i]) return el("td", { text: String(r[c] ?? "") });
+      const b = el("button", { type: "button", class: "link-btn", title: "Open this sample in the calculator", text: String(r[c] || "open") });
+      b.addEventListener("click", () => openBatchSample(i));
+      return el("td", {}, [b]);
+    }))));
+  }
+  async function runBatch(rows) {
     if (!rows.length) { toast("The file is empty."); return; }
-    const head = rows[0].map((h) => h.trim()), phases = Object.keys(PHASE_LABEL);
-    const known = [], unknown = [];
-    const map = head.map((h) => {
-      if (/^sample/i.test(h)) return { k: "Sample" };
-      if (h === "P_kbar" || h === "T_C") return { k: h };
-      const [ph, ...rest] = h.split("_"), f = rest.join("_");
-      if (phases.includes(ph) && PHASE_FIELDS(ph).includes(f)) { known.push(h); return { ph, f }; }
-      unknown.push(h); return null;
+    const head = rows[0].map((h) => String(h).trim());
+    const known = [], unknown = [], seen = new Set();
+    const map = head.map((h, i) => {
+      const m = colKey(h);
+      if (m && m.k === "Sample" && head.findIndex((x) => NAME_COL.test(x)) !== i) { unknown.push(h); return null; } // the first name column counts
+      const id = m && (m.k || `${m.ph}_${m.f}`);
+      if (!m || seen.has(id)) { if (h) unknown.push(m ? `${h} (second column)` : h); return null; } // of repeated columns the first counts
+      seen.add(id); if (m.ph) known.push(h);
+      return m;
     });
-    if (!known.length) { toast(`No recognised columns: headers must look like Grt_SiO2 or Liq_MgO (found: ${head.slice(0, 4).join(", ")}${head.length > 4 ? ", …" : ""})`); return; }
+    if (!known.length) { toast(`No recognised columns: headers must look like Grt_SiO2 or MgO_Liq (found: ${head.slice(0, 4).join(", ")}${head.length > 4 ? ", …" : ""})`); return; }
     batchRows = []; batchSamples = [];
+    if (batchPts.length) { batchPts = []; $("ptBatchBox").hidden = true; drawPt(); } // points of the previous file
+    const st = $("batchStatus"), step = pacer((i) => { st.textContent = `Calculating: ${i} of ${rows.length - 1} rows…`; });
+    st.hidden = false; $("batchExportBtn").disabled = $("batchPlotBtn").disabled = true;
+    let nEmpty = 0; // spacer or heading rows inside the table
     const blankCond = { P_kbar: 0, T_C: 0 }; // rows without that condition: a blank cell is unknown, not zero
     for (const r of rows.slice(1)) {
+      if (!await step(batchRows.length)) return;
+      if (!map.some((m, i) => m && m.k !== "Sample" && String(r[i] ?? "").trim() !== "")) { nEmpty++; continue; }
       const sample = {}, meta = { Sample: "", P_kbar: 0, T_C: 0 }, bad = [], nd = [], rng = [], given = new Set();
       map.forEach((m, i) => {
         if (!m) return;
         let v = String(r[i] ?? "").trim();
-        if (m.k) { if (m.k === "Sample") meta.Sample = v; else if (v !== "" && !MISSING.test(v)) { const x = toNum(v); if (Number.isFinite(x)) { meta[m.k] = x; given.add(m.k); } else bad.push(head[i]); } return; }
+        if (m.k) { if (m.k === "Sample") meta.Sample = v; else if (v !== "" && !MISSING.test(v)) { const x = toNum(v); if (Number.isFinite(x)) { meta[m.k] = m.conv(x); given.add(m.k); } else bad.push(head[i]); } return; }
         if (MISSING.test(v)) { nd.push(head[i]); v = ""; }
         const x = toNum(v);
         if (v !== "" && !Number.isFinite(x)) { bad.push(head[i]); return; }
         if (v !== "" && (x < 0 || (m.ph !== "Trace" && x > 100))) { rng.push(head[i]); return; } // same 0–100 wt% rule as the calculator
         if (v !== "") (sample[m.ph] = sample[m.ph] || (m.ph === "Trace" ? Object.assign({}, TRACE_DEFAULTS) : {}))[m.f] = x;
       });
+      for (const ph of Object.keys(sample)) if (!Object.values(sample[ph]).some((x) => x > 0)) delete sample[ph]; else if (ph !== "Trace") sample[ph] = totalIron(sample[ph]); // a phase of zeros is absent
       const missingCond = ["P_kbar", "T_C"].filter((k) => !given.has(k));
       for (const k of missingCond) blankCond[k]++;
       const out = { Sample: meta.Sample, P_kbar: meta.P_kbar, T_C: meta.T_C };
@@ -806,13 +852,14 @@
       const skip = (msg) => { out.Error = msg; for (const k of missingCond) out[k] = ""; batchRows.push(out); }; // a skipped row shows no P or T that look like results
       batchSamples.push(bad.length ? null : { name: meta.Sample, P: meta.P_kbar, T: meta.T_C, sample });
       if (bad.length) { skip(`non-numeric value in ${bad.join(", ")}; row skipped`); continue; }
+      if (!Object.keys(sample).length) { batchSamples[batchSamples.length - 1] = null; skip("no analysis in this row"); continue; }
       let s;
       try { s = L.prepare(withOpt(sample)); } catch (e) { skip(e.message); continue; }
       let unsolved = false;
       if (missingCond.length === 1) { // one condition given: the best-ranked equation for the other, evaluated at the given one
         const wantT = missingCond[0] === "T_C";
         try {
-          const rec = L.recommendModels(withOpt(sample), { P_kbar: wantT ? meta.P_kbar : 5, T_K: wantT ? 1073.15 : meta.T_C + 273.15, eqOpt: state.opt, Pmin: 0, Pmax: 70 });
+          const rec = L.recommendModels(withOpt(sample), { P_kbar: wantT ? meta.P_kbar : 5, T_K: wantT ? 1073.15 : meta.T_C + 273.15, eqOpt: state.opt, Pmin: 0, Pmax: 70, topOnly: true });
           const id = rec.pairs[0] ? rec.pairs[0][wantT ? "T" : "P"] : (rec[wantT ? "thermometers" : "barometers"][0] || {}).id;
           const v = id ? L.evaluate(id, s, { P_kbar: meta.P_kbar, T_K: meta.T_C + 273.15, opt: state.opt }) : NaN;
           if (id && L.plausible(id, v)) {
@@ -823,7 +870,7 @@
         } catch (e) { unsolved = true; }
       } else if (missingCond.length) { // no conditions given: solve T and P together with the best-ranked pair for this sample
         try {
-          const top = L.recommendModels(withOpt(sample), { P_kbar: meta.P_kbar, T_K: meta.T_C + 273.15, eqOpt: state.opt, Pmin: 0, Pmax: 70 }).pairs[0];
+          const top = L.recommendModels(withOpt(sample), { P_kbar: meta.P_kbar, T_K: meta.T_C + 273.15, eqOpt: state.opt, Pmin: 0, Pmax: 70, topOnly: true }).pairs[0];
           let det = top && L.solvePT(top.T, top.P, s, { eqOpt: state.opt, Pmin: 0, Pmax: 70 });
           // GASP: use the Al2SiO5 polymorph stable at the solution (Ky/Sil line of the P–T diagram, Pattison 1992)
           const GASP = { P_Koziol1988_GASP: "P_Koziol1988_GASP_sil", P_Koziol1988_GASP_sil: "P_Koziol1988_GASP" };
@@ -844,7 +891,7 @@
       }
       if (unsolved) {
         const Pa = state.P || 5, noP = missingCond.includes("P_kbar"), noT = missingCond.includes("T_C"); // no barometer: thermometers are read at the calculator's pressure, stated in the row
-        if (noP) { meta.P_kbar = Pa; out.P_kbar = `${Pa} (assumed)`; }
+        if (noP) { meta.P_kbar = batchSamples[batchSamples.length - 1].P = Pa; out.P_kbar = `${Pa} (assumed)`; }
         if (noT) out.T_C = "";
         out["P–T from"] = ["not solved (no suitable equation)", noP ? `P assumed ${Pa} kbar (calculator value)` : "", noT ? "results that need T are left blank" : ""].filter(Boolean).join("; ");
         unsolved = noT;
@@ -865,32 +912,24 @@
       }
       if (unsolved && out.T_C === "") { // no barometer: report the thermometers' median at the assumed P
         const ts = Object.entries(out).filter(([k, v]) => / \[T_C\]$/.test(k) && typeof v === "number").map(([, v]) => v).sort((a, b) => a - b);
-        if (ts.length) out.T_C = `${+(ts.length % 2 ? ts[ts.length >> 1] : (ts[ts.length / 2 - 1] + ts[ts.length / 2]) / 2).toFixed(1)} (median of ${ts.length} thermometer${ts.length > 1 ? "s" : ""} at the assumed P)`;
+        const med = +(ts.length % 2 ? ts[ts.length >> 1] : (ts[ts.length / 2 - 1] + ts[ts.length / 2]) / 2).toFixed(1);
+        if (ts.length) batchSamples[batchSamples.length - 1].T = med;
+        if (ts.length) out.T_C = `${med} (median of ${ts.length} thermometer${ts.length > 1 ? "s" : ""} at the assumed P)`;
       }
-      for (const t of L.equilibriumTests(s, { T_K: meta.T_C + 273.15, P_kbar: meta.P_kbar })) out[t.name] = `${t.value.toFixed(3)} (${t.pass ? "pass" : "fail"})`;
+      for (const t of L.equilibriumTests(s, { T_K: unsolved ? NaN : meta.T_C + 273.15, P_kbar: meta.P_kbar })) out[t.name] = `${t.value.toFixed(3)} (${t.pass ? "pass" : "fail"})`;
       if (check.length) out.Check = check.join("; ");
       if (beyond.length) out["Outside limits"] = beyond.join(", ");
       batchRows.push(out);
     }
-    const st = $("batchStatus");
-    st.hidden = false;
-    st.textContent = `${batchRows.length} sample${batchRows.length === 1 ? "" : "s"} processed (click a sample name to open it in the calculator). Recognised columns: ${known.length}. Ignored columns: ${unknown.length ? unknown.join(", ") : "none"}.` +
+    st.textContent = `${batchRows.length} sample${batchRows.length === 1 ? "" : "s"} processed (click a sample name to open it in the calculator). Recognised columns: ${known.length}. Ignored columns: ${unknown.length ? unknown.slice(0, 15).join(", ") + (unknown.length > 15 ? ` and ${unknown.length - 15} more` : "") : "none"}.` +
+      (nEmpty ? ` ${nEmpty} row${nEmpty === 1 ? "" : "s"} without data left out.` : "") +
       (blankCond.P_kbar || blankCond.T_C ? ` Rows without P_kbar: ${blankCond.P_kbar}; without T_C: ${blankCond.T_C}. With neither, P and T are solved together with the best-ranked thermometer–barometer pair; with one, the other is calculated at the given value. The column "P–T from" names the equations.` : "") +
       (batchRows.some((r) => r.Note) ? " Some cells (n.d., b.d.l., <…, –) were read as missing values; see the Note column." : "") +
       (batchRows.some((r) => r.Check) ? ` ${batchRows.filter((r) => r.Check).length} of ${batchRows.length} rows have an unusual total, or a P or T from an equation used outside its limits; see the Check column.` : "") +
       (batchRows.some((r) => r["Outside limits"]) ? ' The last column, "Outside limits", lists the equations whose calibration data or stated range do not cover the sample.' : "") +
       (state.opt.feMode || state.opt.cpxFe2 !== "total" ? " The Fe³⁺ settings of the Calculator were applied." : "") +
       " Physically implausible values are left blank.";
-    const cols = batchCols();
-    const thead = $("batchTable").tHead, tbody = $("batchTable").tBodies[0];
-    thead.textContent = ""; tbody.textContent = "";
-    thead.appendChild(el("tr", {}, cols.map((c) => el("th", { text: c }))));
-    batchRows.forEach((r, i) => tbody.appendChild(el("tr", {}, cols.map((c) => {
-      if (c !== "Sample" || !batchSamples[i]) return el("td", { text: String(r[c] ?? "") });
-      const b = el("button", { type: "button", class: "link-btn", title: "Open this sample in the calculator", text: String(r[c] || "open") });
-      b.addEventListener("click", () => openBatchSample(i));
-      return el("td", {}, [b]);
-    }))));
+    renderBatchTable();
     $("batchExportBtn").disabled = batchRows.length === 0; $("batchPlotBtn").disabled = !batchSamples.some(Boolean);
   }
 
@@ -898,14 +937,36 @@
   // ------------------------------------------------------------------ shared helpers for import and paste
   const PT_HINT = "Move the pointer over the diagram, or tap it, to read T, P and depth.";
   const sig = () => JSON.stringify([state.sample, state.opt]); // lets results be recognised as stale after the inputs change
-  /** Column or row label → field key (SiO2, FeOt, …) or null. Fe2O3 is returned as "Fe2O3" and converted by the caller. */
+  /** Column or row label → field key (SiO2, FeOt, …) or null. Iron may be "FeOt", "FeO", "Fe2O3" or "Fe2O3t": see totalIron. */
   function oxKey(h) {
-    const t = String(h).trim().replace(/[\s_]*\(?wt\.?\s*%\)?$/i, "").replace(/[₀-₉]/g, (c) => String(c.charCodeAt(0) - 0x2080));
-    if (/^fe2o3/i.test(t)) return "Fe2O3";
-    if (/^feo/i.test(t)) return "FeOt";
+    const t = String(h).trim().replace(/[\s_]*[([]?wt\.?\s*%[)\]]?$/i, "").replace(/[₀-₉]/g, (c) => String(c.charCodeAt(0) - 0x2080));
+    const fe = t.match(/^[Σ∑]?(feo|fe2o3)[\s_(]*(t|tot|total|\*)?\)?$/i); // the whole name must match, so "FeO error" is not iron
+    if (fe) return (/^[Σ∑]/.test(t) || fe[2] ? { feo: "FeOt", fe2o3: "Fe2O3t" } : { feo: "FeO", fe2o3: "Fe2O3" })[fe[1].toLowerCase()];
     return L.LIQUID_OXIDES.concat(["H2O", "NiO"]).find((o) => o.toLowerCase() === t.toLowerCase()) || null;
   }
   const FE2O3_TO_FEO = (2 * L.OX.FeOt.mw) / (2 * L.ATOMIC_WEIGHT.Fe + 3 * L.ATOMIC_WEIGHT.O);
+  /** Iron columns of one analysis → one FeOt: a stated total if there is one, otherwise FeO + Fe2O3 as FeO. */
+  function totalIron(c) {
+    const { FeO, Fe2O3, Fe2O3t, ...rest } = c, v = c.FeOt > 0 ? c.FeOt : Fe2O3t > 0 ? Fe2O3t * FE2O3_TO_FEO : FeO > 0 || Fe2O3 > 0 ? (FeO || 0) + (Fe2O3 || 0) * FE2O3_TO_FEO : c.FeOt ?? Fe2O3t ?? FeO ?? Fe2O3;
+    if (v !== undefined) rest.FeOt = +v.toFixed(4);
+    return rest;
+  }
+  const IRON = ["FeOt", "FeO", "Fe2O3", "Fe2O3t"];
+  const NAME_COL = /^(sample|point|analysis|label|id\b|(experiment|exp\.?|run)( ?no\.?)?$)/i;
+  /** Column header of a one-row-per-sample table → { k, conv } for the sample name, P or T, { ph, f } for an oxide, or null. */
+  function colKey(h) {
+    if (NAME_COL.test(h)) return { k: "Sample" };
+    const c = h.match(/^(P|T|pressure|temperature)[\s_]*[([]?\s*(kbar|GPa|MPa|°\s?C|º\s?C|C|K)\s*[)\]]?$/i), u = c && c[2].replace(/[\s°º]/g, "").toLowerCase();
+    if (c && /^p/i.test(c[1]) === /bar|pa/.test(u)) return /bar|pa/.test(u) ? { k: "P_kbar", conv: (x) => +(x * { kbar: 1, gpa: 10, mpa: 0.01 }[u]).toFixed(6) } : { k: "T_C", conv: (x) => (u === "k" ? +(x - 273.15).toFixed(4) : x) };
+    const [ph, ...rest] = h.split("_"), f = rest.join("_");
+    if (PHASE_LABEL[ph] && PHASE_FIELDS(ph).includes(f)) return { ph, f };
+    const w = h.split(/[_\s]+/); // also garnet_SiO2, and SiO2_Cpx as other programs write it
+    for (const [name, ox] of [[w[0], w.slice(1)], [w[w.length - 1], w.slice(0, -1)]]) {
+      const code = PHASE_LABEL[name] ? name : phaseCode(name), key = code && code !== "Trace" && ox.length ? oxKey(ox.join("_")) : null;
+      if (key && (IRON.includes(key) || PHASE_FIELDS(code).includes(key))) return { ph: code, f: key };
+    }
+    return null;
+  }
   const PHASE_ALIAS = [[/^(grt|gt|garnet)/, "Grt"], [/^(bt|bio)/, "Bt"], [/^(cpx|clinopyrox|omph|diop|aug)/, "Cpx"], [/^(kfs|k-?feld|alkali|san|orthoclase)/, "Kfs"],
     [/^(opx|orthopyrox|enst)/, "Opx"], [/^(ol|olivine)/, "Ol"], [/^(pl|plag)/, "Pl"], [/^(amp|amph|hbl|hornbl)/, "Amp"], [/^(sp|spl|spinel|chr)/, "Sp"], [/^(liq|melt|glass|gl$|wr|whole)/, "Liq"]];
   const phaseCode = (name) => { const t = String(name).trim().toLowerCase(); const m = PHASE_ALIAS.find(([re]) => re.test(t)); return m ? m[1] : null; };
@@ -913,12 +974,12 @@
   function parseOxidePaste(text, fields) {
     const sep = /\t|;/.test(text) ? /\t|;/ : /,|\s+/; // a decimal comma is only possible with tab- or semicolon-separated cells
     const rows = text.trim().split(/\r?\n/).map((l) => l.trim().split(sep).map((c) => c.trim()).filter((c) => c !== "")).filter((r) => r.length);
-    const out = {}, put = (k, v) => { const x = Number(String(v).replace(",", ".")); if (k && Number.isFinite(x) && x >= 0) out[k === "Fe2O3" ? "FeOt" : k] = +(k === "Fe2O3" ? x * FE2O3_TO_FEO : x).toFixed(4); };
+    const out = {}, put = (k, v) => { const x = Number(String(v ?? "x").replace(",", ".")); if (k && Number.isFinite(x) && x >= 0) out[k] = +x.toFixed(4); };
     if (!rows.length) return out;
     if (rows.length >= 2 && rows[0].some((c) => oxKey(c))) rows[0].forEach((h, i) => put(oxKey(h), rows[1][i]));
     else if (rows.every((r) => r.length >= 2 && oxKey(r[0]))) rows.forEach((r) => put(oxKey(r[0]), r[1]));
     else rows.flat().forEach((v, i) => put(fields[i], v));
-    return out;
+    return totalIron(out);
   }
 
   // ------------------------------------------------------------------ vector export: records the canvas calls of drawPt as SVG
@@ -987,7 +1048,7 @@
     if (!ens && solved) { try { ens = L.ensemblePT(sample, { Pmin: lastPt.opt.Pmin, Pmax: lastPt.opt.Pmax, eqOpt: state.opt }); } catch (e) { ens = null; } }
     let figure = null;
     if (solved) { drawPt(1, null, true); figure = $("ptCanvas").toDataURL("image/png"); drawPt(); }
-    const r = window.LithoPTReport.build({ L, sample: state.sample, system: state.system, cond: { P_kbar: state.P ?? 0, T_C: state.T ?? 0 }, eqOpt: state.opt,
+    const r = window.LithoPTReport.build({ L, sample: state.sample, system: state.system, cond: { P_kbar: condNow().P_kbar, T_C: condNow().T_K - 273.15 }, eqOpt: state.opt,
       label: ($("presetSelect").selectedOptions[0] && $("presetSelect").value ? $("presetSelect").selectedOptions[0].textContent : L.SYSTEMS[state.system].name), rho: rhoOf("depthRho", 2700),
       shareUrl: stateUrl(), figure, ens,
       pt: solved ? { tId: lastPt.tId, pId: lastPt.pId, det: lastPt.det, solveOpt: lastPt.opt,
@@ -1049,7 +1110,7 @@
     $("advRunBtn").addEventListener("click", () => busy($("advRunBtn"), () => {
       const out = $("advOut"); out.textContent = "";
       let r;
-      try { r = L.recommendModels(withOpt(state.sample), { P_kbar: state.P ?? 0, T_K: (state.T ?? 0) + 273.15, eqOpt: state.opt, Pmin: readNum("ptPmin") ?? 0, Pmax: readNum("ptPmax") ?? 70 }); }
+      try { r = L.recommendModels(withOpt(state.sample), { ...condNow(), eqOpt: state.opt, Pmin: readNum("ptPmin") ?? 0, Pmax: readNum("ptPmax") ?? 70 }); }
       catch (e) { out.appendChild(el("p", { class: "alert-box alert-warning", text: e.message })); return; }
       const badge = (sc) => el("span", { class: "badge " + (sc >= 80 ? "badge-success" : sc >= 60 ? "badge-warning" : "badge-danger"), text: `${sc} / 100 · ${sc >= 80 ? "strong" : sc >= 60 ? "fair" : "weak"}` });
       const card = (title, value, sc, why, actions) => el("div", { class: "adv-card" }, [el("div", { class: "adv-head" }, [el("strong", { text: title }), badge(sc)]), el("div", { class: "adv-value", text: value }),
@@ -1065,15 +1126,16 @@
         return card(`${L.EQ[p.T].name} + ${L.EQ[p.P].name}`, `${fmt(p.T_C)} °C (${L.EQ[p.T].see}) · ${fmt(p.P_kbar, 2)} kbar (${L.EQ[p.P].see})`, p.score, p.why, [a, b]);
       }));
       const one = (x) => card(L.EQ[x.id].name, `${displayValue(L.EQ[x.id], x.value)} (${x.see})`, x.score, x.why);
-      section(`Thermometers, at ${fmt(state.P ?? 0, 1)} kbar`, r.thermometers.slice(0, 3).map(one));
-      section(`Barometers, at ${fmt(state.T ?? 0, 0)} °C`, r.barometers.slice(0, 3).map(one));
+      section(state.P == null ? "Thermometers that need no pressure" : `Thermometers, at ${fmt(state.P, 1)} kbar`, r.thermometers.slice(0, 3).map(one));
+      section(state.T == null ? "Barometers that need no temperature" : `Barometers, at ${fmt(state.T, 0)} °C`, r.barometers.slice(0, 3).map(one));
       out.appendChild(el("p", { class: "form-hint", text: "The score is a fixed, transparent heuristic: phases present and result plausible 25, calibration domain 30, analytical totals and Fe–Mg equilibrium tests 20, published error 15, and for pairs the intersection angle 10. It ranks what the numbers can show; it cannot check that the minerals grew together or that buffering phases (quartz, Al₂SiO₅, rutile…) are present." }));
     }));
   }
 
   // ------------------------------------------------------------------ file import: Excel, one-analysis-per-row tables, clipboard
-  // ponytail: reads the first worksheet of an .xlsx with the browser's own inflate; no styles, dates or formulas without cached values.
+  // ponytail: reads the worksheets of an .xlsx with the browser's own inflate; no styles, dates or formulas without cached values.
   // Legacy .xls (binary) is not read. Upgrade path: a spreadsheet library, at the cost of the first runtime dependency.
+  /** → { names: worksheets in tab order, rows: async (name) => cells }. */
   async function readXlsx(buf) {
     if (typeof DecompressionStream !== "function") throw new Error("this browser cannot unpack .xlsx files; save the sheet as CSV");
     const u8 = new Uint8Array(buf), dv = new DataView(buf), td = new TextDecoder();
@@ -1092,42 +1154,74 @@
       return f.method === 0 ? td.decode(data) : new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
     };
     const xml = (t) => new DOMParser().parseFromString(t, "application/xml");
-    const sheet = Object.keys(files).filter((k) => /^xl\/worksheets\/[^/]+\.xml$/.test(k)).sort((a, b) => a.length - b.length || a.localeCompare(b))[0];
-    if (!sheet) throw new Error("no worksheet found");
+    const tags = (node, name) => [...node.getElementsByTagNameNS("*", name)], sheets = new Map(), rels = {};
+    const wb = await get("xl/workbook.xml"), rel = await get("xl/_rels/workbook.xml.rels");
+    if (wb && rel) {
+      for (const r of tags(xml(rel), "Relationship")) rels[r.getAttribute("Id")] = r.getAttribute("Target").replace(/^\/?(xl\/)?/, "xl/");
+      for (const s of tags(xml(wb), "sheet")) { const id = [...s.attributes].find((a) => a.localName === "id"), f = id && rels[id.value]; if (f && files[f] && /worksheets\//.test(f)) sheets.set(s.getAttribute("name"), f); }
+    }
+    if (!sheets.size) for (const k of Object.keys(files).filter((k) => /^xl\/worksheets\/[^/]+\.xml$/.test(k)).sort((a, b) => a.length - b.length || a.localeCompare(b))) sheets.set(k.replace(/^.*\/|\.xml$/g, ""), k);
+    if (!sheets.size) throw new Error("no worksheet found");
     const ssText = await get("xl/sharedStrings.xml");
-    const strings = ssText ? [...xml(ssText).getElementsByTagName("si")].map((si) => [...si.getElementsByTagName("t")].filter((t) => t.parentNode.nodeName !== "rPh").map((t) => t.textContent).join("")) : [];
+    const strings = ssText ? tags(xml(ssText), "si").map((si) => tags(si, "t").filter((t) => t.parentNode.localName !== "rPh").map((t) => t.textContent).join("")) : [];
+    return { names: [...sheets.keys()], rows: async (name) => {
     const rows = [];
-    for (const row of xml(await get(sheet)).getElementsByTagName("row")) {
+    for (const row of tags(xml(await get(sheets.get(name))), "row")) {
       const r = [];
-      for (const c of row.getElementsByTagName("c")) {
+      for (const c of tags(row, "c")) {
         const col = (c.getAttribute("r") || "").replace(/\d+/g, "").split("").reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1;
-        const v = c.getElementsByTagName("v")[0], t = c.getAttribute("t");
+        const v = tags(c, "v")[0], t = c.getAttribute("t");
         const val = t === "s" ? strings[+v.textContent] : t === "inlineStr" ? c.textContent : v ? v.textContent : "";
         r[col >= 0 ? col : r.length] = val ?? "";
       }
       rows.push(Array.from(r, (x) => x ?? ""));
     }
     return rows.filter((r) => r.some((c) => String(c).trim() !== ""));
+    } };
+  }
+  const nOxides = (row) => row.filter((h) => oxKey(h) || (colKey(String(h).trim()) || {}).ph).length;
+  /** Several worksheets: start with the first that holds a table of oxides and let the user pick another. */
+  async function chooseSheet(book) {
+    let first = book.names[0];
+    for (const n of book.names) if ((await book.rows(n)).slice(0, 15).some((r) => nOxides(r) >= 3)) { first = n; break; }
+    ingest(await book.rows(first));
+    if (book.names.length < 2) return;
+    const sel = el("select", { class: "select-input", id: "batchSheet" }, book.names.map((n) => el("option", { value: n, text: n }))); sel.value = first;
+    sel.addEventListener("change", async () => { ingest(await book.rows(sel.value), true); });
+    const box = $("batchSheetBox"); box.hidden = false;
+    box.append(el("label", { for: "batchSheet", text: `Worksheet (1 of ${book.names.length} is read at a time)` }), sel);
+  }
+  /** Drop title rows above the header, and join a row of mineral names above it: "Clinopyroxene" over SiO2 … → Cpx_SiO2. */
+  function normaliseTable(rows) {
+    const h = Math.max(0, rows.slice(0, 15).findIndex((r) => nOxides(r) >= 3));
+    if (!h) return rows;
+    const labels = []; rows[h].forEach((_, i) => { const c = String(rows[h - 1][i] ?? "").trim(); labels[i] = c || labels[i - 1] || ""; });
+    if (!labels.some((l, i) => phaseCode(l) && oxKey(rows[h][i]))) return rows.slice(h);
+    const head = rows[h].map((c, i) => (oxKey(c) && labels[i] ? (phaseCode(labels[i]) ? `${phaseCode(labels[i])}_${String(c).trim()}` : `${labels[i]}: ${c}`) : c)); // a block without a mineral name (e.g. cation proportions) is not used
+    return [head, ...rows.slice(h + 1)];
   }
   /** Decide the table layout: Phase_Oxide columns go straight to the batch; one analysis per row goes through the preview. */
-  function ingest(rows) {
+  function ingest(rows, sameBook) {
+    if (!sameBook) { $("batchSheetBox").textContent = ""; $("batchSheetBox").hidden = true; }
+    rows = normaliseTable(rows);
     const prev = $("batchPreview"); prev.hidden = true; prev.textContent = "";
     if (!rows.length) { toast("The file is empty."); return; }
     const head = rows[0].map((h) => String(h).trim());
-    if (head.some((h) => PHASE_LABEL[h.split("_")[0]] && h.includes("_"))) { runBatch(rows); return; }
-    const ox = head.map(oxKey), iPhase = head.findIndex((h) => /^(phase|mineral)s?$/i.test(h)), iSample = head.findIndex((h) => /^(sample|point|analysis|label|id\b)/i.test(h));
+    if (head.some((h) => (colKey(h) || {}).ph)) { runBatch(rows); return; }
+    const ox = head.map(oxKey).map((k, i, a) => (a.indexOf(k) === i ? k : null)), iPhase = head.findIndex((h) => /^(phase|mineral)s?$/i.test(h)), iSample = head.findIndex((h) => NAME_COL.test(h));
     if (ox.filter(Boolean).length < 3) { runBatch(rows); return; } // not an oxide table: let the batch report the unknown columns
-    const iP = head.indexOf("P_kbar"), iT = head.indexOf("T_C"), items = []; let nMiss = 0;
+    const cond = (k) => head.findIndex((h) => (colKey(h) || {}).k === k), iP = cond("P_kbar"), iT = cond("T_C"), items = []; let nMiss = 0;
     for (const r of rows.slice(1)) {
       const comp = {};
-      ox.forEach((k, i) => { const c = String(r[i] ?? "").trim(); if (k && MISSING.test(c)) nMiss++; const x = toNum(c); if (k && c !== "" && Number.isFinite(x) && x >= 0) { const key = k === "Fe2O3" ? "FeOt" : k; comp[key] = (comp[key] || 0) + (k === "Fe2O3" ? x * FE2O3_TO_FEO : x); } });
+      ox.forEach((k, i) => { const c = String(r[i] ?? "").trim(); if (k && MISSING.test(c)) nMiss++; const x = toNum(c); if (k && c !== "" && Number.isFinite(x) && x >= 0) comp[k] = x; });
+      Object.assign(comp, totalIron(comp)); for (const k of IRON.slice(1)) delete comp[k];
       if (!Object.values(comp).some((v) => v > 0)) continue;
       const g = L.classifyMineral(comp), declared = iPhase >= 0 ? String(r[iPhase] ?? "").trim() : "", code = declared ? phaseCode(declared) : null;
       items.push({ sample: iSample >= 0 ? String(r[iSample] ?? "").trim() : "", declared, comp, g, phase: code || (g.supported ? g.phase : ""), P: iP >= 0 ? r[iP] : "", T: iT >= 0 ? r[iT] : "" });
     }
     if (!items.length) { toast("No oxide analyses were found in the file."); return; }
     prev.hidden = false;
-    prev.appendChild(el("p", { class: "form-hint", text: `${items.length} analyses, one per row${iPhase >= 0 ? "" : "; no Phase column, so each mineral was guessed from its stoichiometry"}. Check the phase of each row, then run the batch. Rows with the same Sample name form one sample (several analyses of one phase are averaged)${iSample >= 0 ? "" : "; with no Sample column all rows are treated as one sample"}.${ox.includes("Fe2O3") ? " Fe₂O₃ was converted to FeO and added to total iron." : ""}${nMiss ? ` ${nMiss} cells such as n.d. or b.d.l. were read as missing values, not 0.` : ""}` }));
+    prev.appendChild(el("p", { class: "form-hint", text: `${items.length} analyses, one per row${iPhase >= 0 ? "" : "; no Phase column, so each mineral was guessed from its stoichiometry"}. Check the phase of each row, then run the batch. Rows with the same Sample name form one sample (several analyses of one phase are averaged, leaving out missing values)${iSample >= 0 ? "" : "; with no Sample column all rows are treated as one sample"}.${ox.some((k) => /^Fe2O3/.test(k || "")) ? (ox.includes("FeOt") ? " Total iron was taken from the FeOt column; Fe₂O₃ was not added." : " Fe₂O₃ was converted to FeO for total iron.") : ""}${nMiss ? ` ${nMiss} cells such as n.d. or b.d.l. were read as missing values, not 0.` : ""}` }));
     const tb = el("tbody");
     for (const it of items) {
       const sel = el("select", { class: "select-input", "aria-label": "Phase" }, [el("option", { value: "", text: "skip this row" })].concat(Object.keys(PHASE_LABEL).filter((p) => p !== "Trace").map((p) => el("option", { value: p, text: `${p} · ${PHASE_LABEL[p]}` }))));
@@ -1140,19 +1234,19 @@
     const go = el("button", { type: "button", class: "btn btn-primary" }, [el("span", { text: "Run batch with these phases" })]);
     go.addEventListener("click", () => {
       const groups = new Map();
-      for (const it of items) { if (!it.phase) continue; const k = it.sample || "Sample 1"; if (!groups.has(k)) groups.set(k, { P: it.P, T: it.T, ph: {} }); (groups.get(k).ph[it.phase] = groups.get(k).ph[it.phase] || []).push(it.comp); }
+      for (const it of items) { if (!it.phase) continue; const k = it.sample || "Sample 1"; if (!groups.has(k)) groups.set(k, { P: "", T: "", ph: {} }); const g = groups.get(k); (g.ph[it.phase] = g.ph[it.phase] || []).push(it.comp); for (const c of ["P", "T"]) if (String(g[c]).trim() === "") g[c] = it[c] ?? ""; }
       const phs = [...new Set(items.map((it) => it.phase).filter(Boolean))], cols = phs.flatMap((p) => PHASE_FIELDS(p).filter((f) => oxKey(f)).map((f) => [p, f]));
-      const wide = [["Sample"].concat(iP >= 0 ? ["P_kbar"] : [], iT >= 0 ? ["T_C"] : [], cols.map(([p, f]) => `${p}_${f}`))];
-      for (const [k, g] of groups) wide.push([k].concat(iP >= 0 ? [String(g.P)] : [], iT >= 0 ? [String(g.T)] : [], cols.map(([p, f]) => { const a = g.ph[p]; return a ? String(+(a.reduce((s, c) => s + (c[f] || 0), 0) / a.length).toFixed(4)) : ""; })));
+      const wide = [["Sample"].concat(iP >= 0 ? [head[iP]] : [], iT >= 0 ? [head[iT]] : [], cols.map(([p, f]) => `${p}_${f}`))];
+      for (const [k, g] of groups) wide.push([k].concat(iP >= 0 ? [String(g.P)] : [], iT >= 0 ? [String(g.T)] : [], cols.map(([p, f]) => { const a = (g.ph[p] || []).map((c) => c[f]).filter(Number.isFinite); return a.length ? String(+(a.reduce((s, x) => s + x, 0) / a.length).toFixed(4)) : ""; })));
       runBatch(wide);
     });
     prev.appendChild(go);
   }
   function openBatchSample(i) {
     const b = batchSamples[i]; if (!b) return;
-    const sysKey = Object.keys(L.SYSTEMS).find((k) => L.SYSTEMS[k].phases.every((p) => b.sample[p])) ;
+    const sysKey = Object.keys(L.SYSTEMS).filter((k) => L.SYSTEMS[k].phases.every((p) => b.sample[p])).sort((x, y) => L.SYSTEMS[y].phases.length - L.SYSTEMS[x].phases.length)[0]; // the system that uses most of the phases
     if (!sysKey) { toast("No equation system matches the phases of this sample."); return; }
-    restore({ system: sysKey, P: b.P, T: b.T, sample: JSON.parse(JSON.stringify(b.sample)) });
+    restore({ system: sysKey, P: b.P, T: b.T, opt: state.opt, sample: JSON.parse(JSON.stringify(b.sample)) });
     $("presetSelect").value = ""; goTab("tab-calc"); toast(`Opened ${b.name || "sample"} in the calculator`);
   }
 
@@ -1244,7 +1338,7 @@
   function summaryText() {
     const sys = L.SYSTEMS[state.system];
     const lines = [`LithoPT v${L.VERSION} · ${sys.name}`,
-      `Evaluated with P = ${state.P ?? 0} kbar (thermometers) and T = ${state.T ?? 0} °C (barometers)`,
+      `Evaluated with P ${state.P == null ? "not given" : `= ${state.P} kbar`} (thermometers) and T ${state.T == null ? "not given" : `= ${state.T} °C`} (barometers)`,
       `Phases: ${phasesEntered().map((ph) => PHASE_LABEL[ph]).join(", ") || "none entered"}`, "",
       "Results (published SEE; calibration domain):"];
     for (const r of lastRows) lines.push(`• ${r.e.name}: ${r.txt}${r.note ? ` (${r.note})` : ` (SEE ${r.e.see}${r.a ? `; ${r.a.status}` : ""})`}`);
@@ -1255,7 +1349,7 @@
       if (t.mc && t.mc.T_C) lines.push(`Monte Carlo (N = ${t.mc.N}): T ${fmt(t.mc.T_C.median)} ± ${fmt(t.mc.T_C.sd)} °C, P ${fmt(t.mc.P_kbar.median, 2)} ± ${fmt(t.mc.P_kbar.sd, 2)} kbar, ρ = ${fmt(t.mc.rho, 3)}`);
     }
     const ens = lastEns && lastEns.summaryInDomain;
-    if (ens) lines.push(`Model ensemble, pairs within known calibration limits (n = ${ens.n}): T ${fmt(ens.T_C.median)} ± ${fmt(ens.T_C.sd)} °C, P ${fmt(ens.P_kbar.median, 2)} ± ${fmt(ens.P_kbar.sd, 2)} kbar${lastEns.conflictP || lastEns.conflictT ? " (the equations disagree by more than three times their combined error)" : ""}`);
+    if (ens) lines.push(`Model ensemble, pairs within known calibration limits (n = ${ens.n}): T ${fmt(ens.T_C.median)} ± ${fmt(ens.T_C.sd)} °C, P ${fmt(ens.P_kbar.median, 2)} ± ${fmt(ens.P_kbar.sd, 2)} kbar${lastEns.conflictP || lastEns.conflictT ? " (the equations disagree by more than three times their combined error)" : ""}${lastEns.sig !== sig() ? " (inputs changed since this ensemble)" : ""}`);
     return lines.join("\n");
   }
   function citationText() {
@@ -1503,7 +1597,26 @@
     document.body.appendChild(a); a.click(); a.remove();
     toast(`Saved ${name} to your downloads`);
   }
-  function snapshot() { return { lithopt: L.VERSION, system: state.system, P: state.P, T: state.T, opt: state.opt, sample: state.sample, pt: [$("ptThermo").value, $("ptBaro").value], preset: $("presetSelect").value }; }
+  // P–T, Monte Carlo, depth and ensemble settings: saved with a calculation (only those changed) so that a link gives the same uncertainties
+  const SET_NUM = { ptPmin: [-10, 200], ptPmax: [-10, 200], mcN: [100, 20000], mcRel: [0, 100], mcFloor: [0, 100], mcSeed: [-1e9, 1e9], depthRho: [1000, 6000], depthH1: [0, 700], depthRho2: [1000, 6000] };
+  function settings() {
+    const out = {};
+    for (const id of Object.keys(SET_NUM)) if ($(id).value !== $(id).defaultValue && readNum(id) != null) out[id] = readNum(id);
+    for (const id of ["mcCal", "ensRestricted"]) if ($(id).checked !== $(id).defaultChecked) out[id] = $(id).checked;
+    if ($("depthModel").value !== "constant") out.depthModel = $("depthModel").value;
+    if (ensExclude.size) out.exclude = [...ensExclude];
+    if (Object.keys(ensChoice).length) out.systems = { ...ensChoice };
+    return out;
+  }
+  function applySettings(o) {
+    for (const [id, [lo, hi]] of Object.entries(SET_NUM)) $(id).value = Number.isFinite(o[id]) && o[id] >= lo && o[id] <= hi ? o[id] : $(id).defaultValue;
+    for (const id of ["mcCal", "ensRestricted"]) $(id).checked = typeof o[id] === "boolean" ? o[id] : $(id).defaultChecked;
+    $("depthModel").value = Object.keys(L.DEPTH_MODELS).includes(o.depthModel) ? o.depthModel : "constant"; $("depthLayer").hidden = $("depthModel").value !== "two_layer";
+    ensExclude.clear(); if (Array.isArray(o.exclude)) for (const id of o.exclude) if (Object.hasOwn(L.EQ, id)) ensExclude.add(id);
+    for (const k of Object.keys(ensChoice)) delete ensChoice[k];
+    for (const k of Object.keys(L.SYSTEMS)) if (o.systems && typeof o.systems[k] === "boolean") ensChoice[k] = o.systems[k];
+  }
+  function snapshot() { return { set: settings(), lithopt: L.VERSION, system: state.system, P: state.P, T: state.T, opt: state.opt, sample: state.sample, pt: [$("ptThermo").value, $("ptBaro").value], preset: $("presetSelect").value }; }
   function restore(obj) {
     if (!obj || !L.SYSTEMS[obj.system]) throw new Error("Not a LithoPT state");
     const clean = {};
@@ -1523,10 +1636,11 @@
       else if (m.mode === "fixed" && Number.isFinite(m.ratio) && m.ratio >= 0 && m.ratio <= 1) (opt.feMode = opt.feMode || {})[ph] = { mode: "fixed", ratio: m.ratio };
     }
     const inR = (v, lo, hi, d) => Number.isFinite(+v) && +v >= lo && +v <= hi ? +v : d; // links and files may carry absurd P or T
-    Object.assign(state, { system: obj.system, P: inR(obj.P, 0, 200, 0), T: inR(obj.T, -273, 3000, 0), sample: clean, opt });
+    Object.assign(state, { system: obj.system, P: obj.P === null ? null : inR(obj.P, 0, 200, 0), T: obj.T === null ? null : inR(obj.T, -273, 3000, 0), sample: clean, opt });
     $("systemSelect").value = state.system; $("condP").value = state.P; $("condT").value = state.T;
     $("condP").removeAttribute("aria-invalid"); $("condT").removeAttribute("aria-invalid");
     $("presetSelect").value = typeof obj.preset === "string" && PRESETS[obj.preset] ? obj.preset : "";
+    if (obj.set && typeof obj.set === "object") applySettings(obj.set); // examples and older links have none: the user's settings stay
     renderPhaseInputs();
     if (obj.pt) { refreshPtSelects(); if (L.EQ[obj.pt[0]]) $("ptThermo").value = obj.pt[0]; if (L.EQ[obj.pt[1]]) $("ptBaro").value = obj.pt[1]; }
   }
@@ -1613,7 +1727,7 @@
     initDialogs(); initShare(); initFeedback(); initManual(); initGlossary();
     $("saveJsonBtn").addEventListener("click", () => download("LithoPT_state.json", JSON.stringify(snapshot(), null, 2), "application/json"));
     $("loadJsonInput").addEventListener("change", (ev) => {
-      const f = ev.target.files[0]; if (!f) return;
+      const f = ev.target.files[0]; if (!f) return; ev.target.value = "";
       f.text().then((t) => { try { restore(JSON.parse(t)); toast("State loaded"); } catch (e) { toast("This file is not a valid LithoPT state (.json saved with “Save JSON”)"); } });
     });
     let badLink = false;
@@ -1625,7 +1739,7 @@
     };
     const saved = store.get("lithopt-session", null);
     if (!fromHash()) { try { if (!saved) throw 0; restore(saved); if (!badLink) toast("Restored your last session"); } catch (e) { loadPreset("pelite", true); } } // first visit: no message over the header; the System card names the example
-    const core = (x) => JSON.stringify([x.system, x.P, x.T, x.sample, x.opt]), first = core(snapshot()); // an untouched first visit is not saved, so the next load is not called a restored session
+    const core = (x) => JSON.stringify([x.system, x.P, x.T, x.sample, x.opt, x.set]), first = core(snapshot()); // an untouched first visit is not saved, so the next load is not called a restored session
     const keep = () => { const sn = snapshot(); if (saved || core(sn) !== first) store.set("lithopt-session", sn); };
     addEventListener("pagehide", keep); document.addEventListener("visibilitychange", () => document.hidden && keep());
     // first-run guide: shown until dismissed (remembered per browser)
