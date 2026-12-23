@@ -14,14 +14,13 @@ const UNIT = { T: "K", P: "kbar", H2O: "wt%", fO2: "log" };
 // Documented differences: LithoPT follows the printed paper.
 const KNOWN = {
   P_Put2008_eq29a: "Putirka (2008) Table 2 defines NaAlSi2O6 = min(Al(VI), Na); Thermobar uses Na (agrees to 0.5 kbar with Na).",
-  T_Put2008_eq37: "the printed X_Di(cpx) is not defined in the paper; LithoPT uses DiHd·Mg/(Mg + Fe + Mn) by analogy with X_Di(opx).",
-  T_Ridolfi2012: "Ridolfi & Renzulli (2012) Table 3 uses ln P with P in MPa (reproduces Putirka's 2016 worked example, 956 °C); Thermobar uses kbar.",
+  T_Put2008_eq37: "the text does not define X_Di(cpx); LithoPT uses DiHd·Mg/(Mg + Fe + Mn), which reproduces Putirka (2008) Table 5 (X_Di 0.664, 964 °C).",
+  T_Ridolfi2012: "Ridolfi & Renzulli (2012) Table 3 gives all pressures in MPa, so ln P is taken in MPa; Thermobar uses kbar.",
   P_Ridolfi2010: "LithoPT reproduces the authors' Amp-TB spreadsheet (Al_T on 13 cations: 1.543 → 176.6 MPa); Thermobar's cation basis differs.",
   T_Put2016_SiHbl: "Putirka (2016) prints T = 1977 − 165·Si, which reproduces his worked example (972 °C); Thermobar uses other coefficients.",
   P_Wang2021_eq1: "Wang et al. (2021) print the intercept as 23.00; LithoPT uses 25.0019 from the authors' calculation sheet (Supplement Table S2), which fits their calibration data without bias.",
   H_Gavr2016: "Gavrilenko et al. (2016) normalise the melt to anhydrous before computing D_CaO and MgO; Thermobar uses the raw wt%.",
-  T_Beattie1993_opx: "LithoPT uses the measured D_Mg(opx/liq) in Beattie's eq. 11; Thermobar predicts D_Mg from the liquid (eq. 12). With eq. 12 the two agree to 0.2 K.",
-  H_Masotta2019: "LithoPT reproduces the authors' calibration data to 0.30 wt% (stated SEE 0.29); small differences from Thermobar's component definitions."
+  T_Beattie1993_opx: "LithoPT uses the measured D_Mg(opx/liq) in Beattie's eq. 11; Thermobar predicts D_Mg from the liquid (eq. 12). With eq. 12 the two agree to 0.2 K."
 };
 let fail = false;
 const notes = [];

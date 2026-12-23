@@ -10,6 +10,7 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 22 }
       - run: node test/core.test.js
+      - run: node test/evidence.test.js
       - run: node test/fuzz.js > /dev/null
   browsers:
     runs-on: ${{ matrix.os }}

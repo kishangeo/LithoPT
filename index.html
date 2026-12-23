@@ -20,7 +20,7 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="LithoPT logo with the text: browser-based thermobarometry">
   <meta name="twitter:card" content="summary_large_image">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"LithoPT","applicationCategory":"ScientificApplication","operatingSystem":"Web browser","url":"https://lithopt.vercel.app/","description":"Free, open-source thermobarometry in the browser: 122 mineral and melt thermometers and barometers, coupled P–T solutions and Monte Carlo uncertainty.","softwareVersion":"4.6.0","license":"https://opensource.org/licenses/MIT","author":{"@type":"Person","name":"Kishan Tiwari"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"LithoPT","applicationCategory":"ScientificApplication","operatingSystem":"Web browser","url":"https://lithopt.vercel.app/","description":"Free, open-source thermobarometry in the browser: 122 mineral and melt thermometers and barometers, coupled P–T solutions and Monte Carlo uncertainty.","softwareVersion":"4.7.0","license":"https://opensource.org/licenses/MIT","author":{"@type":"Person","name":"Kishan Tiwari"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
   <meta name="color-scheme" content="light dark">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.googletagmanager.com; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; img-src 'self' data: https://*.google-analytics.com https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
@@ -256,8 +256,8 @@
 
               <div class="divider"></div>
               <h3 class="section-heading">Model-choice uncertainty</h3>
-              <p class="form-hint">Solves every compatible thermometer × barometer pair for the entered phases and summarises how much the answer depends on the choice of equations. Leave the list unselected to use all systems for which you entered phases, except the liquid-only saturation thermometers.</p>
-              <div class="form-group"><label for="ensSystems">Systems included <small class="form-hint-inline">(Ctrl/⌘-click for several)</small></label><select id="ensSystems" class="select-input" multiple size="5"></select></div>
+              <p class="form-hint">Solves every compatible thermometer × barometer pair for the entered phases and summarises how much the answer depends on the choice of equations. Liquid-only saturation thermometers are off at first, because they assume a mineral that may not have been present.</p>
+              <fieldset class="form-group ens-systems"><legend>Systems included</legend><div id="ensSystems"></div></fieldset>
               <label class="switch"><input type="checkbox" id="ensRestricted"><span class="switch-track"></span>Include calibrations restricted to particular magma types (e.g. alkaline-only)</label>
               <button id="runEnsBtn" class="btn btn-secondary btn-block"><svg class="ico"><use href="#i-layers"/></svg><span>Run model ensemble</span></button>
               <div class="convergence-card" id="ensSummary"></div>
@@ -284,7 +284,7 @@
                 <span class="legend-item"><span class="legend-line kind-T"></span>Thermometer T(P)</span>
                 <span class="legend-item"><span class="legend-line kind-P"></span>Barometer P(T)</span>
                 <span class="legend-item"><span class="legend-dot legend-mc"></span>Monte Carlo draws; ellipses 1σ (solid), 2σ (dashed)</span>
-                <span class="legend-item"><span class="legend-diamond"></span>Ensemble pairs (filled = within calibration domains)</span>
+                <span class="legend-item"><span class="legend-diamond"></span>Ensemble pairs (filled = within known limits)</span>
                 <span class="legend-item"><span class="legend-dot legend-sol"></span>Deterministic solution</span>
               </div>
             </div>
@@ -323,7 +323,7 @@
                 <button id="batchExportBtn" class="btn btn-sm btn-success" disabled><svg class="ico"><use href="#i-table"/></svg><span>Export results</span></button>
               </div>
             </div>
-            <p class="panel-desc">One row per sample. Columns are named <code>Phase_Oxide</code> (e.g. <code>Grt_FeOt</code>, <code>Liq_H2O</code>, <code>Trace_Ti_zrc</code>) plus <code>Sample</code>, <code>P_kbar</code> and <code>T_C</code>. Unrecognised columns are listed, not guessed. Every equation whose phases are present is evaluated.</p>
+            <p class="panel-desc">One row per sample. Columns are named <code>Phase_Oxide</code> (e.g. <code>Grt_FeOt</code>, <code>Liq_H2O</code>, <code>Trace_Ti_zrc</code>) plus <code>Sample</code>, <code>P_kbar</code> and <code>T_C</code>. A blank P or T is calculated, not read as zero. Unrecognised columns are listed, not guessed. Every equation whose phases are present is evaluated.</p>
             <div class="dropzone" id="csvDropzone" tabindex="0" role="button" aria-label="Choose a CSV or Excel file">
               <svg class="dropzone-icon"><use href="#i-cloud"/></svg>
               <p class="dropzone-text">Drop a CSV or Excel (.xlsx) file here or <span class="browse-link">click to choose</span></p>
@@ -341,11 +341,12 @@
           <div class="panel">
             <div class="panel-header">
               <h2 class="panel-title">Implemented equations <span id="catalogCount" class="badge"></span></h2>
-              <div class="search-box"><svg class="ico"><use href="#i-search"/></svg><input type="search" id="catalogSearch" class="text-input" placeholder="Filter by name, system or range…"></div>
+              <div class="catalog-filters"><select id="catalogEvidence" class="select-input" aria-label="Filter by how the equation was checked"><option value="">All evidence levels</option></select>
+              <div class="search-box"><svg class="ico"><use href="#i-search"/></svg><input type="search" id="catalogSearch" aria-label="Filter equations" class="text-input" placeholder="Author, mineral, DOI…"></div></div>
             </div>
-            <p class="panel-desc">Every equation is implemented directly from its original publication and checked coefficient by coefficient against the printed equation, including variable definitions and units; <code>test/core.test.js</code> re-checks them. “Pending” = implemented from the paper, awaiting that check; excluded from ensembles. Further calibrations are being added as they are re-implemented from their original papers.</p>
+            <p class="panel-desc">Every equation is implemented directly from its original publication and checked coefficient by coefficient against the printed equation, including variable definitions and units. The column <em>How it was checked</em> gives the strongest evidence for each: it reproduces numbers published by its <em>authors</em>, agrees with an <em>independent</em> calculation, recovers the conditions of published <em>experiments</em> (mean difference and RMSE given), or was compared with the <em>printed equation only</em>. Further calibrations are being added as they are re-implemented from their original papers.</p>
             <div class="table-responsive table-scroll">
-              <table class="data-table"><thead><tr><th>System</th><th>Type</th><th>Equation</th><th>SEE</th><th>Calibration / validity</th><th>Verification</th><th>Calibration domain</th><th>Reference</th></tr></thead><tbody id="catalogBody"></tbody></table>
+              <table class="data-table catalog-table"><thead><tr><th>Equation</th><th>Error (1σ)</th><th>How it was checked</th><th>Calibration</th></tr></thead><tbody id="catalogBody"></tbody></table>
             </div>
           </div>
         </section>
@@ -353,7 +354,7 @@
         <section id="tab-manual" class="tab-content" role="tabpanel">
           <div class="manual-layout">
             <aside class="manual-toc panel">
-              <div class="search-box"><svg class="ico"><use href="#i-search"/></svg><input type="search" id="manualSearch" class="text-input" placeholder="Search (Enter for next)"></div>
+              <div class="search-box"><svg class="ico"><use href="#i-search"/></svg><input type="search" id="manualSearch" aria-label="Search the manual" class="text-input" placeholder="Search (Enter for next)"></div>
               <p class="form-hint manual-hitbar"><span id="manualHits"></span> <span id="manualNav" hidden><button type="button" id="manualPrev" class="btn btn-ghost btn-sm" aria-label="Previous match">↑</button> <span id="manualPos" aria-live="polite"></span> <button type="button" id="manualNext" class="btn btn-ghost btn-sm" aria-label="Next match">↓</button></span></p>
               <button type="button" id="manualTocToggle" class="btn btn-secondary btn-block toc-toggle" aria-expanded="false"><svg class="ico"><use href="#i-book"/></svg><span>Contents</span></button>
               <nav id="manualToc" aria-label="Manual contents"></nav>
@@ -372,7 +373,7 @@
           <div class="panel">
             <div class="panel-header">
               <h2 class="panel-title">Glossary <span id="glossaryCount" class="badge"></span></h2>
-              <div class="search-box"><svg class="ico"><use href="#i-search"/></svg><input type="search" id="glossarySearch" class="text-input" placeholder="Search terms and definitions…"></div>
+              <div class="search-box"><svg class="ico"><use href="#i-search"/></svg><input type="search" id="glossarySearch" aria-label="Search the glossary" class="text-input" placeholder="Search terms and definitions…"></div>
             </div>
             <div id="glossaryLetters" class="letter-bar" aria-label="Jump to letter"></div>
             <div id="glossaryList" class="glossary-grid"><p class="form-hint">Loading the glossary…</p></div>

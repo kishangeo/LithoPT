@@ -230,6 +230,9 @@ select[multiple] option { padding: 0.35rem 0.5rem; border-radius: 5px; }
 .switch input:checked + .switch-track { background: var(--accent); }
 .switch input:checked + .switch-track::after { transform: translateX(14px); }
 .switch input:focus-visible + .switch-track { box-shadow: var(--ring); }
+.ens-systems { border: 0; padding: 0; min-width: 0; }
+.ens-systems legend { font-size: 0.82rem; font-weight: 600; color: var(--text-2); padding: 0; margin-bottom: 0.4rem; }
+#ensSystems { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.45rem 1rem; }
 .checkbox-inline { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; cursor: pointer; }
 
 /* phase cards */
@@ -286,6 +289,8 @@ select[multiple] option { padding: 0.35rem 0.5rem; border-radius: 5px; }
 .btn-secondary.is-busy::after { border-color: var(--border); border-top-color: var(--accent); }
 @keyframes spin { to { transform: rotate(360deg); } }
 .action-buttons-group { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.action-buttons-group + .phase-card { margin-top: 0.75rem; }
+.manual-body .hit-current { background: var(--accent-soft); outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
 
 /* ---------------------------------------------------------------- badges & alerts */
 .badge { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.55rem; font-size: 0.71rem; font-weight: 600; border-radius: 99px; background: var(--subtle); color: var(--text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -308,7 +313,7 @@ select[multiple] option { padding: 0.35rem 0.5rem; border-radius: 5px; }
 .data-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.84rem; text-align: left; }
 .data-table th {
   position: sticky; top: 0; z-index: 1; background: var(--surface-2); color: var(--muted); font-size: 0.7rem; font-weight: 650;
-  text-transform: uppercase; letter-spacing: 0.07em; padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--border); white-space: nowrap;
+  letter-spacing: 0.07em; padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--border); white-space: nowrap;
 }
 .data-table td { padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--border); color: var(--text); vertical-align: top; }
 .data-table tbody tr { transition: background-color 0.15s ease; }
@@ -357,6 +362,10 @@ select[multiple] option { padding: 0.35rem 0.5rem; border-radius: 5px; }
 .convergence-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 0.4rem 1rem; margin-top: 1rem; animation: riseIn 0.45s var(--ease); }
 .convergence-card:empty { display: none; }
 .conv-item { display: flex; justify-content: space-between; gap: 1rem; padding: 0.55rem 0; border-bottom: 1px solid var(--border); font-size: 0.82rem; animation: riseIn 0.4s var(--ease) both; }
+.ens-warning { margin: 0.7rem 0; padding: 0.65rem 0.8rem; border-radius: 8px; background: var(--warn-bg); color: var(--warn-fg); font-size: 0.82rem; }
+.domain-why { display: block; margin-top: 0.2rem; color: var(--muted); }
+.ens-detail { margin-top: 0.7rem; font-size: 0.82rem; }
+.ens-detail summary { cursor: pointer; font-weight: 600; padding: 0.3rem 0; }
 .conv-item:last-child { border-bottom: 0; }
 .conv-lbl { color: var(--text-2); }
 .conv-val { font-weight: 600; font-family: var(--font-mono); font-size: 0.79rem; text-align: right; font-variant-numeric: tabular-nums; }
@@ -398,6 +407,10 @@ select[multiple] option { padding: 0.35rem 0.5rem; border-radius: 5px; }
 .dropzone-text { font-size: 0.95rem; font-weight: 550; }
 .browse-link { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 
+.catalog-filters { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.catalog-filters .select-input { width: auto; }
+.catalog-table .eq-doi { font-size: 0.78rem; overflow-wrap: anywhere; margin-top: 0.15rem; }
+.catalog-table td:first-child { min-width: 11rem; }
 .search-box { position: relative; width: min(320px, 100%); }
 .search-box .ico { position: absolute; left: 0.7rem; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--muted); }
 .search-box .text-input { padding-left: 2.2rem; }
@@ -698,10 +711,17 @@ mark { background: rgba(251, 191, 36, 0.4); color: inherit; border-radius: 3px; 
   .results-table tr:last-child { border-bottom: 0; }
   .results-table td { display: block; padding: 0; border: 0 !important; min-width: 0 !important; }
   .results-table td:first-child { grid-column: 1 / -1; }
-  .results-table td[data-label]::before { content: attr(data-label); display: block; font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); font-weight: 600; margin-bottom: 0.1rem; }
+  .results-table td[data-label]::before { content: attr(data-label); display: block; font-size: 0.64rem; letter-spacing: 0.07em; color: var(--muted); font-weight: 600; margin-bottom: 0.1rem; }
   .results-table td:nth-child(2) strong { font-size: 1.15rem; }
   .results-table td:nth-child(4) { grid-column: 1 / -1; }
   .table-responsive:has(.results-table) { overflow: visible; }
+  .catalog-filters, .catalog-filters .select-input { width: 100%; }
+  .table-scroll:has(.catalog-table) { max-height: none; }
+  .catalog-table thead { display: none; }
+  .catalog-table, .catalog-table tbody, .catalog-table tr, .catalog-table td { display: block; }
+  .catalog-table tr { padding: 0.8rem 0.85rem; border-bottom: 1px solid var(--border); }
+  .catalog-table td { padding: 0.2rem 0; border: 0; }
+  .catalog-table td:not(:first-child)[data-label]::before { content: attr(data-label); display: block; font-size: 0.7rem; color: var(--muted); font-weight: 600; }
   .sub-grid { gap: 0.25rem; }
 
   .kpi-row { gap: 0.5rem; }
@@ -974,3 +994,4 @@ input.text-input[aria-invalid="true"] { border-color: var(--danger, #dc2626); bo
 
 @media (hover: none) { .kbd-hint { display: none; } } /* no keyboard on touch phones */
 .domain-legend { margin-top: 0.5rem; }
+@media (max-width: 640px) { .fe3-select, .fe3-ratio, .paste-btn { min-height: 32px; } .phase-inputs .link-btn, #phaseInputs .link-btn { padding: 0.4rem 0; } } /* touch targets */

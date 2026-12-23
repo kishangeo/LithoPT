@@ -1,5 +1,5 @@
 {
- "version": "4.6.0",
+ "version": "4.7.0",
  "systems": {
   "grt_bt": {
    "name": "Garnet–biotite Fe–Mg exchange",
@@ -1373,10 +1373,10 @@
    "kind": "T",
    "src": "Published",
    "see": "±36.6 °C",
-   "range": "Mafic to intermediate melts (< 60 wt% SiO2), 1 bar–12 kbar; needs melt H2O (wt%), set under the system options; P-independent",
+   "range": "Mafic to intermediate melts (< 60 wt% SiO2), 1 bar–12 kbar; needs melt H2O (wt%): from the melt analysis if entered, or set under the system options; P-independent",
    "doi": "10.5194/ejm-33-621-2021",
    "ref": null,
-   "code": "(s, P, opt) => { const c = s.Cpx.cat, p = s.Cpx.P, a = p.AlVI, nlt = 1.4844 * a / (1.4844 * a + 7.7408 * c.Ti + 1.1675 * c.Cr + 1.0604 * c.Fe + 0.0387 * c.Mn - 0.0628 * c.Mg), h = (opt && opt.meltH2O) || 0;\n      return 312.4395 * nlt + 230.5194 * c.Ti - 568.698 * c.Al - 3212 * c.Mn - 476.386 * c.Mg - 710.883 * c.Ca - 651.019 * (c.Fe - p.Fe3) - 23.384 * h + 2321.929 + K; }"
+   "code": "(s, P, opt) => { const c = s.Cpx.cat, p = s.Cpx.P, a = p.AlVI, nlt = 1.4844 * a / (1.4844 * a + 7.7408 * c.Ti + 1.1675 * c.Cr + 1.0604 * c.Fe + 0.0387 * c.Mn - 0.0628 * c.Mg), h = opt && Number.isFinite(opt.meltH2O) ? opt.meltH2O : s.Liq ? num(s.raw.Liq.H2O) : 0; // the option overrides the H2O of an entered melt\n      return 312.4395 * nlt + 230.5194 * c.Ti - 568.698 * c.Al - 3212 * c.Mn - 476.386 * c.Mg - 710.883 * c.Ca - 651.019 * (c.Fe - p.Fe3) - 23.384 * h + 2321.929 + K; }"
   },
   {
    "id": "T_Wood1973",
@@ -1520,7 +1520,7 @@
    "range": "Trachytic melts, 850–1020 °C, 1.2–7.6 wt% H2O (±0.84 wt% on test data)",
    "doi": "10.3390/min9060375",
    "ref": null,
-   "code": "(s, T) => { const l = s.Liq.p; return 46.22 - 0.33 * anCaAlSi(s) - 0.035 * (T - K) - 12.31 * s.Pl.Ab - 1.31 * l.Na / (l.Na + l.K); }"
+   "code": "(s, T) => { const l = s.Liq.p; return 46.2207233 - 0.3290079 * anCaAlSi(s) - 0.03482794 * (T - K) - 12.3069192 * s.Pl.Ab - 1.3086867 * l.Na / (l.Na + l.K); }"
   },
   {
    "id": "T_Wan2008",

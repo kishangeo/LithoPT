@@ -1,8 +1,8 @@
 # Third-party notices
 
-*LithoPT v4.6.0 · Kishan Tiwari (kishantiwari@iitkgp.ac.in)*
+*LithoPT v4.7.0 · Kishan Tiwari (kishantiwari@iitkgp.ac.in)*
 
-LithoPT contains no third-party source code or data.
+LithoPT contains no third-party source code. Published data that it uses are listed under *Published data*.
 
 - **Equations.** Every thermometer, barometer and oxybarometer is implemented directly from its original
   publication, which is cited with its DOI in the software and the user manual. Users must cite those
@@ -21,6 +21,7 @@ analyses were deleted.
 Thermobar is used only as an optional, independent reference in `validation/crosscheck_thermobar.py`, which
 runs a locally installed copy on synthetic compositions; neither Thermobar nor its outputs are distributed with
 LithoPT.
+
 ## Published data
 
 `lithopt-geotherms.js` contains P–T values sampled (every 2 km) from the supplementary geotherm file

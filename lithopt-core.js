@@ -1,5 +1,5 @@
 /**
- * LithoPT core engine v4.6.0
+ * LithoPT core engine v4.7.0
  * Author: Kishan Tiwari <kishantiwari@iitkgp.ac.in>
  *
  * Pure, DOM-free calculation library: stoichiometry, mineral components, thermobarometric
@@ -19,7 +19,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const VERSION = "4.6.0";
+  const VERSION = "4.7.0";
   const R = 8.314462618; // J mol⁻¹ K⁻¹ (CODATA 2018)
   const ln = Math.log, log10 = Math.log10;
 
@@ -461,7 +461,8 @@
   const MAS = "10.1007/s00410-013-0927-9", MAS_RANGE = "Alkaline differentiated (trachytic–phonolitic) magmas only; barometers calibrated with experiments at 0.5–15 kbar";
   const kdFeMg = (s) => (s.Cpx.cat.Fe / s.Cpx.cat.Mg) / (s.Liq.p.Fe / s.Liq.p.Mg);
   const mas = (id, kind, name, see, fn) => ({ id, system: "cpx_liq", kind, src: PUB, name: `Masotta et al. (2013) ${name}`, doi: MAS, see, range: MAS_RANGE, restricted: true, fn,
-    limit: (s) => { const alk = liqWt(s, "Na2O") + liqWt(s, "K2O"); return alk < 8 ? `melt Na₂O + K₂O = ${alk.toFixed(1)} wt%: outside the alkaline (trachytic–phonolitic) melts this equation was calibrated for` : null; } }); // ponytail: 8 wt% alkali cut is a heuristic for the trachyte–phonolite field // restricted: left out of ensembles unless asked for
+    // bounds stated in the paper (p. 1549): SiO2 53–69 and Na2O + K2O 10–17 wt%
+    limit: (s) => { const alk = liqWt(s, "Na2O") + liqWt(s, "K2O"), si = liqWt(s, "SiO2"); return alk < 10 || alk > 17 || si < 53 || si > 69 ? `melt SiO₂ ${si.toFixed(1)}, Na₂O + K₂O ${alk.toFixed(1)} wt%: outside the trachytic–phonolitic melts of the calibration (53–69 and 10–17 wt%)` : null; } });
   EQUATIONS.push(
     mas("T_Mas2013_eqTalk1", "T", "Talk1", "±31.6 °C", (s) => { const t = p96(s); return 1e4 / (6.742313 - 0.023237 * t.lnKex - 0.688394 * ln(t.mgLiq) - 0.153193 * ln(t.l.Ca)); }),
     mas("T_Mas2013_eqTalk2", "T", "Talk2", "±31.2 °C", (s, P) => { const t = p96(s); return 1e4 / (6.523963 - 0.039654 * t.lnKex - 0.680639 * ln(t.mgLiq) - 0.145757 * ln(t.l.Ca) + 0.079058 * P); }),
@@ -583,10 +584,10 @@
     // Coefficients from the authors' calculation sheet (Supplement, Table S2). The paper (Table 2) prints the intercept as 23.00; the
     // sheet uses 25.0019, which reproduces the 559 calibration experiments of Table S1 without bias (RMSE 1.59 kbar; 23.00 gives −1.9 kbar).
     (s) => { const c = s.Cpx.cat, a = s.Cpx.P.AlVI, nlt = 1.4844 * a / (1.4844 * a + 7.7408 * c.Ti + 1.1675 * c.Cr + 1.0604 * c.Fe + 0.0387 * c.Mn - 0.0628 * c.Mg); return -7.9509 * nlt * ln(a) + 0.6492 * c.Si - 5.9522 * c.Fe - 11.1942 * c.Mg - 24.2802 * c.Ca + 108.663 * c.Na + 25.0019; });
-  add("T_Wang2021_eq2", "cpx_only", "T", "Wang et al. (2021) eq. 2", "10.5194/ejm-33-621-2021", "±36.6 °C", "Mafic to intermediate melts (< 60 wt% SiO2), 1 bar–12 kbar; needs melt H2O (wt%), set under the system options; P-independent",
+  add("T_Wang2021_eq2", "cpx_only", "T", "Wang et al. (2021) eq. 2", "10.5194/ejm-33-621-2021", "±36.6 °C", "Mafic to intermediate melts (< 60 wt% SiO2), 1 bar–12 kbar; needs melt H2O (wt%): from the melt analysis if entered, or set under the system options; P-independent",
     // Coefficients from the authors' calculation sheet (Supplement, Table S2, column S); Table 2 prints them ÷ 100 to two decimals.
     // Fe2+ = Fe − Fe3+, with Fe3+ = Na + Al(IV) − Al(VI) − 2Ti − Cr unclamped, as in the sheet.
-    (s, P, opt) => { const c = s.Cpx.cat, p = s.Cpx.P, a = p.AlVI, nlt = 1.4844 * a / (1.4844 * a + 7.7408 * c.Ti + 1.1675 * c.Cr + 1.0604 * c.Fe + 0.0387 * c.Mn - 0.0628 * c.Mg), h = (opt && opt.meltH2O) || 0;
+    (s, P, opt) => { const c = s.Cpx.cat, p = s.Cpx.P, a = p.AlVI, nlt = 1.4844 * a / (1.4844 * a + 7.7408 * c.Ti + 1.1675 * c.Cr + 1.0604 * c.Fe + 0.0387 * c.Mn - 0.0628 * c.Mg), h = opt && Number.isFinite(opt.meltH2O) ? opt.meltH2O : s.Liq ? num(s.raw.Liq.H2O) : 0; // the option overrides the H2O of an entered melt
       return 312.4395 * nlt + 230.5194 * c.Ti - 568.698 * c.Al - 3212 * c.Mn - 476.386 * c.Mg - 710.883 * c.Ca - 651.019 * (c.Fe - p.Fe3) - 23.384 * h + 2321.929 + K; });
 
   // ---- Two pyroxenes: ideal two-site activities of Wood & Banno (1973, eqs 24–25): Ca, Na, Mn on M2; Al(VI), Cr, Ti (and Fe3+,
@@ -636,6 +637,12 @@
     (s, T) => { const c = s.Cpx.cat, crn = c.Cr / (c.Cr + c.Al), a = c.Cr - 0.81 * crn * c.Na; return -T / 126.9 * ln(pos(a)) + 15.483 * ln(crn / T) + T / 71.38 + 107.8; });
   add("T_NimisTaylor2000", "cpx_only", "T", "Nimis & Taylor (2000) enstatite-in-Cpx", NT00, "±30 °C", NT_RANGE,
     (s, P) => { const c = s.Cpx.cat; return (23166 + 39.28 * P) / (13.25 + 15.35 * c.Ti + 4.50 * c.Fe - 1.55 * (c.Al + c.Cr - c.Na) + ln(aEnNT(c)) ** 2); });
+  // limits stated by the sources of the clinopyroxene-only equations
+  const setLimit = (ids, fn) => ids.forEach((id) => { EQUATIONS.find((e) => e.id === id).limit = fn; });
+  setLimit(["P_NimisTaylor2000", "T_NimisTaylor2000"], (s) => { const cr = num(s.raw.Cpx.Cr2O3); return cr <= 0.5 ? `clinopyroxene Cr₂O₃ = ${cr.toFixed(2)} wt%: calibrated for Cr-diopside of garnet peridotite (> 0.5 wt%)` : null; });
+  // Wang et al. (2021), discussion: "limited to" subalkaline basic to intermediate magmas; checked only when a melt is entered
+  setLimit(["P_Wang2021_eq1", "T_Wang2021_eq2"], (s) => { if (!s.Liq || !(num(s.raw.Liq.SiO2) > 0)) return null; const si = liqWt(s, "SiO2"), alk = liqWt(s, "Na2O") + liqWt(s, "K2O");
+    return si >= 60 || (si >= 53 && alk >= 10) ? `melt SiO₂ ${si.toFixed(1)}, Na₂O + K₂O ${alk.toFixed(1)} wt%: the authors recommend subalkaline melts with < 60 wt% SiO₂ only` : null; });
   // ---- Nickel & Green (1985) eq. 5, Al-in-Opx with garnet (cal, K, kbar); opx on 6 O, total Fe ----
   add("P_NickelGreen1985", "grt_opx", "P", "Nickel & Green (1985) eq. 5", "10.1016/0012-821X(85)90043-3", "±1.6 kbar", "Garnet lherzolite (Cr-bearing systems); calibrated 900–1500 °C, 16–75 kbar",
     (s, T) => { const o = s.Opx.cat, g = s.Grt.cat, gx = g.Ca + g.Mg + g.Fe + g.Mn;
@@ -674,8 +681,9 @@
   add("H_Waters2015", "plag_liq", "H2O", "Waters & Lange (2015) hygrometer", "10.2138/am-2015-5232", "±0.35 wt%", "Metaluminous to alkaline melts, 45–80 wt% SiO2, An17–95, 750–1244 °C, to 350 MPa; Fe as FeO",
     (s, T, P) => H_Waters2015(s, T, P || 0));
   // ---- Masotta & Mollo (2019) eq. 2, plagioclase–liquid hygrometer for trachytic melts (T in °C) ----
+  //      Coefficients from the authors' spreadsheet (Table S1); the paper rounds the T term to 0.035, which lowers H2O by 0.17 wt% at 1000 °C.
   add("H_Masotta2019", "plag_liq", "H2O", "Masotta & Mollo (2019) hygrometer", "10.3390/min9060375", "±0.29 wt%", "Trachytic melts, 850–1020 °C, 1.2–7.6 wt% H2O (±0.84 wt% on test data)",
-    (s, T) => { const l = s.Liq.p; return 46.22 - 0.33 * anCaAlSi(s) - 0.035 * (T - K) - 12.31 * s.Pl.Ab - 1.31 * l.Na / (l.Na + l.K); });
+    (s, T) => { const l = s.Liq.p; return 46.2207233 - 0.3290079 * anCaAlSi(s) - 0.03482794 * (T - K) - 12.3069192 * s.Pl.Ab - 1.3086867 * l.Na / (l.Na + l.K); });
 
   // ---- Olivine–spinel Al exchange: k_d = Al2O3(olivine)/Al2O3(spinel) in wt%; Cr# = Cr/(Cr + Al) of spinel ----
   const kdAl = (s) => pos(num(s.raw.Ol.Al2O3)) / num(s.raw.Sp.Al2O3);
@@ -776,7 +784,10 @@
       const siA = si + psi * alk + 0.8 * num(s.raw.Liq.H2O), RT = R * T, k = Math.exp(-6766 / RT - 7.34 / R + ln(0.036 * siA - 0.22) + 3000 * (1 - 2 * s.Ol.Fo) / RT + 0.035 * (P - 1) / RT);
       add("Ol–liq K_D(Fe–Mg), Toplis (2005)", (s.Ol.cat.Fe / s.Ol.cat.Mg) / liqFeMg, k - 0.03, k + 0.03);
     }
-    if (s.Cpx && s.Liq) add("Cpx–liq K_D(Fe–Mg), Putirka (2008)", (s.Cpx.cat.Fe / s.Cpx.cat.Mg) / liqFeMg, 0.20, 0.36);
+    if (s.Cpx && s.Liq && limitWarning("P_Mas2013_Palk2012", s) === null) { // trachytic–phonolitic melt: Masotta et al. (2013) eq. 35alk, total Fe, ± its SEE of 0.05
+      const k = Math.exp(1.735 - 3056 / T - (1.668 * s.Liq.p.Na) / (s.Liq.p.Na + s.Liq.p.K));
+      if (T > 0) add("Cpx–liq K_D(Fe–Mg), Masotta et al. (2013), alkaline melts", (s.Cpx.cat.Fe / s.Cpx.cat.Mg) / (s.Liq.p.Fe / s.Liq.p.Mg), Math.max(0, k - 0.05), k + 0.05);
+    } else if (s.Cpx && s.Liq) add("Cpx–liq K_D(Fe–Mg), Putirka (2008)", (s.Cpx.cat.Fe / s.Cpx.cat.Mg) / liqFeMg, 0.20, 0.36);
     if (s.Opx && s.Liq) { const k = 0.4805 - 0.3733 * s.Liq.p.Si; add("Opx–liq K_D(Fe–Mg), Putirka (2008)", (s.Opx.cat.Fe / s.Opx.cat.Mg) / liqFeMg, k - 0.06, k + 0.06); }
     if (s.Amp && s.Liq) add("Amp–liq K_D(Fe–Mg), Putirka (2016) eq. 2", (s.Amp.c23.Fe / s.Amp.c23.Mg) / (s.Liq.p.Fe / s.Liq.p.Mg), 0.17, 0.39); // total Fe, as calibrated
     if (s.Cpx && s.Opx) add("Cpx–Opx K_D(Fe–Mg), Putirka (2008)", (s.Cpx.cat.Fe / s.Cpx.cat.Mg) / (s.Opx.cat.Fe / s.Opx.cat.Mg), 0.95, 1.23);
@@ -801,25 +812,32 @@
   // ---------------------------------------------------------------------------
   // 5. Coupled P–T: root of g(P) = P_eq(T_eq(P)) − P, bracketed on a grid, then bisection
   // ---------------------------------------------------------------------------
+  /** All intersections in `roots`, lowest pressure first; P_kbar and T_K are the first of them. */
+  // ponytail: two roots inside one grid interval (0.5 kbar by default) are missed; raise opt.grid if curves can touch
   function solvePT(tId, pId, s, opt = {}) {
     const lo = opt.Pmin ?? 0, hi = opt.Pmax ?? 60, tol = opt.tol ?? 1e-6, n = opt.grid ?? 120;
     if (!(hi > lo)) throw new Error(`invalid pressure bounds: P_max (${hi}) must exceed P_min (${lo})`);
     const fT = opt.fT ? (P) => opt.fT(s, P, opt.eqOpt) : (P) => evaluate(tId, s, { P_kbar: P, opt: opt.eqOpt });
     const fP = opt.fP ? (T) => opt.fP(s, T, opt.eqOpt) : (T) => evaluate(pId, s, { T_K: T, opt: opt.eqOpt });
     const g = (P) => fP(fT(P)) - P;
-    let a = lo, ga = g(a), b = lo, gb = ga, found = false;
-    for (let i = 1; i <= n && !found; i++) {
-      b = lo + ((hi - lo) * i) / n; gb = g(b);
-      if (Number.isFinite(ga) && Number.isFinite(gb) && ga * gb <= 0) found = true; else { a = b; ga = gb; }
+    const roots = [], first = !!opt.firstOnly; // Monte Carlo needs only the lowest-pressure root
+    let iterations = 0;
+    for (let i = 1, a0 = lo, ga0 = g(lo); i <= n; i++) {
+      const b0 = lo + ((hi - lo) * i) / n, gb0 = g(b0);
+      if (Number.isFinite(ga0) && Number.isFinite(gb0) && (ga0 * gb0 < 0 || gb0 === 0 || (i === 1 && ga0 === 0))) {
+        let a = a0, ga = ga0, b = b0, it = 0;
+        for (; b - a > tol && it < 200; it++) {
+          const m = (a + b) / 2, gm = g(m);
+          if (ga * gm <= 0) b = m; else { a = m; ga = gm; }
+        }
+        const P = (a + b) / 2, T = fT(P);
+        // a sign change across a discontinuity is not an intersection: g must vanish there
+        if (Math.abs(g(P)) < 1e-2) { if (!roots.length) iterations = it; roots.push({ P_kbar: P, T_K: T }); if (first) break; }
+      }
+      a0 = b0; ga0 = gb0;
     }
-    if (!found) return { converged: false, reason: `no intersection between ${lo} and ${hi} kbar` };
-    let it = 0;
-    for (; b - a > tol && it < 200; it++) {
-      const m = (a + b) / 2, gm = g(m);
-      if (ga * gm <= 0) b = m; else { a = m; ga = gm; }
-    }
-    const P = (a + b) / 2;
-    return { converged: true, P_kbar: P, T_K: fT(P), iterations: it };
+    if (!roots.length) return { converged: false, reason: `no intersection between ${lo} and ${hi} kbar` };
+    return { converged: true, P_kbar: roots[0].P_kbar, T_K: roots[0].T_K, iterations, roots };
   }
 
   // ---------------------------------------------------------------------------
@@ -881,7 +899,7 @@
           const w = withOffsets(tId, pId, seT ? (seT.rel ? { rel: seT.rel * z1 } : { abs: seT.abs * z1 }) : {}, seP ? (seP.rel ? { rel: seP.rel * z2 } : { abs: seP.abs * z2 }) : {});
           o2 = Object.assign({}, opt, { fT: w.T, fP: w.P });
         }
-        const r = solvePT(tId, pId, prepare(perturbSample(sample, rng, rel, floor)), o2);
+        const r = solvePT(tId, pId, prepare(perturbSample(sample, rng, rel, floor)), Object.assign({}, o2, { firstOnly: true }));
         if (r.converged && Number.isFinite(r.T_K) && Number.isFinite(r.P_kbar)) pts.push(r); else failed++;
       } catch (e) { failed++; }
     }
@@ -933,7 +951,11 @@
     const x = d.features.map((f, i) => { const [ph, ox] = f.split("_"); return num(sample[ph] && sample[ph][ox]) - d.mean[i]; });
     let d2 = 0;
     for (let i = 0; i < x.length; i++) for (let j = 0; j < x.length; j++) d2 += x[i] * d.precision[i][j] * x[j];
-    return { dataset: d.label, n: d.n, d2, p95: d.d2_p95, p99: d.d2_p99, status: d2 <= d.d2_p95 ? "inside" : d2 <= d.d2_p99 ? "marginal" : "outside" };
+    // The oxide that accounts for most of the distance: D2 falls by (Px)i^2 / Pii when oxide i takes the value expected from the others
+    const px = x.map((_, i) => x.reduce((a, v, j) => a + d.precision[i][j] * v, 0)), i = px.reduce((b, v, k) => (v * v / d.precision[k][k] > px[b] * px[b] / d.precision[b][b] ? k : b), 0);
+    const [phase, oxide] = d.features[i].split("_"), value = x[i] + d.mean[i];
+    const main = { phase, oxide, value, expected: Math.max(0, value - px[i] / d.precision[i][i]), share: d2 > 0 ? Math.min(1, px[i] * px[i] / d.precision[i][i] / d2) : 0 };
+    return { main, dataset: d.label, n: d.n, d2, p95: d.d2_p95, p99: d.d2_p99, status: d2 <= d.d2_p95 ? "inside" : d2 <= d.d2_p99 ? "marginal" : "outside" };
   }
 
   // ---------------------------------------------------------------------------
@@ -946,17 +968,28 @@
     // thermometers (they assume saturation in a phase that may be absent) unless that system is asked for explicitly.
     const ok = (e) => phasesPresent(sample, e) && e.src !== "Pending" && (opt.restricted || !e.restricted) && (opt.systems ? true : e.system !== "liq_only") && (!opt.systems || opt.systems.includes(e.system)) && (!opt.exclude || !opt.exclude.includes(e.id));
     const Ts = EQUATIONS.filter((e) => e.kind === "T" && ok(e)), Ps = EQUATIONS.filter((e) => e.kind === "P" && ok(e));
+    // not outside a known limit: the calibration data where available, else the T or P range stated in the paper
+    const within = (id, v) => { const a = applicability(id, sample); if (a) return a.status !== "outside"; const sr = statedRange(id, v); return !sr || sr.inside; };
     const pairs = [];
     for (const t of Ts) for (const p of Ps) {
       let r;
       try { r = solvePT(t.id, p.id, s, opt); } catch (err) { r = { converged: false }; }
       pairs.push({ T: t.id, P: p.id, converged: !!r.converged, T_C: r.converged ? r.T_K - 273.15 : NaN, P_kbar: r.converged ? r.P_kbar : NaN,
-        inDomain: [applicability(t.id, sample), applicability(p.id, sample)].every((a) => !a || a.status !== "outside") });
+        inDomain: r.converged && within(t.id, r.T_K) && within(p.id, r.P_kbar) });
     }
     for (const q of pairs) q.plausible = q.converged && plausible(q.T, q.T_C + 273.15) && plausible(q.P, q.P_kbar);
     const good = pairs.filter((q) => q.plausible), inD = good.filter((q) => q.inDomain);
     const sum = (arr) => ({ T_C: stats(arr.map((q) => q.T_C)), P_kbar: stats(arr.map((q) => q.P_kbar)), n: arr.length });
-    return { pairs, nSolved: good.length, summary: good.length >= 2 ? sum(good) : null, summaryInDomain: inD.length >= 2 ? sum(inD) : null };
+    // solutions grouped by equation; two groups disagree when their medians differ by more than three combined standard errors
+    const byEquation = (key, val) => [...new Set(good.map((q) => q[key]))].map((id) => { const g = good.filter((q) => q[key] === id); return { id, n: g.length, nIn: g.filter((q) => q.inDomain).length, median: stats(g.map((q) => q[val])).median }; }).sort((a, b) => a.median - b.median);
+    const conflict = (list) => {
+      const se = (x) => { const e = seeOf(EQ[x.id]); return e ? e.abs ?? e.rel * Math.abs(x.median) : NaN; };
+      let worst = null;
+      for (const a of list) for (const b of list) { const z = (b.median - a.median) / Math.hypot(se(a), se(b)); if (z > 3 && (!worst || z > worst.z)) worst = { low: a, high: b, z }; }
+      return worst;
+    };
+    const barometers = byEquation("P", "P_kbar"), thermometers = byEquation("T", "T_C");
+    return { pairs, barometers, thermometers, conflictP: conflict(barometers), conflictT: conflict(thermometers), nSolved: good.length, summary: good.length >= 2 ? sum(good) : null, summaryInDomain: inD.length >= 2 ? sum(inD) : null };
   }
 
   // ---------------------------------------------------------------------------
@@ -1019,30 +1052,41 @@
 
   const TOTAL_OK = { Bt: [92, 98], Amp: [95, 99.5], Liq: [0, 102] }; // others 98.5–101.5
   const sampleTotal = (c) => MINERAL_OXIDES.concat(["P2O5", "H2O"]).reduce((a, o) => a + num(c[o]), 0);
+  /** Pairs of phases with identical analyses, usually a row or column pasted twice. */
+  function copiedPhases(sample) {
+    const ph = Object.keys(sample).filter((p) => p !== "Trace" && sample[p] && +sample[p].SiO2 > 0), out = [];
+    ph.forEach((a, i) => ph.slice(i + 1).forEach((b) => { if (MINERAL_OXIDES.filter((o) => +sample[a][o] > 0).length > 3 && MINERAL_OXIDES.every((o) => (+sample[a][o] || 0) === (+sample[b][o] || 0))) out.push([a, b]); }));
+    return out;
+  }
   const totalOk = (ph, c) => { const t = sampleTotal(c) - (ph === "Liq" ? num(c.H2O) : 0), r = TOTAL_OK[ph] || [98.5, 101.5]; return t >= r[0] && t <= r[1]; };
   /**
    * Rank the equations that can be evaluated for a sample. A transparent heuristic, not a substitute for petrography:
    *   phases present and result physically plausible  25
-   *   calibration domain: inside 30, marginal 15, outside 0, no domain data 15 (not assessed)  30
+   *   calibration domain: inside 30, marginal 15, outside 0, no domain data 15 (not assessed)  30;
+   *     30 for an equation made for one magma type when the melt is within the limits its authors state;
+   *     0 for liquid-only saturation thermometers (they assume a phase that may be absent), and
+   *     0 if the result is outside the T or P range, or the sample outside the compositional limit, stated by the source
    *   analytical totals of the phases used (10) and Fe–Mg equilibrium tests involving them (10)  20
    *   published SEE: thermometers 15 at ≤ 25 °C to 0 at ≥ 75 °C; barometers 15 at ≤ 1 kbar to 0 at ≥ 4 kbar  15
    * Single equations are scaled from 90 to 100. Pairs: mean of the two, plus up to 10 for the intersection angle (≥ 60° full).
    * opt: { P_kbar, T_K (conditions for single equations), eqOpt, Pmin, Pmax, restricted }
    */
   function recommendModels(sample, opt = {}) {
+    const outsideRange = (id, v) => { const q = statedRange(id, v); return q && q.inside === false ? `⚠ ${EQ[id].name}: result outside its stated range, ${q.lo}–${q.hi} ${EQ[id].kind === "T" ? "°C" : "kbar"}` : null; };
     const s = prepare(sample), tests = equilibriumTests(s), cond = { P_kbar: opt.P_kbar ?? 0, T_K: opt.T_K ?? 273.15, opt: opt.eqOpt };
     const lin = (v, best, worst) => Math.max(0, Math.min(1, (worst - v) / (worst - best)));
     const single = [];
     for (const e of EQUATIONS) {
-      if (!phasesPresent(sample, e) || (e.restricted && !opt.restricted)) continue;
+      if (!phasesPresent(sample, e) || (e.restricted && !opt.restricted && limitWarning(e.id, s))) continue; // restricted equations join when the sample is within their stated limits
       let v;
       try { v = evaluate(e.id, s, cond); } catch (err) { continue; }
       if (!plausible(e.id, v)) continue;
       const why = [], phs = SYSTEMS[e.system].phases.filter((p) => p !== "Trace");
       const a = applicability(e.id, sample);
-      const dom = !a ? 15 : a.status === "inside" ? 30 : a.status === "marginal" ? 15 : 0;
+      const lw = limitWarning(e.id, s), dom = lw || e.system === "liq_only" ? 0 : !a ? (e.restricted ? 30 : 15) : a.status === "inside" ? 30 : a.status === "marginal" ? 15 : 0;
       why.push(!a ? "· calibration domain not assessed (no calibration data distributed for this equation)" : `${a.status === "inside" ? "✓" : "⚠"} ${a.status} the calibration data (D² = ${a.d2.toFixed(1)}, 95th percentile ${a.p95.toFixed(1)})`);
-      const lw = limitWarning(e.id, s); if (lw) why.push("⚠ " + lw);
+      if (lw) why.push("⚠ " + lw);
+      const rng = outsideRange(e.id, v), why1 = rng ? [rng] : []; // applies to this value only; pairs are checked at their own solution
       const badTot = phs.filter((p) => !totalOk(p, sample[p]));
       why.push(badTot.length ? `⚠ analytical total outside the usual range: ${badTot.join(", ")}` : "✓ analytical totals in the usual range");
       const rel = tests.filter((t) => { const [x, y] = t.name.split(" ")[0].toLowerCase().split("–"); const has = (n) => phs.some((p) => p.toLowerCase() === n); return has(x) && has(y); });
@@ -1053,7 +1097,7 @@
       if (e.system === "liq_only") why.push("⚠ assumes the melt was saturated in the phase concerned");
       why.push(`· calibrated for: ${e.range}`);
       const health = (badTot.length ? 0 : 10) + (failed.length ? 0 : 10), raw = 25 + dom + health + prec;
-      single.push({ id: e.id, kind: e.kind, value: v, see: e.see, raw, score: Math.round((raw / 90) * 100), parts: { phases: 25, domain: dom, health, precision: +prec.toFixed(1) }, why });
+      single.push({ id: e.id, kind: e.kind, value: v, see: e.see, raw, dom, score: Math.round(((raw - (rng ? dom : 0)) / 90) * 100), parts: { phases: 25, domain: rng ? 0 : dom, health, precision: +prec.toFixed(1) }, why: why1.concat(why), whyPair: why });
     }
     const by = (k) => single.filter((x) => x.kind === k).sort((a, b) => b.score - a.score);
     const Ts = by("T"), Ps = by("P"), pairs = [];
@@ -1062,9 +1106,10 @@
       try { r = solvePT(t.id, p.id, s, opt); } catch (err) { continue; }
       if (!r.converged || !plausible(t.id, r.T_K) || !plausible(p.id, r.P_kbar)) continue;
       try { g = intersectionGeometry(t.id, p.id, s, r, opt); } catch (err) { continue; }
+      const oT = outsideRange(t.id, r.T_K), oP = outsideRange(p.id, r.P_kbar);
       const geo = Number.isFinite(g.angle) ? 10 * Math.min(1, g.angle / 60) : 0;
-      pairs.push({ T: t.id, P: p.id, T_C: r.T_K - 273.15, P_kbar: r.P_kbar, angle: g.angle, condition: g.condition, score: Math.round((t.raw + p.raw) / 2 + geo),
-        why: [`${g.condition === "well-conditioned" ? "✓" : "⚠"} ${g.condition} intersection (${fx(g.angle)}° in SEE-scaled P–T space)`].concat([...new Set(t.why.concat(p.why).filter((w) => w[0] !== "·"))]) });
+      pairs.push({ T: t.id, P: p.id, T_C: r.T_K - 273.15, P_kbar: r.P_kbar, angle: g.angle, condition: g.condition, score: Math.round((t.raw - (oT ? t.dom : 0) + p.raw - (oP ? p.dom : 0)) / 2 + geo),
+        why: [`${g.condition === "well-conditioned" ? "✓" : "⚠"} ${g.condition} intersection (${fx(g.angle)}° in SEE-scaled P–T space)`].concat([oT, oP].filter(Boolean), [...new Set(t.whyPair.concat(p.whyPair).filter((w) => w[0] !== "·"))]) });
     }
     pairs.sort((a, b) => b.score - a.score);
     return { thermometers: Ts, barometers: Ps, others: single.filter((x) => x.kind !== "T" && x.kind !== "P"), pairs };
@@ -1077,6 +1122,6 @@
     phases: { garnet, biotite, clinopyroxene, orthopyroxene, feldspar, olivine, spinel, liquid },
     DEPTH_MODELS, pressureToDepth, applicability, statedRange, limitWarning, ensemblePT, seeOf, plausible, PLAUSIBLE, DOMAINS: () => DOMAINS,
     prepare, evaluate, equilibriumTests, solvePT, monteCarloPT, perturbSample, mulberry32, stats,
-    intersectionGeometry, classifyMineral, recommendModels, phasesPresent, totalOk
+    intersectionGeometry, classifyMineral, recommendModels, phasesPresent, copiedPhases, totalOk
   };
 });

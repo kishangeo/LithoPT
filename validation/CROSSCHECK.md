@@ -1,4 +1,4 @@
-LithoPT 4.0.0 vs Thermobar 1.0.73
+LithoPT 4.7.0 vs Thermobar 1.0.73
 
 | Equation | n | max difference | |
 |---|---|---|---|
@@ -71,7 +71,7 @@ LithoPT 4.0.0 vs Thermobar 1.0.73
 | T_Beattie1993 | 200 | 0.00539 K | ok |
 | H_Gavr2016 | 199 | 0.153 wt% | documented |
 | T_Beattie1993_opx | 126 | 72.8 K | documented |
-| H_Masotta2019 | 82 | 0.200 wt% | documented |
+| H_Masotta2019 | 89 | 0.00266 wt% | ok |
 | T_Wan2008 | 200 | 0.138 K | ok |
 | T_Coogan2014 | 200 | 0.0326 K | ok |
 | T_Helz1987_MgO | 200 | 0.00 K | ok |
@@ -84,10 +84,9 @@ LithoPT 4.0.0 vs Thermobar 1.0.73
 | T_Sudholz2021 | 200 | 0.152 K | ok |
 
 - P_Put2008_eq29a: Putirka (2008) Table 2 defines NaAlSi2O6 = min(Al(VI), Na); Thermobar uses Na (agrees to 0.5 kbar with Na).
-- T_Put2008_eq37: the printed X_Di(cpx) is not defined in the paper; LithoPT uses DiHd·Mg/(Mg + Fe + Mn) by analogy with X_Di(opx).
-- T_Ridolfi2012: Ridolfi & Renzulli (2012) Table 3 uses ln P with P in MPa (reproduces Putirka's 2016 worked example, 956 °C); Thermobar uses kbar.
+- T_Put2008_eq37: the text does not define X_Di(cpx); LithoPT uses DiHd·Mg/(Mg + Fe + Mn), which reproduces Putirka (2008) Table 5 (X_Di 0.664, 964 °C).
+- T_Ridolfi2012: Ridolfi & Renzulli (2012) Table 3 gives all pressures in MPa, so ln P is taken in MPa; Thermobar uses kbar.
 - P_Ridolfi2010: LithoPT reproduces the authors' Amp-TB spreadsheet (Al_T on 13 cations: 1.543 → 176.6 MPa); Thermobar's cation basis differs.
 - T_Put2016_SiHbl: Putirka (2016) prints T = 1977 − 165·Si, which reproduces his worked example (972 °C); Thermobar uses other coefficients.
 - H_Gavr2016: Gavrilenko et al. (2016) normalise the melt to anhydrous before computing D_CaO and MgO; Thermobar uses the raw wt%.
 - T_Beattie1993_opx: LithoPT uses the measured D_Mg(opx/liq) in Beattie's eq. 11; Thermobar predicts D_Mg from the liquid (eq. 12). With eq. 12 the two agree to 0.2 K.
-- H_Masotta2019: LithoPT reproduces the authors' calibration data to 0.30 wt% (stated SEE 0.29); small differences from Thermobar's component definitions.

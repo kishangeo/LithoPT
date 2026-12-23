@@ -1,0 +1,749 @@
+{
+ "count": {
+  "experiments": 14,
+  "independent": 37,
+  "author": 60,
+  "printed": 11
+ },
+ "equations": {
+  "T_FerrySpear1978": {
+   "level": "experiments",
+   "source": [
+    "Ferry & Spear (1978), calibration experiments (n = 12, mean difference 0, RMSE 20 °C)"
+   ]
+  },
+  "T_EllisGreen1979": {
+   "level": "independent",
+   "source": [
+    "Ravna (2000), Table 5"
+   ]
+  },
+  "T_Powell1985": {
+   "level": "author",
+   "source": [
+    "Powell (1985), Table 4"
+   ]
+  },
+  "T_Krogh1988": {
+   "level": "author",
+   "source": [
+    "Krogh (1988), Table 1"
+   ]
+  },
+  "T_Ravna2000": {
+   "level": "author",
+   "source": [
+    "Ravna (2000), Table 5"
+   ]
+  },
+  "T_Harley1984": {
+   "level": "author",
+   "source": [
+    "Harley (1984), Table 2"
+   ]
+  },
+  "P_Brey1990": {
+   "level": "independent",
+   "source": [
+    "Thermobar 1.0.73"
+   ]
+  },
+  "P_Koziol1988_GASP": {
+   "level": "author",
+   "source": [
+    "Koziol & Newton (1988), eqs 5a, 5b"
+   ]
+  },
+  "P_Koziol1988_GASP_sil": {
+   "level": "author",
+   "source": [
+    "Koziol & Newton (1988), eqs 5a, 5b"
+   ]
+  },
+  "T_Brey1990": {
+   "level": "independent",
+   "source": [
+    "Thermobar 1.0.73"
+   ]
+  },
+  "T_Brey1990_CaOpx": {
+   "level": "experiments",
+   "source": [
+    "Brey et al. (1990), experiments on natural lherzolites (n = 11, mean difference 6, RMSE 22 °C)"
+   ]
+  },
+  "T_Brey1990_Na": {
+   "level": "printed",
+   "source": [
+    "printed equation"
+   ]
+  },
+  "fO2_Ballhaus1991": {
+   "level": "author",
+   "source": [
+    "Ballhaus et al. (1991), Table 4"
+   ]
+  },
+  "T_Watson2006_TiZrc": {
+   "level": "experiments",
+   "source": [
+    "Watson et al. (2006), calibration data (n = 16, mean difference −3, RMSE 43 °C)"
+   ]
+  },
+  "T_FerryWatson2007_TiZrc": {
+   "level": "printed",
+   "source": [
+    "printed equation"
+   ]
+  },
+  "T_Watson2006_ZrRt": {
+   "level": "experiments",
+   "source": [
+    "Watson et al. (2006), quartz-saturated calibration experiments (n = 7, mean difference −13, RMSE 24 °C)"
+   ]
+  },
+  "T_FerryWatson2007_ZrRt": {
+   "level": "experiments",
+   "source": [
+    "Watson et al. (2006), quartz-saturated calibration experiments (n = 7, mean difference −14, RMSE 26 °C)"
+   ]
+  },
+  "T_Tomkins2007_alpha": {
+   "level": "printed",
+   "source": [
+    "printed equation"
+   ]
+  },
+  "T_Tomkins2007_beta": {
+   "level": "experiments",
+   "source": [
+    "Tomkins et al. (2007), calibration experiments (n = 17, mean difference 9, RMSE 17 °C)"
+   ]
+  },
+  "T_Tomkins2007_coe": {
+   "level": "printed",
+   "source": [
+    "printed equation"
+   ]
+  },
+  "T_Hayden2008_ZrTtn": {
+   "level": "author",
+   "source": [
+    "Hayden et al. (2008), Table 4"
+   ]
+  },
+  "T_Henry2005_TiBt": {
+   "level": "printed",
+   "source": [
+    "printed equation"
+   ]
+  },
+  "T_Thomas2010_TiQz": {
+   "level": "experiments",
+   "source": [
+    "Thomas et al. (2010), calibration experiments (n = 19, mean difference 0, RMSE 23 °C)"
+   ]
+  },
+  "T_Huang2012_TiQz": {
+   "level": "experiments",
+   "source": [
+    "Huang & Audétat (2012), calibration experiments (n = 8, mean difference 0, RMSE 5 °C)"
+   ]
+  },
+  "T_Watson1983_Zrc": {
+   "level": "experiments",
+   "source": [
+    "Watson & Harrison (1983), calibration experiments 1–14 (n = 14, mean difference 21, RMSE 25 °C)"
+   ]
+  },
+  "T_Boehnke2013_Zrc": {
+   "level": "experiments",
+   "source": [
+    "Boehnke et al. (2013), calibration experiments (n = 41, mean difference 3, RMSE 34 °C)"
+   ]
+  },
+  "T_Harrison1984_Ap": {
+   "level": "experiments",
+   "source": [
+    "Harrison & Watson (1984), calibration experiments (n = 16, mean difference −9, RMSE 40 °C)"
+   ]
+  },
+  "T_Put2008_eq13": {
+   "level": "author",
+   "source": [
+    "Putirka (2008), Table 6 (MORB, 15.6 kbar)"
+   ]
+  },
+  "T_Put2008_eq14": {
+   "level": "author",
+   "source": [
+    "Putirka (2008), Table 6 (MORB, 15.6 kbar)"
+   ]
+  },
+  "T_Put2008_eq15": {
+   "level": "author",
+   "source": [
+    "Putirka (2008), Table 6 (MORB, 15.6 kbar)"
+   ]
+  },
+  "T_Put2008_eq16": {
+   "level": "author",
+   "source": [
+    "Putirka (2008), Table 6 (MORB, 15.6 kbar)"
+   ]
+  },
+  "T_Put2008_eq28b_opx_sat": {
+   "level": "printed",
+   "source": [
+    "printed equation"
+   ]
+  },
+  "T_Put2008_eq34_cpx_sat": {
+   "level": "author",
+   "source": [
+    "Putirka (2008), Table 4"
+   ]
+  },
+  "T_Put2008_eq26_plag_sat": {
+   "level": "author",
+   "source": [
+    "Putirka (2008), Table 7 (Toba)"
+   ]
+  },
+  "T_Put2008_eq24c_kspar_sat": {
+   "level": "author",
+   "source": [
+    "Putirka (2008), Table 7 (Toba)"
+   ]
+  },
+  "T_Put2008_eq19": {
+   "level": "author",
+   "source": [
+    "Putirka (2008), Table 6 (MORB, 15.6 kbar)"
+   ]
+  },
+  "T_Put2008_eq21": {
+   "level": "independent",
+   "source": [
+    "Thermobar 1.0.73"
+   ]
+  },
+  "T_Put2008_eq22": {
+   "level": "author",
+   "source": [
+    "Putirka (2008), Table 6 (MORB, 15.6 kbar)"
+   ]
+  },
+  "T_Put2008_eq23": {
+   "level": "author",
+   "source": [
+    "Putirka (2008), Table 7 (Toba)"
+   ]
+  },
+  "T_Put2008_eq24a": {
+   "level": "author",
+   "source": [
+    "Putirka (2008), Table 7 (Toba)"
+   ]
+  },
+  "P_Put2008_eq25": {
+   "level": "author",
+   "source": [
+    "Putirka (2008), Table 7 (Toba)"
+   ]
+  },
+  "H_Put2008_eq25b": {
+   "level": "author",
+   "source": [
+    "Putirka (2008), Table 7 (Toba)"
+   ]
+  },
+  "T_Put2008_eq24b": {
+   "level": "author",
+   "source": [
+    "Putirka (2008), Table 7 (Toba)"
+   ]
+  },
+  "T_Put2008_eq27a": {
+   "level": "independent",
+   "source": [
+    "Thermobar 1.0.73"
+   ]
+  },
+  "T_Put2008_eq27b": {
+   "level": "author",
+   "source": [
+    "Putirka (2008), Table 7 (Toba)"
+   ]
+  },
+  "T_Put2008_eq28a": {
+   "level": "independent",
+   "source": [
+    "Thermobar 1.0.73"
+   ]
+  },
+  "P_Put2008_eq29a": {
+   "level": "printed",
+   "source": [
+    "printed equation"
+   ]
+  },
+  "P_Put2008_eq29b": {
+   "level": "independent",
+   "source": [
+    "Thermobar 1.0.73"
+   ]
+  },
+  "P_Put2008_eq29c": {
+   "level": "independent",
+   "source": [
+    "Thermobar 1.0.73"
+   ]
+  },
+  "T_Put2008_eq33": {
+   "level": "author",
+   "source": [
+    "Putirka (2008), Table 4"
+   ]
+  },
+  "P_Put2008_eq30": {
+   "level": "author",
+   "source": [
+    "Putirka (2008), Table 4"
+   ]
+  },
+  "P_Put2008_eq31": {
+   "level": "author",
+   "source": [
+    "Putirka (2008), Table 4"
+   ]
+  },
+  "P_Put2008_eq32c": {
+   "level": "independent",
+   "source": [
+    "Masotta et al. (2013), spreadsheet",
+    "Thermobar 1.0.73"
+   ]
+  },
+  "P_Put2008_eq32a": {
+   "level": "author",
+   "source": [
+    "Putirka (2008), Table 4"
+   ]
+  },
+  "T_Put2008_eq32d": {
+   "level": "author",
+   "source": [
+    "Putirka (2008), Table 4"
+   ]
+  },
+  "T_Put2008_eq36": {
+   "level": "author",
+   "source": [
+    "Putirka (2008), Table 5"
+   ]
+  },
+  "T_Put2008_eq37": {
+   "level": "author",
+   "source": [
+    "Putirka (2008), Table 5"
+   ]
+  },
+  "P_Put2008_eq38": {
+   "level": "author",
+   "source": [
+    "Putirka (2008), Table 5"
+   ]
+  },
+  "P_Put2008_eq39": {
+   "level": "author",
+   "source": [
+    "Putirka (2008), Table 5"
+   ]
+  },
+  "P_Put1996_eqP1": {
+   "level": "author",
+   "source": [
+    "Putirka (2008), Table 4"
+   ]
+  },
+  "P_Put1996_eqP2": {
+   "level": "independent",
+   "source": [
+    "Masotta et al. (2013), spreadsheet",
+    "Thermobar 1.0.73"
+   ]
+  },
+  "T_Put1996_eqT1": {
+   "level": "independent",
+   "source": [
+    "Masotta et al. (2013), spreadsheet",
+    "Thermobar 1.0.73"
+   ]
+  },
+  "T_Put1996_eqT2": {
+   "level": "author",
+   "source": [
+    "Putirka (2008), Table 4"
+   ]
+  },
+  "T_Mas2013_eqTalk1": {
+   "level": "author",
+   "source": [
+    "Masotta et al. (2013), spreadsheet"
+   ]
+  },
+  "T_Mas2013_eqTalk2": {
+   "level": "author",
+   "source": [
+    "Masotta et al. (2013), spreadsheet"
+   ]
+  },
+  "T_Mas2013_eqalk33": {
+   "level": "author",
+   "source": [
+    "Masotta et al. (2013), spreadsheet"
+   ]
+  },
+  "T_Mas2013_Talk2012": {
+   "level": "author",
+   "source": [
+    "Masotta et al. (2013), spreadsheet"
+   ]
+  },
+  "P_Mas2013_eqPalk1": {
+   "level": "author",
+   "source": [
+    "Masotta et al. (2013), spreadsheet"
+   ]
+  },
+  "P_Mas2013_eqPalk2": {
+   "level": "author",
+   "source": [
+    "Masotta et al. (2013), spreadsheet"
+   ]
+  },
+  "P_Mas2013_eqalk32c": {
+   "level": "author",
+   "source": [
+    "Masotta et al. (2013), spreadsheet"
+   ]
+  },
+  "P_Mas2013_Palk2012": {
+   "level": "author",
+   "source": [
+    "Masotta et al. (2013), spreadsheet"
+   ]
+  },
+  "P_Ridolfi2012_1a": {
+   "level": "independent",
+   "source": [
+    "Thermobar 1.0.73"
+   ]
+  },
+  "P_Ridolfi2012_1b": {
+   "level": "independent",
+   "source": [
+    "Thermobar 1.0.73"
+   ]
+  },
+  "P_Ridolfi2012_1c": {
+   "level": "independent",
+   "source": [
+    "Thermobar 1.0.73"
+   ]
+  },
+  "P_Ridolfi2012_1d": {
+   "level": "independent",
+   "source": [
+    "Thermobar 1.0.73"
+   ]
+  },
+  "P_Ridolfi2012_1e": {
+   "level": "independent",
+   "source": [
+    "Thermobar 1.0.73"
+   ]
+  },
+  "T_Ridolfi2012": {
+   "level": "printed",
+   "source": [
+    "printed equation"
+   ]
+  },
+  "P_Hammarstrom1986_eq1": {
+   "level": "independent",
+   "source": [
+    "Putirka (2016), Table 4",
+    "Thermobar 1.0.73"
+   ]
+  },
+  "P_Hollister1987": {
+   "level": "independent",
+   "source": [
+    "Putirka (2016), Table 4",
+    "Thermobar 1.0.73"
+   ]
+  },
+  "P_Johnson1989": {
+   "level": "independent",
+   "source": [
+    "Putirka (2016), Table 4",
+    "Thermobar 1.0.73"
+   ]
+  },
+  "P_Schmidt1992": {
+   "level": "independent",
+   "source": [
+    "Putirka (2016), Table 4",
+    "Thermobar 1.0.73"
+   ]
+  },
+  "P_Anderson1995": {
+   "level": "independent",
+   "source": [
+    "Thermobar 1.0.73"
+   ]
+  },
+  "P_Mutch2016": {
+   "level": "author",
+   "source": [
+    "Mutch et al. (2016), Table 5 (calibration runs)"
+   ]
+  },
+  "P_Ridolfi2010": {
+   "level": "author",
+   "source": [
+    "Ridolfi et al. (2010), Amp-TB spreadsheet"
+   ]
+  },
+  "T_Put2016_eq5": {
+   "level": "author",
+   "source": [
+    "Putirka (2016), Table 4"
+   ]
+  },
+  "T_Put2016_eq6": {
+   "level": "author",
+   "source": [
+    "Putirka (2016), Table 4"
+   ]
+  },
+  "T_Put2016_SiHbl": {
+   "level": "author",
+   "source": [
+    "Putirka (2016), Table 4"
+   ]
+  },
+  "T_Put2016_eq9": {
+   "level": "author",
+   "source": [
+    "Putirka (2016), Table 4"
+   ]
+  },
+  "P_Put2016_eq7a": {
+   "level": "author",
+   "source": [
+    "Putirka (2016), Table 4"
+   ]
+  },
+  "P_Put2016_eq7b": {
+   "level": "author",
+   "source": [
+    "Putirka (2016), Table 4"
+   ]
+  },
+  "T_HB1994_A": {
+   "level": "independent",
+   "source": [
+    "Thermobar 1.0.73"
+   ]
+  },
+  "T_HB1994_B": {
+   "level": "independent",
+   "source": [
+    "Thermobar 1.0.73 (core.test.js)"
+   ]
+  },
+  "P_Put2003": {
+   "level": "author",
+   "source": [
+    "Putirka (2008), Table 4"
+   ]
+  },
+  "T_Put2003": {
+   "level": "author",
+   "source": [
+    "Putirka (2008), Table 4"
+   ]
+  },
+  "P_Neave2017": {
+   "level": "author",
+   "source": [
+    "Neave & Putirka (2017), calibration data"
+   ]
+  },
+  "P_Wang2021_eq1": {
+   "level": "author",
+   "source": [
+    "Wang et al. (2021), Table S2"
+   ]
+  },
+  "T_Wang2021_eq2": {
+   "level": "author",
+   "source": [
+    "Wang et al. (2021), Table S2"
+   ]
+  },
+  "T_Wood1973": {
+   "level": "independent",
+   "source": [
+    "Thermobar 1.0.73"
+   ]
+  },
+  "T_Wells1977": {
+   "level": "independent",
+   "source": [
+    "Thermobar 1.0.73"
+   ]
+  },
+  "T_Beattie1993": {
+   "level": "independent",
+   "source": [
+    "Thermobar 1.0.73"
+   ]
+  },
+  "T_Beattie1993_opx": {
+   "level": "printed",
+   "source": [
+    "printed equation"
+   ]
+  },
+  "H_Gavr2016": {
+   "level": "author",
+   "source": [
+    "Gavrilenko et al. (2016), Table A3"
+   ]
+  },
+  "T_Pu2017_Mg": {
+   "level": "author",
+   "source": [
+    "Pu et al. (2021), Table 5"
+   ]
+  },
+  "T_Pu2017_Ni": {
+   "level": "author",
+   "source": [
+    "Pu et al. (2021), Table 5"
+   ]
+  },
+  "P_NimisTaylor2000": {
+   "level": "experiments",
+   "source": [
+    "Brey et al. (1990), experiments on natural lherzolites (n = 11, mean difference −0.8, RMSE 3.5 kbar)"
+   ]
+  },
+  "T_NimisTaylor2000": {
+   "level": "independent",
+   "source": [
+    "Sudholz et al. (2021), supplement"
+   ]
+  },
+  "P_NickelGreen1985": {
+   "level": "experiments",
+   "source": [
+    "Brey et al. (1990), experiments on natural lherzolites (n = 11, mean difference −0.5, RMSE 2.3 kbar)"
+   ]
+  },
+  "H_Waters2015": {
+   "level": "author",
+   "source": [
+    "Waters & Lange (2015), calibration run 41"
+   ]
+  },
+  "H_Masotta2019": {
+   "level": "author",
+   "source": [
+    "Masotta & Mollo (2019), Table S1"
+   ]
+  },
+  "T_Wan2008": {
+   "level": "independent",
+   "source": [
+    "Thermobar 1.0.73"
+   ]
+  },
+  "T_Coogan2014": {
+   "level": "independent",
+   "source": [
+    "Thermobar 1.0.73"
+   ]
+  },
+  "T_Helz1987_MgO": {
+   "level": "independent",
+   "source": [
+    "Thermobar 1.0.73"
+   ]
+  },
+  "T_Helz1987_CaO": {
+   "level": "independent",
+   "source": [
+    "Thermobar 1.0.73"
+   ]
+  },
+  "T_Montierth1995": {
+   "level": "experiments",
+   "source": [
+    "Montierth et al. (1995), calibration experiments (n = 10, mean difference 0, RMSE 3 °C)"
+   ]
+  },
+  "T_Shea2022_MgO": {
+   "level": "independent",
+   "source": [
+    "Thermobar 1.0.73"
+   ]
+  },
+  "T_Sug2000_eq1": {
+   "level": "independent",
+   "source": [
+    "Thermobar 1.0.73"
+   ]
+  },
+  "T_Put1999": {
+   "level": "printed",
+   "source": [
+    "printed equation"
+   ]
+  },
+  "T_Molina2015_amp_sat": {
+   "level": "independent",
+   "source": [
+    "Thermobar 1.0.73"
+   ]
+  },
+  "fO2_Kress1991": {
+   "level": "printed",
+   "source": [
+    "printed equation"
+   ]
+  },
+  "T_Ryan1996": {
+   "level": "independent",
+   "source": [
+    "Thermobar 1.0.73"
+   ]
+  },
+  "T_Canil1999": {
+   "level": "independent",
+   "source": [
+    "Thermobar 1.0.73"
+   ]
+  },
+  "T_Sudholz2021": {
+   "level": "independent",
+   "source": [
+    "Thermobar 1.0.73"
+   ]
+  }
+ }
+}

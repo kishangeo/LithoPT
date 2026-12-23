@@ -91,6 +91,29 @@ const pelite = {
   close(L.evaluate("P_Koziol1988_GASP", s, { T_K: r.T_K }), r.P_kbar, 1e-6, "solver self-consistency");
 }
 
+// ---- alkaline melts: Masotta et al. (2013) experiment MB-22 passes their own K_D test (eq. 35alk), not the basaltic range ----
+{
+  const s = L.prepare({ Liq: { SiO2: 58, Al2O3: 20, FeOt: 3, MgO: 0.5, CaO: 1.5, Na2O: 9, K2O: 6 }, Cpx: { SiO2: 50, TiO2: 0.8, Al2O3: 3, FeOt: 12, MgO: 10, CaO: 22, Na2O: 1.5 } });
+  const names = L.equilibriumTests(s, { T_K: 1127 }).map((t) => t.name);
+  assert.ok(names.some((n) => /Masotta/.test(n)) && !names.some((n) => /^Cpx–liq K_D.*Putirka/.test(n))); passed++;
+  const t = L.equilibriumTests(s, { T_K: 1127 }).find((x) => /Masotta/.test(x.name)), na = s.Liq.p.Na / (s.Liq.p.Na + s.Liq.p.K);
+  close((t.lo + t.hi) / 2, Math.exp(1.735 - 3056 / 1127 - 1.668 * na), 0.01, "eq. 35alk");
+}
+
+// ---- solver: every intersection is found, a jump is not one, and a pair on which fixed-point iteration fails is solved ----
+{
+  const s = L.prepare(pelite), solve = (fP, o) => L.solvePT("T_FerrySpear1978", "P_Koziol1988_GASP", s, Object.assign({ Pmax: 20, fT: (_, P) => 1000 + P, fP: (_, T) => fP(T - 1000) }, o));
+  const two = solve((P) => P + (P - 3.1) * (P - 12.7)); // g(P) = (P − 3.1)(P − 12.7)
+  assert.strictEqual(two.roots.length, 2); passed++;
+  close(two.P_kbar, 3.1, 1e-6, "first root"); close(two.roots[1].P_kbar, 12.7, 1e-6, "second root");
+  assert.strictEqual(solve((P) => P + (P - 3.1) * (P - 12.7), { firstOnly: true }).roots.length, 1); passed++;
+  assert.strictEqual(solve((P) => (P < 7.3 ? P + 5 : P - 5)).converged, false); passed++; // discontinuity
+  const a = L.prepare({ Amp: { SiO2: 40.57, TiO2: 2.45, Al2O3: 12.82, FeOt: 13.11, MnO: 0.26, MgO: 13.02, CaO: 11.63, Na2O: 2.2, K2O: 0.92 } });
+  const q = L.solvePT("T_Ridolfi2012", "P_Anderson1995", a), g = L.intersectionGeometry("T_Ridolfi2012", "P_Anderson1995", a, q);
+  assert.ok(Math.abs(g.dTdP * g.dPdT) > 1 && g.condition === "well-conditioned"); passed++;
+  close(L.evaluate("P_Anderson1995", a, { T_K: q.T_K }), q.P_kbar, 1e-4, "solver where iteration diverges");
+}
+
 // ---- Monte Carlo: seeded reproducibility and positive spread ----
 {
   const a = L.monteCarloPT("T_FerrySpear1978", "P_Koziol1988_GASP", pelite, { N: 200, seed: 7, Pmax: 20 });
@@ -188,6 +211,11 @@ near(L.evaluate("T_Montierth1995", L.prepare({ Liq: { SiO2: 51, TiO2: 2.2, Al2O3
 
   const pelite = { Grt: A.Grt, Bt: A.Bt, Pl: A.Pl }, opt = { Pmin: 0, Pmax: 70, eqOpt: { gammaGrs: 1, gammaAn: 1 } };
   const rec = L.recommendModels(pelite, Object.assign({ P_kbar: 6, T_K: 923.15 }, opt));
+  { // a barometer used far outside its stated range loses its calibration points (Wang et al., 2021: 1 bar–12 kbar)
+    const ecl = { Grt: { SiO2: 39.5, TiO2: 0.1, Al2O3: 22, FeOt: 21, MnO: 0.4, MgO: 9.5, CaO: 7.5 }, Cpx: { SiO2: 55.5, TiO2: 0.1, Al2O3: 10.5, FeOt: 4, MnO: 0.02, MgO: 9.5, CaO: 14, Na2O: 6.3 } };
+    for (const q of L.recommendModels(ecl, { P_kbar: 20, T_K: 1023 }).pairs.filter((x) => x.P === "P_Wang2021_eq1")) assert.ok(q.P_kbar <= 12 || q.why.some((w) => /outside its stated range/.test(w)));
+    passed++;
+  }
   assert.ok(rec.pairs.length >= 1 && rec.thermometers.length >= 1 && rec.barometers.length >= 1, "recommendModels returns ranked lists");
   assert.ok(rec.pairs.every((p, i, a) => !i || a[i - 1].score >= p.score), "pairs sorted by score");
   assert.ok(rec.thermometers.every((t) => t.score >= 0 && t.score <= 100 && t.parts.phases + t.parts.domain + t.parts.health + t.parts.precision === +t.raw.toFixed(1)), "score is the sum of its parts");
@@ -313,4 +341,33 @@ near(L.evaluate("T_Montierth1995", L.prepare({ Liq: { SiO2: 51, TiO2: 2.2, Al2O3
   assert.deepStrictEqual(Object.keys(L.DOMAINS()).sort(), ["NeavePutirka2017", "Wang2021"]); passed++;
 }
 
+// ensemble: garnet lherzolite, where barometers for magmas and for garnet peridotite disagree
+{
+  const smp = { Cpx: { SiO2: 52.4, TiO2: 0.35, Al2O3: 4.1, Cr2O3: 0.9, FeOt: 3.1, MnO: 0.09, MgO: 16.2, CaO: 20.3, Na2O: 1.2, K2O: 0.01 },
+    Opx: { SiO2: 56.8, TiO2: 0.08, Al2O3: 0.9, Cr2O3: 0.3, FeOt: 6.1, MnO: 0.13, MgO: 34.1, CaO: 0.85, Na2O: 0.12 },
+    Grt: { SiO2: 41.9, TiO2: 0.1, Al2O3: 22.1, Cr2O3: 2.2, FeOt: 7.4, MnO: 0.35, MgO: 20.6, CaO: 5.1, Na2O: 0.03 } };
+  const all = L.ensemblePT(smp, {}), some = L.ensemblePT(smp, { systems: ["grt_opx"] });
+  assert.ok(all.conflictP && all.conflictP.high.median - all.conflictP.low.median > 20, "barometers disagree"); passed++;
+  assert.ok(!some.conflictP, "garnet-orthopyroxene barometers agree"); passed++;
+  for (const q of all.pairs.filter((x) => x.plausible && x.inDomain)) for (const [id, v] of [[q.T, q.T_C + 273.15], [q.P, q.P_kbar]]) {
+    const r = L.applicability(id, smp) ? null : L.statedRange(id, v); assert.ok(!r || r.inside, `${id} outside its stated range counted as within limits`);
+  }
+  passed++;
+}
+{ // analysis equal to the calibration mean: finite share, not 0/0
+  for (const [id, d] of Object.entries(L.DOMAINS()).map(([, d]) => [d.equations[0], d])) {
+    const smp = {}; d.features.forEach((f, i) => { const [p, o] = f.split("_"); (smp[p] = smp[p] || {})[o] = d.mean[i]; });
+    const a = L.applicability(id, smp); assert.ok(a && Number.isFinite(a.main.share), `share at the mean of ${id}`); passed++;
+  }
+}
+{ // the same analysis entered for two phases is reported
+  const c = { SiO2: 53, Al2O3: 2, FeOt: 2, MgO: 18, CaO: 22 };
+  assert.deepStrictEqual(L.copiedPhases({ Cpx: c, Liq: Object.assign({ H2O: 1 }, c), Pl: { SiO2: 53, Al2O3: 28, CaO: 12, Na2O: 4 } }), [["Cpx", "Liq"]]);
+  assert.deepStrictEqual(L.copiedPhases({ Cpx: c, Liq: Object.assign({}, c, { MgO: 5 }), Opx: { SiO2: 0 } }), []); passed += 2;
+}
+{ // the oxide behind an out-of-range composition is named, and correcting it removes the distance it accounts for
+  const Cpx = { SiO2: 51.5, TiO2: 0.7, Al2O3: 3.5, FeOt: 7.5, MnO: 0.2, MgO: 16, CaO: 20, Na2O: 0.35 }, Liq = { SiO2: 50, TiO2: 1.5, Al2O3: 15, FeOt: 10, MnO: 0.2, MgO: 7, CaO: 11, Na2O: 2.6, K2O: 9 };
+  const a = L.applicability("P_Neave2017", { Cpx, Liq }), b = L.applicability("P_Neave2017", { Cpx, Liq: Object.assign({}, Liq, { K2O: a.main.expected }) });
+  assert.ok(a.status === "outside" && a.main.phase === "Liq" && a.main.oxide === "K2O" && b.status === "inside"); assert.ok(Math.abs(a.d2 * (1 - a.main.share) - b.d2) < 1e-6 * a.d2); passed += 2;
+}
 console.log(`core.test.js: ${passed} assertions passed`);

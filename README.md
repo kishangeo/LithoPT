@@ -33,6 +33,7 @@ Your mineral data never leave the browser (see [Privacy](#privacy)), and after t
 | `sw.js`, `manifest.webmanifest` | Offline cache and home-screen installation |
 | `lithopt-domains.js`, `validation/make_domains.py` | Calibration-domain summaries (means, inverse covariances, D² percentiles; no experimental data) and the script that derives them from a published calibration dataset |
 | `docs/` | User manual (PDF) and its builder, which also writes the in-app manual and glossary |
+| `test/evidence.test.js`, `docs/evidence.json` | How each equation was checked: against numbers computed or tabulated by its authors, against an independent calculation, against published experiments, or against the printed equation only |
 | `test/core.test.js` | Unit tests: each equation against its printed form, Droop Fe³⁺, the solver and Monte Carlo reproducibility |
 | `test/fuzz.js`, `test/e2e/` | Robustness test; browser tests (Playwright) that compare displayed values with the engine |
 | `validation/crosscheck_thermobar.py`, `validation/crosscheck.js` | Optional: compares LithoPT with Thermobar run locally as an independent reference, on synthetic compositions only |
@@ -47,6 +48,30 @@ The calibration-domain check (shrinkage Mahalanobis D² of an analysis from an e
 4. Open *P–T & Monte Carlo*, pick one thermometer and one barometer, and press *Solve P–T* for the intersection and its correlated uncertainty. *Run model ensemble* solves all compatible pairs.
 5. *Share* gives a link that reproduces the calculation exactly, and the list of papers to cite.
 6. *Interpretation report* (below the results in either tab) explains the result in words and downloads it as Markdown or prints it to PDF.
+
+### New in 4.7
+
+**Changed results and corrections** (values can differ from 4.6)
+
+- **Batch tables, corrected**: a blank `P_kbar` or `T_C` cell is treated as unknown, not as 0. If only one of the two is given, the other is calculated at the given value; before, it came from a coupled solution at a different pressure or temperature.
+- **Wang et al. (2021) eq. 2** uses the H₂O of the entered melt (before, 0 unless set by hand); warnings when Wang et al. or Nimis & Taylor (2000) equations are used outside the compositions their authors recommend.
+- **Masotta & Mollo (2019) hygrometer, corrected**: coefficients of the authors' spreadsheet instead of the rounded printed ones; H₂O rises by about 0.17 wt% at 1000 °C.
+- **P–T solver**: every intersection of the two curves in the pressure window is found and listed (before, only the first was reported); a jump in a curve is no longer taken for an intersection.
+- **Advisor and automatic choice of equations**: an equation loses its calibration points when its result is outside the T or P range, or the sample outside the compositional limit, stated by its source; liquid-only saturation thermometers rank below thermometers that use the analysed minerals.
+- **Alkaline melts**: the equations of Masotta et al. (2013) are checked against the melt limits stated in the paper (SiO₂ 53–69, Na₂O + K₂O 10–17 wt%) and join the ranking within them; the clinopyroxene–liquid K_D test then uses their eq. 35alk instead of the basaltic range.
+- **Interpretation report**: corrected type of the amphibole–plagioclase thermometers; no geothermal gradient for magmatic assemblages.
+- **User manual**: the search counter follows the passage you click, which stays marked; DOI links that contain brackets work.
+
+**New features**
+
+- **Model ensemble**: lists every barometer and thermometer with its median, warns when equations disagree by more than three combined standard errors, and lets you leave equations out.
+- **Checks on the input**: two phases with the same analysis are pointed out; for a composition outside a calibration, the oxide responsible is named.
+- **P–T diagram**: axis labels at round values.
+- **Accessibility**: labels for the structural-formula inputs, system options and search fields.
+
+**Verification**
+
+- **Evidence for every equation**: a register, checked by the tests and shown in *Equations & references*, records whether an equation reproduces its authors' own numbers (60), agrees with an independent calculation (37), recovers the conditions of published experiments (14) or was compared with the printed equation only (11).
 
 ### New in 4.6
 
@@ -151,7 +176,7 @@ Columns LithoPT doesn't recognise are listed back to you rather than guessed. A 
 
 ## Citing
 
-> Tiwari, K. (2026). LithoPT: browser-based thermobarometry with calibration-domain diagnostics and model-choice uncertainty (Version v4.6.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24341232
+> Tiwari, K. (2026). LithoPT: browser-based thermobarometry with calibration-domain diagnostics and model-choice uncertainty (Version v4.7.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24341232
 
 Cite LithoPT **and** the original publication of every equation you use. The *Equations & references* tab lists each one with its DOI, and the Share dialog builds the citation list for your calculation.
 

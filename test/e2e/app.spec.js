@@ -51,7 +51,7 @@ test("P–T solution and Monte Carlo are reproducible and match Node", async ({ 
 test("model ensemble runs", async ({ page }) => {
   await page.selectOption("#presetSelect", "lherzolite");
   await page.click('[data-tab="tab-pt"]');
-  await page.selectOption("#ensSystems", ["two_px", "grt_opx"]);
+  for (const box of await page.locator("#ensSystems input").all()) await box.setChecked(["two_px", "grt_opx"].includes(await box.getAttribute("value")));
   await page.click("#runEnsBtn");
   await expect(page.locator("#ensSummary")).toContainText("All pairs: T");
   expect(page.errors).toEqual([]);
@@ -75,4 +75,71 @@ test("batch CSV: numbers, rejected rows and ignored columns", async ({ page }) =
   const ref = (L.evaluate("T_FerrySpear1978", L.prepare(smp), { P_kbar: 6 }) - 273.15).toFixed(3);
   await expect(page.locator("#batchTable")).toContainText(String(+ref));
   await expect(page.locator("#batchTable")).toContainText("non-numeric value in Grt_SiO2");
+});
+
+test("batch CSV: a blank P or T is calculated at the given value of the other", async ({ page }) => {
+  await page.click('[data-tab="tab-batch"]');
+  const S = { Grt: { SiO2: 37.52, TiO2: 0.05, Al2O3: 21.4, FeOt: 29.8, MnO: 1.85, MgO: 4.2, CaO: 4.5 }, Bt: { SiO2: 35.8, TiO2: 2.85, Al2O3: 18.5, FeOt: 18.2, MnO: 0.15, MgO: 11.2, Na2O: 0.25, K2O: 9.4 }, Pl: { SiO2: 60.1, Al2O3: 25, CaO: 6.6, Na2O: 7.6, K2O: 0.15 } };
+  const cols = Object.keys(S).flatMap((ph) => Object.keys(S[ph]).map((o) => [ph, o])), vals = cols.map(([ph, o]) => S[ph][o]);
+  const csv = [["Sample", "P_kbar", "T_C", ...cols.map((c) => c.join("_"))], ["both", "", "", ...vals], ["P only", 6, "", ...vals], ["T only", "", 650, ...vals]].map((r) => r.join(",")).join("\n");
+  await page.setInputFiles("#csvFileInput", { name: "c.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  const cell = (row, col) => page.locator("#batchTable tbody tr").nth(row).locator("td").nth(col);
+  const s = L.prepare(S), q = L.solvePT("T_FerrySpear1978", "P_Koziol1988_GASP", s, { Pmax: 70 });
+  await expect(cell(0, 1)).toHaveText(String(+q.P_kbar.toFixed(2)));
+  await expect(cell(0, 2)).toHaveText(String(+(q.T_K - 273.15).toFixed(1)));
+  await expect(cell(1, 1)).toHaveText("6");
+  await expect(cell(1, 2)).toHaveText(String(+(L.evaluate("T_FerrySpear1978", s, { P_kbar: 6 }) - 273.15).toFixed(1)));
+  await expect(cell(2, 1)).toHaveText(String(+L.evaluate("P_Koziol1988_GASP", s, { T_K: 923.15 }).toFixed(2)));
+  await expect(cell(2, 2)).toHaveText("650");
+});
+
+test("evidence: result badge opens the equation, filter and word search work", async ({ page }) => {
+  await page.goto("/");
+  await page.selectOption("#presetSelect", "basalt");
+  const badge = page.locator(".results-table tr", { hasText: "Putirka (2008) eq. 31" }).locator("a.badge");
+  await expect(badge).toHaveText("author's numbers");
+  await badge.click();
+  await expect(page.locator("#catalogBody tr")).toHaveCount(1);
+  await page.fill("#catalogSearch", "");
+  const { count } = require("../../docs/evidence.json");
+  for (const k of Object.keys(count)) { await page.selectOption("#catalogEvidence", k); await expect(page.locator("#catalogBody tr")).toHaveCount(count[k]); }
+  await page.selectOption("#catalogEvidence", "");
+  await page.fill("#catalogSearch", "spear and ferry");
+  await expect(page.locator("#catalogBody tr")).toHaveCount(1);
+});
+
+test("ensemble: disagreeing barometers raise a warning and can be left out", async ({ page }) => {
+  await page.selectOption("#presetSelect", "lherzolite");
+  await page.click('[data-tab="tab-pt"]');
+  await page.click("#runEnsBtn");
+  await expect(page.locator(".ens-warning").first()).toContainText("barometers do not agree");
+  for (const n of ["Putirka (2008) eq. 29c", "Putirka (2008) eq. 32a", "Putirka (2008) eq. 38", "Putirka (2008) eq. 39", "Wang et al. (2021) eq. 1"]) await page.locator(".ens-detail").first().getByRole("checkbox", { name: `Use ${n}` }).uncheck();
+  await page.click("#runEnsBtn");
+  await expect(page.locator(".ens-detail").first().locator("summary")).toHaveText("Barometers used (3)");
+  await expect(page.locator(".ens-detail").first()).toContainText("left out");
+  expect(page.errors).toEqual([]);
+});
+
+test("batch CSV: the same analysis in two phases is pointed out", async ({ page }) => {
+  const Cpx = { SiO2: 51.5, TiO2: 0.7, Al2O3: 3.5, FeOt: 7.5, MgO: 16, CaO: 20, Na2O: 0.35 }, Liq = { SiO2: 50, TiO2: 1.5, Al2O3: 15, FeOt: 10, MgO: 7, CaO: 11, Na2O: 2.6, K2O: 0.3 };
+  const head = ["Sample", "P_kbar", "T_C", ...Object.keys(Cpx).map((o) => "Cpx_" + o), ...Object.keys(Liq).map((o) => "Liq_" + o)];
+  await page.click('[data-tab="tab-batch"]');
+  await page.setInputFiles("#csvFileInput", { name: "c.csv", mimeType: "text/csv", buffer: Buffer.from([head, ["copy", 2, 1150, ...Object.values(Cpx), ...Object.keys(Liq).map((o) => Cpx[o] || 0)]].map((r) => r.join(",")).join("\n")) });
+  await expect(page.locator("#batchTable tbody")).toContainText("have the same analysis");
+  await page.locator("#batchTable .link-btn").first().click();
+  await expect(page.locator("#calcErrors")).toContainText("same analysis");
+  expect(page.errors).toEqual([]);
+});
+
+test("manual search: a result card moves the counter and marks the passage", async ({ page }) => {
+  await page.click('[data-tab="tab-manual"]');
+  await page.locator("#manualBody h2").first().waitFor();
+  await page.fill("#manualSearch", "garnet");
+  await page.locator(".search-hit").nth(4).click();
+  await expect(page.locator("#manualPos")).toHaveText(/^5 \/ /);
+  await expect(page.locator("#manualBody .hit-current")).toHaveCount(1);
+  await expect(page.locator("#manualBody .hit-current")).toBeInViewport();
+  await page.click("#manualNext");
+  await expect(page.locator("#manualPos")).toHaveText(/^6 \/ /);
+  for (const a of await page.locator('#manualBody a[href*="doi.org"]').evaluateAll((x) => x.map((n) => n.href))) expect((a.match(/\(/g) || []).length).toBe((a.match(/\)/g) || []).length);
 });

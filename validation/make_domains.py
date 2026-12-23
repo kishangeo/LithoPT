@@ -16,6 +16,8 @@ import pandas as pd
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = sys.argv[1] if len(sys.argv) > 1 else "."
 SRC_WANG = sys.argv[2] if len(sys.argv) > 2 else "."
+# experiment number as printed; Excel turned some (for example 11-31) into dates
+run_id = lambda x: "" if pd.isna(x) else f"{x.month}-{x.year % 100}" if hasattr(x, "year") else str(x)
 LAMBDA = 0.05  # shrinkage of the covariance towards its diagonal
 LIQ = ["SiO2", "TiO2", "Al2O3", "FeOt", "MnO", "MgO", "CaO", "Na2O", "K2O", "Cr2O3", "P2O5", "H2O"]
 CPX = ["SiO2", "TiO2", "Al2O3", "FeOt", "MnO", "MgO", "CaO", "Na2O", "K2O", "Cr2O3"]
@@ -44,7 +46,7 @@ def read(sheet):
         liq = {o: num(v[5 + i]) for i, o in enumerate(LIQ)}
         cpx = {o: num(v[18 + i]) for i, o in enumerate(CPX)}
         if np.isfinite(P) and np.isfinite(T) and liq["SiO2"] > 0 and cpx["SiO2"] > 0:
-            rows.append({"ref": str(v[0]), "P_kbar": P, "T_C": T, "Liq": liq, "Cpx": cpx})
+            rows.append({"ref": str(v[0]), "run": run_id(v[1]), "P_kbar": P, "T_C": T, "Liq": liq, "Cpx": cpx})
     return rows
 
 
@@ -60,7 +62,7 @@ def read_wang(sheet, p, liq0, cpx0):
             continue
         cpx = {o: num(v[cpx0 + i]) for i, o in enumerate(wcpx)}
         if cpx["SiO2"] > 0:
-            rows.append({"ref": str(v[0]), "P_kbar": float(v[p]), "T_C": float(v[p + 1]), "Liq": {o: num(v[liq0 + i]) for i, o in enumerate(LIQ)}, "Cpx": cpx})
+            rows.append({"ref": str(v[0]), "run": run_id(v[1]), "P_kbar": float(v[p]), "T_C": float(v[p + 1]), "Liq": {o: num(v[liq0 + i]) for i, o in enumerate(LIQ)}, "Cpx": cpx})
     return rows
 
 
