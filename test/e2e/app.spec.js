@@ -256,7 +256,7 @@ test("a pasted analysis replaces the previous one and is no longer called an exa
 });
 
 test("diagram: no ensemble pairs or batch points left over from other data", async ({ page }) => {
-  const orange = () => page.evaluate(() => { const c = document.querySelector("#ptCanvas"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] === 217 && d[i + 1] === 119 && d[i + 2] === 6) n++; return n; });
+  const orange = async () => { const [d] = await Promise.all([page.waitForEvent("download"), page.click("#exportSvgBtn")]); return (require("fs").readFileSync(await d.path(), "utf8").match(/stroke="#d97706"/g) || []).length; }; // ensemble diamonds in the exported figure; pixels differ between browsers
   const solve = async () => { await page.click('[data-tab="tab-pt"]'); await page.click("#runPtBtn"); await expect(page.locator("#ptSummary")).toContainText("Deterministic T"); await page.waitForTimeout(1200); };
   await page.selectOption("#presetSelect", "pelite"); await solve();
   await page.click("#runEnsBtn"); await expect(page.locator("#ensSummary")).toContainText("Pairs solved"); await page.waitForTimeout(1200);
