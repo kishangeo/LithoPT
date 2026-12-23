@@ -142,7 +142,9 @@
     return a;
   }
 
-  function prepared() { return L.prepare(Object.assign({}, state.sample, { cpxFe2: state.opt.cpxFe2, feMode: state.opt.feMode })); }
+  /** Sample with the iron settings of the calculator, which the engine reads from the sample. */
+  const withOpt = (smp) => Object.assign({}, smp, { cpxFe2: state.opt.cpxFe2, feMode: state.opt.feMode });
+  function prepared() { return L.prepare(withOpt(state.sample)); }
   function eqAvailable(e) { return L.SYSTEMS[e.system].phases.every((ph) => state.sample[ph] && Object.values(state.sample[ph]).some((v) => v > 0)); }
 
   // ------------------------------------------------------------------ calculator
@@ -390,7 +392,7 @@
     let det;
     const prep = prepared();
     try { det = L.solvePT(tId, pId, prep, opt); } catch (e) { det = { converged: false, reason: e.message }; }
-    const sampleWithOpt = Object.assign({}, state.sample, { cpxFe2: state.opt.cpxFe2, feMode: state.opt.feMode });
+    const sampleWithOpt = withOpt(state.sample);
     const mc = det.converged ? L.monteCarloPT(tId, pId, sampleWithOpt, Object.assign({}, opt, {
       N: mcN(), rel: (readNum("mcRel") ?? 2) / 100, floor: readNum("mcFloor") ?? 0.02, seed: readNum("mcSeed") ?? 42,
       calibration: $("mcCal").checked })) : null;
@@ -423,7 +425,9 @@
       const g = L.intersectionGeometry(tId, pId, prepared(), det, opt);
       row("Intersection", `${g.condition}: curves cross at ${fmt(g.angle, 0)}° (T and P scaled by the two SEEs)${g.condition === "well-conditioned" ? "" : " — small errors move the solution a long way"}`);
     } catch (e) { /* slopes undefined at the edge of an equation's range */ }
-    for (const e of [eT, eP]) { const a = L.applicability(e.id, state.sample); if (a) row(`Calibration domain, ${e.name}`, `${a.status} (D² = ${a.d2.toFixed(1)}; 99th pct. ${a.p99.toFixed(1)})${a.status === "inside" ? "" : `; most unusual: ${mainOxide(a)}`}`); const w = L.limitWarning(e.id, lastPt.prep); if (w) row(`Stated limit, ${e.name}`, "⚠ " + w); }
+    for (const e of [eT, eP]) { const a = L.applicability(e.id, state.sample); if (a) row(`Calibration domain, ${e.name}`, `${a.status} (D² = ${a.d2.toFixed(1)}; 99th pct. ${a.p99.toFixed(1)})${a.status === "inside" ? "" : `; most unusual: ${mainOxide(a)}`}`); const w = L.limitWarning(e.id, prep) || (!a && L.outsideLimits(e.id, state.sample, prep, e.kind === "T" ? det.T_K : det.P_kbar)); if (w) row(`Stated limit, ${e.name}`, "⚠ " + w); }
+    const inPair = new Set([eT, eP].flatMap((e) => L.SYSTEMS[e.system].phases)), only = Object.fromEntries(Object.entries(state.sample).filter(([ph]) => inPair.has(ph)));
+    for (const t of L.equilibriumTests(L.prepare(withOpt(only)), { T_K: det.T_K, P_kbar: det.P_kbar })) if (!t.pass) row(`Equilibrium test, ${t.name}`, `⚠ fails at this P and T: ${fmt(t.value, 3)} (accepted ${t.lo}–${t.hi})`);
     animatePt();
   }
 
@@ -434,7 +438,7 @@
     box.textContent = "";
     const systems = [...$("ensSystems").querySelectorAll("input:checked")].map((i) => i.value);
     if (!systems.length) { box.appendChild(el("p", { class: "form-hint", text: "Tick at least one system. If none is listed, enter analyses in the Calculator first." })); return; }
-    const res = L.ensemblePT(Object.assign({}, state.sample, { cpxFe2: state.opt.cpxFe2, feMode: state.opt.feMode }), { systems, exclude: [...ensExclude], restricted: $("ensRestricted").checked, Pmin: readNum("ptPmin") ?? 0, Pmax: readNum("ptPmax") ?? 70, eqOpt: state.opt });
+    const res = L.ensemblePT(withOpt(state.sample), { systems, exclude: [...ensExclude], restricted: $("ensRestricted").checked, Pmin: readNum("ptPmin") ?? 0, Pmax: readNum("ptPmax") ?? 70, eqOpt: state.opt });
     lastEns = res; res.sig = sig();
     const row = (k, v) => box.appendChild(el("div", { class: "conv-item" }, [el("span", { class: "conv-lbl", text: k }), el("span", { class: "conv-val", text: v })]));
     row("Pairs solved", `${res.nSolved} of ${res.pairs.length}`);
@@ -697,16 +701,16 @@
       try {
         let tId = tSel, pId = pSel;
         if (!has(tId, b.sample) || !has(pId, b.sample)) {
-          const top = L.recommendModels(b.sample, Object.assign({ P_kbar: b.P, T_K: b.T + 273.15 }, opt)).pairs[0];
+          const top = L.recommendModels(withOpt(b.sample), Object.assign({ P_kbar: b.P, T_K: b.T + 273.15 }, opt)).pairs[0];
           if (!top) return q; tId = top.T; pId = top.P;
         }
-        const det = L.solvePT(tId, pId, L.prepare(b.sample), opt); if (!det.converged) return q;
-        const mc = L.monteCarloPT(tId, pId, b.sample, Object.assign({ N: 200, rel: (readNum("mcRel") ?? 2) / 100, floor: readNum("mcFloor") ?? 0.02, seed: readNum("mcSeed") ?? 42, calibration: $("mcCal").checked }, opt));
-        return Object.assign(q, { ok: true, tId, pId, T_C: det.T_K - 273.15, P_kbar: det.P_kbar, mc, sdT: mc.T_C && mc.T_C.sd, sdP: mc.P_kbar && mc.P_kbar.sd });
+        const prep = L.prepare(withOpt(b.sample)), det = L.solvePT(tId, pId, prep, opt); if (!det.converged) return q;
+        const mc = L.monteCarloPT(tId, pId, withOpt(b.sample), Object.assign({ N: 200, rel: (readNum("mcRel") ?? 2) / 100, floor: readNum("mcFloor") ?? 0.02, seed: readNum("mcSeed") ?? 42, calibration: $("mcCal").checked }, opt));
+        return Object.assign(q, { ok: true, tId, pId, beyond: [[tId, det.T_K], [pId, det.P_kbar]].filter(([id, v]) => L.outsideLimits(id, b.sample, prep, v)).map(([id]) => L.EQ[id].name), T_C: det.T_K - 273.15, P_kbar: det.P_kbar, mc, sdT: mc.T_C && mc.T_C.sd, sdP: mc.P_kbar && mc.P_kbar.sd });
       } catch (e) { return q; }
     });
     const list = $("ptBatchList"); list.textContent = "";
-    for (const q of batchPts) list.appendChild(el("li", { text: q.ok ? `${q.n}. ${q.name}: ${fmt(q.T_C)} ± ${fmt(q.sdT)} °C, ${fmt(q.P_kbar, 2)} ± ${fmt(q.sdP, 2)} kbar (${L.EQ[q.tId].name} + ${L.EQ[q.pId].name})` : `${q.n}. ${q.name}: no P–T solution` }));
+    for (const q of batchPts) list.appendChild(el("li", { text: q.ok ? `${q.n}. ${q.name}: ${fmt(q.T_C)} ± ${fmt(q.sdT)} °C, ${fmt(q.P_kbar, 2)} ± ${fmt(q.sdP, 2)} kbar (${L.EQ[q.tId].name} + ${L.EQ[q.pId].name})${q.beyond.length ? ` ⚠ outside the limits of ${q.beyond.join(" and ")}` : ""}` : `${q.n}. ${q.name}: no P–T solution` }));
     $("ptBatchBox").hidden = false; $("ptBatch").checked = true;
     goTab("tab-pt"); drawPt();
     toast(`${batchPts.filter((q) => q.ok).length} of ${batchPts.length} sample${batchPts.length === 1 ? "" : "s"} plotted on the P–T diagram`);
@@ -727,7 +731,7 @@
       download("LithoPT_batch_template.csv", cols.join(",") + "\n" + row.join(",") + "\n", "text/csv");
     });
     $("batchExportBtn").addEventListener("click", () => {
-      const cols = [...new Set(batchRows.flatMap((r) => Object.keys(r)))]; // union: rows from different systems have different columns
+      const cols = batchCols();
       // quote where needed; text starting with = + - @ is prefixed so spreadsheets do not run it as a formula
       const esc = (v) => { let t = String(v); if (typeof v === "string" && /^[=+\-@\t\r]/.test(t)) t = "'" + t; return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
       download("LithoPT_batch_results.csv", [cols.join(",")].concat(batchRows.map((r) => cols.map((c) => esc(r[c] ?? "")).join(","))).join("\n"), "text/csv");
@@ -758,6 +762,12 @@
     rd.readAsText(file);
   }
   const MISSING = /^(n\.?d\.?|b\.?d\.?l\.?|<.*|-+|–|n\/?a|nan)$/i; // below detection / not determined → missing, not 0
+  /** Columns of the results: identification and warnings first, then the union of the equation columns (systems differ between rows). */
+  function batchCols() {
+    const all = new Set(batchRows.flatMap((r) => Object.keys(r))), lead = ["Sample", "P_kbar", "T_C", "P–T from", "Check", "Note", "Error"].filter((c) => all.has(c));
+    const last = all.delete("Outside limits") ? ["Outside limits"] : []; // long, so after the results
+    return [...new Set([...lead, ...all]), ...last];
+  }
   function runBatch(rows) {
     if (!rows.length) { toast("The file is empty."); return; }
     const head = rows[0].map((h) => h.trim()), phases = Object.keys(PHASE_LABEL);
@@ -789,27 +799,31 @@
       const out = { Sample: meta.Sample, P_kbar: meta.P_kbar, T_C: meta.T_C };
       const notes = [nd.length ? `read as missing: ${nd.join(", ")}` : "", rng.length ? `outside 0–100 wt%, ignored: ${rng.join(", ")}` : "", ...L.copiedPhases(sample).map(([x, y]) => `${PHASE_LABEL[x]} and ${PHASE_LABEL[y]} have the same analysis`)].filter(Boolean);
       if (notes.length) out.Note = notes.join("; ");
+      const check = Object.keys(sample).filter((ph) => ph !== "Trace").map((ph) => [ph, L.sampleTotal(sample[ph]) - (ph === "Liq" ? sample[ph].H2O || 0 : 0)])
+        .filter(([ph, t]) => t < 85 || !L.totalOk(ph, sample[ph])).map(([ph, t]) => `${PHASE_LABEL[ph]} total ${t.toFixed(1)} wt% is unusual`);
+      const used = []; // equations behind a calculated P or T
+      const named = (id) => { used.push(id); return `${L.EQ[id].name} (${L.EQ[id].see === "not stated" ? "error not stated" : L.EQ[id].see})`; };
       const skip = (msg) => { out.Error = msg; for (const k of missingCond) out[k] = ""; batchRows.push(out); }; // a skipped row shows no P or T that look like results
       batchSamples.push(bad.length ? null : { name: meta.Sample, P: meta.P_kbar, T: meta.T_C, sample });
       if (bad.length) { skip(`non-numeric value in ${bad.join(", ")}; row skipped`); continue; }
       let s;
-      try { s = L.prepare(sample); } catch (e) { skip(e.message); continue; }
+      try { s = L.prepare(withOpt(sample)); } catch (e) { skip(e.message); continue; }
       let unsolved = false;
       if (missingCond.length === 1) { // one condition given: the best-ranked equation for the other, evaluated at the given one
         const wantT = missingCond[0] === "T_C";
         try {
-          const rec = L.recommendModels(sample, { P_kbar: wantT ? meta.P_kbar : 5, T_K: wantT ? 1073.15 : meta.T_C + 273.15, eqOpt: state.opt, Pmin: 0, Pmax: 70 });
+          const rec = L.recommendModels(withOpt(sample), { P_kbar: wantT ? meta.P_kbar : 5, T_K: wantT ? 1073.15 : meta.T_C + 273.15, eqOpt: state.opt, Pmin: 0, Pmax: 70 });
           const id = rec.pairs[0] ? rec.pairs[0][wantT ? "T" : "P"] : (rec[wantT ? "thermometers" : "barometers"][0] || {}).id;
           const v = id ? L.evaluate(id, s, { P_kbar: meta.P_kbar, T_K: meta.T_C + 273.15, opt: state.opt }) : NaN;
           if (id && L.plausible(id, v)) {
             meta[missingCond[0]] = out[missingCond[0]] = wantT ? +(v - 273.15).toFixed(1) : +v.toFixed(2);
-            out["P–T from"] = `${wantT ? "T" : "P"}: ${L.EQ[id].name} at the given ${wantT ? "P" : "T"}`;
+            out["P–T from"] = `${wantT ? "T" : "P"}: ${named(id)} at the given ${wantT ? "P" : "T"}`;
             batchSamples[batchSamples.length - 1].P = meta.P_kbar; batchSamples[batchSamples.length - 1].T = meta.T_C;
           } else unsolved = true;
         } catch (e) { unsolved = true; }
       } else if (missingCond.length) { // no conditions given: solve T and P together with the best-ranked pair for this sample
         try {
-          const top = L.recommendModels(sample, { P_kbar: meta.P_kbar, T_K: meta.T_C + 273.15, eqOpt: state.opt, Pmin: 0, Pmax: 70 }).pairs[0];
+          const top = L.recommendModels(withOpt(sample), { P_kbar: meta.P_kbar, T_K: meta.T_C + 273.15, eqOpt: state.opt, Pmin: 0, Pmax: 70 }).pairs[0];
           let det = top && L.solvePT(top.T, top.P, s, { eqOpt: state.opt, Pmin: 0, Pmax: 70 });
           // GASP: use the Al2SiO5 polymorph stable at the solution (Ky/Sil line of the P–T diagram, Pattison 1992)
           const GASP = { P_Koziol1988_GASP: "P_Koziol1988_GASP_sil", P_Koziol1988_GASP_sil: "P_Koziol1988_GASP" };
@@ -823,7 +837,7 @@
           if (det && det.converged) {
             meta.T_C = out.T_C = +(det.T_K - 273.15).toFixed(1);
             meta.P_kbar = out.P_kbar = +det.P_kbar.toFixed(2);
-            out["P–T from"] = `${L.EQ[top.T].name} + ${L.EQ[top.P].name}`;
+            out["P–T from"] = `${named(top.T)} + ${named(top.P)}`;
             batchSamples[batchSamples.length - 1].P = meta.P_kbar; batchSamples[batchSamples.length - 1].T = meta.T_C;
           } else unsolved = true;
         } catch (e) { unsolved = true; }
@@ -835,6 +849,7 @@
         out["P–T from"] = ["not solved (no suitable equation)", noP ? `P assumed ${Pa} kbar (calculator value)` : "", noT ? "results that need T are left blank" : ""].filter(Boolean).join("; ");
         unsolved = noT;
       }
+      const beyond = [];
       for (const e of L.EQUATIONS) {
         if (!L.SYSTEMS[e.system].phases.every((ph) => sample[ph])) continue;
         let v;
@@ -845,12 +860,16 @@
         }
         const unit = e.kind === "T" ? "T_C" : e.kind === "P" ? "P_kbar" : e.kind === "H2O" ? "H2O_wt" : "dFMQ";
         out[`${e.id} [${unit}]`] = Number.isFinite(v) && L.plausible(e.id, v) ? +(e.kind === "T" ? v - 273.15 : v).toFixed(3) : "";
+        const why = Number.isFinite(v) && L.plausible(e.id, v) ? L.outsideLimits(e.id, sample, s, v) : null;
+        if (why) { beyond.push(e.id); if (used.includes(e.id)) check.push(`${e.name}: ${why}`); }
       }
       if (unsolved && out.T_C === "") { // no barometer: report the thermometers' median at the assumed P
         const ts = Object.entries(out).filter(([k, v]) => / \[T_C\]$/.test(k) && typeof v === "number").map(([, v]) => v).sort((a, b) => a - b);
         if (ts.length) out.T_C = `${+(ts.length % 2 ? ts[ts.length >> 1] : (ts[ts.length / 2 - 1] + ts[ts.length / 2]) / 2).toFixed(1)} (median of ${ts.length} thermometer${ts.length > 1 ? "s" : ""} at the assumed P)`;
       }
       for (const t of L.equilibriumTests(s, { T_K: meta.T_C + 273.15, P_kbar: meta.P_kbar })) out[t.name] = `${t.value.toFixed(3)} (${t.pass ? "pass" : "fail"})`;
+      if (check.length) out.Check = check.join("; ");
+      if (beyond.length) out["Outside limits"] = beyond.join(", ");
       batchRows.push(out);
     }
     const st = $("batchStatus");
@@ -858,8 +877,11 @@
     st.textContent = `${batchRows.length} sample${batchRows.length === 1 ? "" : "s"} processed (click a sample name to open it in the calculator). Recognised columns: ${known.length}. Ignored columns: ${unknown.length ? unknown.join(", ") : "none"}.` +
       (blankCond.P_kbar || blankCond.T_C ? ` Rows without P_kbar: ${blankCond.P_kbar}; without T_C: ${blankCond.T_C}. With neither, P and T are solved together with the best-ranked thermometer–barometer pair; with one, the other is calculated at the given value. The column "P–T from" names the equations.` : "") +
       (batchRows.some((r) => r.Note) ? " Some cells (n.d., b.d.l., <…, –) were read as missing values; see the Note column." : "") +
+      (batchRows.some((r) => r.Check) ? ` ${batchRows.filter((r) => r.Check).length} of ${batchRows.length} rows have an unusual total, or a P or T from an equation used outside its limits; see the Check column.` : "") +
+      (batchRows.some((r) => r["Outside limits"]) ? ' The last column, "Outside limits", lists the equations whose calibration data or stated range do not cover the sample.' : "") +
+      (state.opt.feMode || state.opt.cpxFe2 !== "total" ? " The Fe³⁺ settings of the Calculator were applied." : "") +
       " Physically implausible values are left blank.";
-    const cols = [...new Set(batchRows.flatMap((r) => Object.keys(r)))];
+    const cols = batchCols();
     const thead = $("batchTable").tHead, tbody = $("batchTable").tBodies[0];
     thead.textContent = ""; tbody.textContent = "";
     thead.appendChild(el("tr", {}, cols.map((c) => el("th", { text: c }))));
@@ -960,7 +982,7 @@
   let lastReport = null;
   function buildReport() {
     const fresh = (x) => x && x.sig === sig(), solved = fresh(lastPt) && lastPt.det.converged;
-    const sample = Object.assign({}, state.sample, { cpxFe2: state.opt.cpxFe2, feMode: state.opt.feMode });
+    const sample = withOpt(state.sample);
     let ens = fresh(lastEns) ? lastEns : null;
     if (!ens && solved) { try { ens = L.ensemblePT(sample, { Pmin: lastPt.opt.Pmin, Pmax: lastPt.opt.Pmax, eqOpt: state.opt }); } catch (e) { ens = null; } }
     let figure = null;
@@ -1027,7 +1049,7 @@
     $("advRunBtn").addEventListener("click", () => busy($("advRunBtn"), () => {
       const out = $("advOut"); out.textContent = "";
       let r;
-      try { r = L.recommendModels(Object.assign({}, state.sample, { cpxFe2: state.opt.cpxFe2, feMode: state.opt.feMode }), { P_kbar: state.P ?? 0, T_K: (state.T ?? 0) + 273.15, eqOpt: state.opt, Pmin: readNum("ptPmin") ?? 0, Pmax: readNum("ptPmax") ?? 70 }); }
+      try { r = L.recommendModels(withOpt(state.sample), { P_kbar: state.P ?? 0, T_K: (state.T ?? 0) + 273.15, eqOpt: state.opt, Pmin: readNum("ptPmin") ?? 0, Pmax: readNum("ptPmax") ?? 70 }); }
       catch (e) { out.appendChild(el("p", { class: "alert-box alert-warning", text: e.message })); return; }
       const badge = (sc) => el("span", { class: "badge " + (sc >= 80 ? "badge-success" : sc >= 60 ? "badge-warning" : "badge-danger"), text: `${sc} / 100 · ${sc >= 80 ? "strong" : sc >= 60 ? "fair" : "weak"}` });
       const card = (title, value, sc, why, actions) => el("div", { class: "adv-card" }, [el("div", { class: "adv-head" }, [el("strong", { text: title }), badge(sc)]), el("div", { class: "adv-value", text: value }),

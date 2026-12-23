@@ -360,6 +360,20 @@ near(L.evaluate("T_Montierth1995", L.prepare({ Liq: { SiO2: 51, TiO2: 2.2, Al2O3
     const a = L.applicability(id, smp); assert.ok(a && Number.isFinite(a.main.share), `share at the mean of ${id}`); passed++;
   }
 }
+{ // limits: composition (authors' text), calibration data, and the ensemble follow the same rule
+  const Cpx = { SiO2: 51.5, TiO2: 0.7, Al2O3: 3.5, FeOt: 7.5, MnO: 0.2, MgO: 16, CaO: 20, Na2O: 0.35 }, basalt = { SiO2: 50, TiO2: 1.5, Al2O3: 15, FeOt: 10, MnO: 0.2, MgO: 7, CaO: 11, Na2O: 2.6, K2O: 0.3 }, dacite = { SiO2: 66, TiO2: 0.6, Al2O3: 16, FeOt: 4, MnO: 0.1, MgO: 1.5, CaO: 4, Na2O: 4, K2O: 2.5 };
+  const why = (id, Liq) => L.outsideLimits(id, { Cpx, Liq }, L.prepare({ Cpx, Liq }), 5);
+  assert.strictEqual(why("P_Wang2021_eq1", basalt), null); assert.match(why("P_Wang2021_eq1", dacite), /subalkaline/);
+  assert.match(why("P_Neave2017", Object.assign({}, basalt, { K2O: 9 })), /Liq K2O/);
+  const e = L.ensemblePT({ Cpx, Liq: dacite }, { Pmin: 0, Pmax: 30 }), w = e.pairs.filter((q) => q.plausible && /Wang2021/.test(q.T + q.P));
+  assert.ok(w.length && w.every((q) => !q.inDomain), "a broken compositional limit is not within limits"); passed += 4;
+}
+{ // blank P and T (0 kbar, 0 °C) must not remove T-dependent barometers from the choice of a pair
+  const Cpx = { SiO2: 51.5, TiO2: 0.7, Al2O3: 3.5, FeOt: 7.5, MnO: 0.2, MgO: 16, CaO: 20, Na2O: 0.35 }, Liq = { SiO2: 66, TiO2: 0.6, Al2O3: 16, FeOt: 4, MnO: 0.1, MgO: 1.5, CaO: 4, Na2O: 4, K2O: 2.5 };
+  const top = (c) => L.recommendModels({ Cpx, Liq }, { ...c, Pmin: 0, Pmax: 70 }), blank = top({ P_kbar: 0, T_K: 273.15 }), real = top({ P_kbar: 2, T_K: 1440 });
+  assert.strictEqual(blank.pairs[0].P, "P_Neave2017"); assert.strictEqual(blank.pairs[0].T, real.pairs[0].T); assert.strictEqual(blank.pairs.length, real.pairs.length);
+  assert.ok(!blank.barometers.some((x) => x.id === "P_Neave2017"), "single results are listed only where they are plausible"); passed += 4;
+}
 { // the same analysis entered for two phases is reported
   const c = { SiO2: 53, Al2O3: 2, FeOt: 2, MgO: 18, CaO: 22 };
   assert.deepStrictEqual(L.copiedPhases({ Cpx: c, Liq: Object.assign({ H2O: 1 }, c), Pl: { SiO2: 53, Al2O3: 28, CaO: 12, Na2O: 4 } }), [["Cpx", "Liq"]]);

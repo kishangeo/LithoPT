@@ -1,5 +1,5 @@
 /**
- * LithoPT core engine v4.7.0
+ * LithoPT core engine v4.7.1
  * Author: Kishan Tiwari <kishantiwari@iitkgp.ac.in>
  *
  * Pure, DOM-free calculation library: stoichiometry, mineral components, thermobarometric
@@ -19,7 +19,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const VERSION = "4.7.0";
+  const VERSION = "4.7.1";
   const R = 8.314462618; // J mol⁻¹ K⁻¹ (CODATA 2018)
   const ln = Math.log, log10 = Math.log10;
 
@@ -932,8 +932,6 @@
   try { DOMAINS = typeof module === "object" && module.exports ? require("./lithopt-domains.js") : (typeof self !== "undefined" ? self.LithoPT_DOMAINS || null : null); } catch (e) { DOMAINS = null; }
   const DOMAIN_OF = {};
   if (DOMAINS) for (const [k, d] of Object.entries(DOMAINS)) for (const id of d.equations) DOMAIN_OF[id] = k;
-  /** Squared Mahalanobis distance of a sample from an equation's calibration data, vs. the 95th/99th percentiles of that data. */
-  /** Warning text when a prepared sample breaks a compositional limit stated by the equation's source, else null. */
   // ponytail: equations without a calibration data set are checked against the T or P span stated in their range text only
   function statedRange(eqId, v) {
     const e = EQ[eqId]; if (!e) return null;
@@ -943,7 +941,9 @@
     const x = e.kind === "T" ? v - 273.15 : v;
     return { inside: x >= +m[1] && x <= +m[2], lo: m[1], hi: m[2] };
   }
+  /** Warning text when a prepared sample breaks a compositional limit stated by the equation's source, else null. */
   function limitWarning(eqId, s) { const e = EQ[eqId]; try { return e && e.limit ? e.limit(s) : null; } catch (err) { return null; } }
+  /** Squared Mahalanobis distance of a sample from an equation's calibration data, vs. the 95th/99th percentiles of that data. */
   function applicability(eqId, sample) {
     const key = DOMAIN_OF[eqId];
     if (!key) return null;
@@ -958,6 +958,14 @@
     return { main, dataset: d.label, n: d.n, d2, p95: d.d2_p95, p99: d.d2_p99, status: d2 <= d.d2_p95 ? "inside" : d2 <= d.d2_p99 ? "marginal" : "outside" };
   }
 
+  /** Why a result lies outside what the equation's source covers (calibration data, compositional limit, T or P range), else null. `s` is the prepared sample. */
+  function outsideLimits(eqId, sample, s, v) {
+    const lim = limitWarning(eqId, s), a = applicability(eqId, sample), r = a ? null : statedRange(eqId, v);
+    if (lim) return lim;
+    if (a) return a.status === "outside" ? `composition outside its calibration data (mainly ${a.main.phase} ${a.main.oxide})` : null;
+    return r && r.inside === false ? `result outside its stated range, ${r.lo}–${r.hi} ${EQ[eqId].kind === "T" ? "°C" : "kbar"}` : null;
+  }
+
   // ---------------------------------------------------------------------------
   // 8. Model-choice uncertainty: every compatible thermometer × barometer pair
   // ---------------------------------------------------------------------------
@@ -968,8 +976,7 @@
     // thermometers (they assume saturation in a phase that may be absent) unless that system is asked for explicitly.
     const ok = (e) => phasesPresent(sample, e) && e.src !== "Pending" && (opt.restricted || !e.restricted) && (opt.systems ? true : e.system !== "liq_only") && (!opt.systems || opt.systems.includes(e.system)) && (!opt.exclude || !opt.exclude.includes(e.id));
     const Ts = EQUATIONS.filter((e) => e.kind === "T" && ok(e)), Ps = EQUATIONS.filter((e) => e.kind === "P" && ok(e));
-    // not outside a known limit: the calibration data where available, else the T or P range stated in the paper
-    const within = (id, v) => { const a = applicability(id, sample); if (a) return a.status !== "outside"; const sr = statedRange(id, v); return !sr || sr.inside; };
+    const within = (id, v) => !outsideLimits(id, sample, s, v); // calibration data, compositional limit, T or P range
     const pairs = [];
     for (const t of Ts) for (const p of Ps) {
       let r;
@@ -1071,6 +1078,7 @@
    * Single equations are scaled from 90 to 100. Pairs: mean of the two, plus up to 10 for the intersection angle (≥ 60° full).
    * opt: { P_kbar, T_K (conditions for single equations), eqOpt, Pmin, Pmax, restricted }
    */
+  const REF_COND = [[5, 600], [5, 1100], [20, 900], [40, 1200]].map(([P_kbar, t]) => ({ P_kbar, T_K: t + 273.15 }));
   function recommendModels(sample, opt = {}) {
     const outsideRange = (id, v) => { const q = statedRange(id, v); return q && q.inside === false ? `⚠ ${EQ[id].name}: result outside its stated range, ${q.lo}–${q.hi} ${EQ[id].kind === "T" ? "°C" : "kbar"}` : null; };
     const s = prepare(sample), tests = equilibriumTests(s), cond = { P_kbar: opt.P_kbar ?? 0, T_K: opt.T_K ?? 273.15, opt: opt.eqOpt };
@@ -1078,8 +1086,9 @@
     const single = [];
     for (const e of EQUATIONS) {
       if (!phasesPresent(sample, e) || (e.restricted && !opt.restricted && limitWarning(e.id, s))) continue; // restricted equations join when the sample is within their stated limits
-      let v;
-      try { v = evaluate(e.id, s, cond); } catch (err) { continue; }
+      // An equation may give nonsense at the entered (or missing) P and T and still be right at the solution, so it stays available for pairs.
+      let v = NaN, here = true;
+      for (const c of [cond, ...REF_COND]) { try { v = evaluate(e.id, s, Object.assign({}, cond, c)); } catch (err) { v = NaN; } if (plausible(e.id, v)) break; here = false; }
       if (!plausible(e.id, v)) continue;
       const why = [], phs = SYSTEMS[e.system].phases.filter((p) => p !== "Trace");
       const a = applicability(e.id, sample);
@@ -1097,7 +1106,7 @@
       if (e.system === "liq_only") why.push("⚠ assumes the melt was saturated in the phase concerned");
       why.push(`· calibrated for: ${e.range}`);
       const health = (badTot.length ? 0 : 10) + (failed.length ? 0 : 10), raw = 25 + dom + health + prec;
-      single.push({ id: e.id, kind: e.kind, value: v, see: e.see, raw, dom, score: Math.round(((raw - (rng ? dom : 0)) / 90) * 100), parts: { phases: 25, domain: rng ? 0 : dom, health, precision: +prec.toFixed(1) }, why: why1.concat(why), whyPair: why });
+      single.push({ here, id: e.id, kind: e.kind, value: v, see: e.see, raw, dom, score: Math.round(((raw - (rng ? dom : 0)) / 90) * 100), parts: { phases: 25, domain: rng ? 0 : dom, health, precision: +prec.toFixed(1) }, why: why1.concat(why), whyPair: why });
     }
     const by = (k) => single.filter((x) => x.kind === k).sort((a, b) => b.score - a.score);
     const Ts = by("T"), Ps = by("P"), pairs = [];
@@ -1112,7 +1121,7 @@
         why: [`${g.condition === "well-conditioned" ? "✓" : "⚠"} ${g.condition} intersection (${fx(g.angle)}° in SEE-scaled P–T space)`].concat([oT, oP].filter(Boolean), [...new Set(t.whyPair.concat(p.whyPair).filter((w) => w[0] !== "·"))]) });
     }
     pairs.sort((a, b) => b.score - a.score);
-    return { thermometers: Ts, barometers: Ps, others: single.filter((x) => x.kind !== "T" && x.kind !== "P"), pairs };
+    return { thermometers: Ts.filter((x) => x.here), barometers: Ps.filter((x) => x.here), others: single.filter((x) => x.here && x.kind !== "T" && x.kind !== "P"), pairs };
   }
   const fx = (v) => (Number.isFinite(v) ? v.toFixed(0) : "—");
 
@@ -1120,8 +1129,8 @@
     VERSION, OX, ATOMIC_WEIGHT, MINERAL_OXIDES, LIQUID_OXIDES, SYSTEMS, EQUATIONS, EQ, MINERAL_BASIS,
     cationsPerOxygen, cationFractions, droopRecalc, structuralFormula, fe3Fraction, FE3_PHASES,
     phases: { garnet, biotite, clinopyroxene, orthopyroxene, feldspar, olivine, spinel, liquid },
-    DEPTH_MODELS, pressureToDepth, applicability, statedRange, limitWarning, ensemblePT, seeOf, plausible, PLAUSIBLE, DOMAINS: () => DOMAINS,
+    DEPTH_MODELS, pressureToDepth, applicability, statedRange, limitWarning, outsideLimits, ensemblePT, seeOf, plausible, PLAUSIBLE, DOMAINS: () => DOMAINS,
     prepare, evaluate, equilibriumTests, solvePT, monteCarloPT, perturbSample, mulberry32, stats,
-    intersectionGeometry, classifyMineral, recommendModels, phasesPresent, copiedPhases, totalOk
+    intersectionGeometry, classifyMineral, recommendModels, phasesPresent, copiedPhases, totalOk, sampleTotal
   };
 });

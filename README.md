@@ -49,6 +49,14 @@ The calibration-domain check (shrinkage Mahalanobis D² of an analysis from an e
 5. *Share* gives a link that reproduces the calculation exactly, and the list of papers to cite.
 6. *Interpretation report* (below the results in either tab) explains the result in words and downloads it as Markdown or prints it to PDF.
 
+### New in 4.7.1
+
+- **Batch processing, corrected choice of equations**: when P and T are both blank, most barometers that depend on temperature were left out of the automatic choice, because it was made at 0 kbar and 0 °C. All suitable pairs are now ranked, so many such rows give a different P and T from 4.7.0. The Advisor did the same when both fields were empty.
+- **Batch results name their limits**: a `Check` column reports unusual analytical totals and equations used outside their limits for a calculated P or T; the last column, `Outside limits`, lists every equation that does not cover the sample; `P–T from` gives the standard errors.
+- **Batch processing, corrected**: the Fe³⁺ settings of the Calculator now also apply to batch results and to batch samples on the P–T diagram; before, they were ignored there. Results with the default settings do not change.
+- **P–T tab**: warns when the solution is outside the T or P range stated for an equation, or when an equilibrium test of the phases used fails at the solved P and T.
+- **Model ensemble, corrected**: pairs that break a compositional limit stated by the authors no longer count as within known limits (for example Wang et al. (2021) with a dacitic melt).
+
 ### New in 4.7
 
 **Changed results and corrections** (values can differ from 4.6)
@@ -176,7 +184,7 @@ Columns LithoPT doesn't recognise are listed back to you rather than guessed. A 
 
 ## Citing
 
-> Tiwari, K. (2026). LithoPT: browser-based thermobarometry with calibration-domain diagnostics and model-choice uncertainty (Version v4.7.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24341232
+> Tiwari, K. (2026). LithoPT: browser-based thermobarometry with calibration-domain diagnostics and model-choice uncertainty (Version v4.7.1) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24341232
 
 Cite LithoPT **and** the original publication of every equation you use. The *Equations & references* tab lists each one with its DOI, and the Share dialog builds the citation list for your calculation.
 

@@ -120,6 +120,37 @@ test("ensemble: disagreeing barometers raise a warning and can be left out", asy
   expect(page.errors).toEqual([]);
 });
 
+test("batch CSV: unusual totals and equations outside their limits are named", async ({ page }) => {
+  const Cpx = { SiO2: 51.5, TiO2: 0.7, Al2O3: 3.5, FeOt: 7.5, MnO: 0.2, MgO: 16, CaO: 20, Na2O: 0.35 }, Liq = { SiO2: 50, TiO2: 1.5, Al2O3: 15, FeOt: 10, MnO: 0.2, MgO: 7, CaO: 11, Na2O: 2.6, K2O: 0.3 };
+  const row = (n, c, l) => [n, 2, 1150, ...Object.values(c), ...Object.values(l)], head = ["Sample", "P_kbar", "T_C", ...Object.keys(Cpx).map((o) => "Cpx_" + o), ...Object.keys(Liq).map((o) => "Liq_" + o)];
+  const csv = [head, row("good", Cpx, Liq), row("bad", { ...Cpx, CaO: 10 }, { ...Liq, K2O: 9 })].map((r) => r.join(",")).join("\n");
+  await page.click('[data-tab="tab-batch"]');
+  await page.setInputFiles("#csvFileInput", { name: "l.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  const cols = await page.locator("#batchTable th").evaluateAll((h) => h.map((x) => x.textContent)), at = (r, c) => page.locator("#batchTable tbody tr").nth(r).locator("td").nth(cols.indexOf(c));
+  await expect(at(0, "Check")).toHaveText("");
+  await expect(at(1, "Check")).toContainText("Clinopyroxene total 89.8 wt%");
+  await expect(at(1, "Outside limits")).toContainText("P_Neave2017");
+  await expect(page.locator("#batchStatus")).toContainText("1 of 2 rows");
+  expect(page.errors).toEqual([]);
+});
+
+test("batch CSV: the Fe3+ setting of the calculator applies", async ({ page }) => {
+  await page.selectOption("#presetSelect", "eclogite");
+  const { sample } = await page.evaluate(() => window.LithoPTApp.snapshot()), S = { Grt: sample.Grt, Cpx: sample.Cpx };
+  const cols = Object.keys(S).flatMap((ph) => Object.keys(S[ph]).filter((o) => S[ph][o] > 0).map((o) => [ph, o]));
+  const csv = [["Sample", "P_kbar", "T_C", ...cols.map((c) => c.join("_"))], ["e", 20, 600, ...cols.map(([p, o]) => S[p][o])]].map((r) => r.join(",")).join("\n");
+  const run = async () => { await page.click('[data-tab="tab-batch"]'); await page.setInputFiles("#csvFileInput", { name: "e.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+    const h = await page.locator("#batchTable th").evaluateAll((x) => x.map((y) => y.textContent)); return page.locator("#batchTable tbody tr").first().locator("td").nth(h.indexOf("T_EllisGreen1979 [T_C]")).innerText(); };
+  const want = (feMode) => String(+(L.evaluate("T_EllisGreen1979", L.prepare({ ...S, feMode }), { P_kbar: 20, T_K: 873.15 }) - 273.15).toFixed(3));
+  expect(await run()).toBe(want());
+  await page.click('[data-tab="tab-calc"]');
+  await page.locator('select[aria-label*="Clinopyroxene"][aria-label*="Fe3+"]').selectOption("droop");
+  const got = await run();
+  expect(got).toBe(want({ Cpx: { mode: "droop" } })); expect(got).not.toBe(want());
+  await expect(page.locator("#batchStatus")).toContainText("Fe³⁺ settings");
+  expect(page.errors).toEqual([]);
+});
+
 test("batch CSV: the same analysis in two phases is pointed out", async ({ page }) => {
   const Cpx = { SiO2: 51.5, TiO2: 0.7, Al2O3: 3.5, FeOt: 7.5, MgO: 16, CaO: 20, Na2O: 0.35 }, Liq = { SiO2: 50, TiO2: 1.5, Al2O3: 15, FeOt: 10, MgO: 7, CaO: 11, Na2O: 2.6, K2O: 0.3 };
   const head = ["Sample", "P_kbar", "T_C", ...Object.keys(Cpx).map((o) => "Cpx_" + o), ...Object.keys(Liq).map((o) => "Liq_" + o)];
@@ -128,6 +159,18 @@ test("batch CSV: the same analysis in two phases is pointed out", async ({ page 
   await expect(page.locator("#batchTable tbody")).toContainText("have the same analysis");
   await page.locator("#batchTable .link-btn").first().click();
   await expect(page.locator("#calcErrors")).toContainText("same analysis");
+  expect(page.errors).toEqual([]);
+});
+
+test("P-T tab: a solution outside a stated range and a failed equilibrium test are named", async ({ page }) => {
+  await page.selectOption("#presetSelect", "basalt");
+  const solve = async () => { await page.click('[data-tab="tab-pt"]'); await page.selectOption("#ptThermo", "T_Put2008_eq33"); await page.selectOption("#ptBaro", "P_Neave2017"); await page.click("#runPtBtn"); await expect(page.locator("#ptSummary")).toContainText("Deterministic T"); };
+  await solve();
+  await expect(page.locator("#ptSummary")).not.toContainText("fails at this P and T");
+  await page.click('[data-tab="tab-calc"]');
+  const fe = page.getByLabel("Clinopyroxene FeOt", { exact: true }); await fe.fill("10.5"); await fe.blur();
+  await solve();
+  await expect(page.locator("#ptSummary")).toContainText("fails at this P and T");
   expect(page.errors).toEqual([]);
 });
 
