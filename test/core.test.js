@@ -229,6 +229,12 @@ near(L.evaluate("T_Montierth1995", L.prepare({ Liq: { SiO2: 51, TiO2: 2.2, Al2O3
   assert.strictEqual(g.condition, "well-conditioned"); passed++;
 
   // zero perturbation: no spread, so the correlation is undefined rather than a division by zero
+  { // draws below 0 kbar are kept: same spread as a search that starts far below zero; a P min above 0 is respected
+    const shallow = { Cpx: { SiO2: 52.5, TiO2: 0.5, Al2O3: 2.2, FeOt: 7, MgO: 16.5, CaO: 20.5, Na2O: 0.22 } }, run = (Pmin) => L.monteCarloPT("T_Wang2021_eq2", "P_Wang2021_eq1", shallow, { N: 400, seed: 3, calibration: true, Pmin, Pmax: 70 });
+    const m = run(0), wide = run(-20);
+    assert.ok(m.below > 20 && Math.abs(m.P_kbar.sd / wide.P_kbar.sd - 1) < 0.05 && Math.abs(m.P_kbar.median - wide.P_kbar.median) < 0.1, JSON.stringify([m.below, m.P_kbar, wide.P_kbar]));
+    assert.ok(run(1).points.every((q) => q.P_kbar >= 1));
+  }
   const mc0 = L.monteCarloPT("T_FerrySpear1978", "P_Koziol1988_GASP", pelite, Object.assign({ N: 20, rel: 0, floor: 0 }, opt));
   assert.ok(Number.isNaN(mc0.rho) && mc0.T_C.sd < 1e-9, "rho undefined without spread"); passed++;
 

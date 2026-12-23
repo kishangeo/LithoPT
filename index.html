@@ -20,7 +20,7 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="LithoPT logo with the text: browser-based thermobarometry">
   <meta name="twitter:card" content="summary_large_image">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"LithoPT","applicationCategory":"ScientificApplication","operatingSystem":"Web browser","url":"https://lithopt.vercel.app/","description":"Free, open-source thermobarometry in the browser: 122 mineral and melt thermometers and barometers, coupled P–T solutions and Monte Carlo uncertainty.","softwareVersion":"4.7.2","license":"https://opensource.org/licenses/MIT","author":{"@type":"Person","name":"Kishan Tiwari"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"LithoPT","applicationCategory":"ScientificApplication","operatingSystem":"Web browser","url":"https://lithopt.vercel.app/","description":"Free, open-source thermobarometry in the browser: 122 mineral and melt thermometers and barometers, coupled P–T solutions and Monte Carlo uncertainty.","softwareVersion":"4.7.3","license":"https://opensource.org/licenses/MIT","author":{"@type":"Person","name":"Kishan Tiwari"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
   <meta name="color-scheme" content="light dark">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.googletagmanager.com; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; img-src 'self' data: https://*.google-analytics.com https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
@@ -217,6 +217,7 @@
               <p class="panel-desc">Equations are listed when every phase they need has been entered in the Calculator. The intersection is found by bracketed bisection on g(P) = P<sub>eq</sub>(T<sub>eq</sub>(P)) − P; failure to bracket a root is reported, never hidden.</p>
               <div class="form-group"><label for="ptThermo"><span class="kind-dot kind-T"></span>Thermometer</label><select id="ptThermo" class="select-input"></select></div>
               <div class="form-group"><label for="ptBaro"><span class="kind-dot kind-P"></span>Barometer</label><select id="ptBaro" class="select-input"></select></div>
+              <p id="ptAutoHint" class="form-hint" hidden>Chosen automatically: the best-ranked pair for this sample. You can pick others.</p>
               <div class="grid-2col compact-grid cond-grid">
                 <div class="form-group"><label for="ptPmin">P search min</label><div class="input-unit"><input type="number" inputmode="decimal" id="ptPmin" class="text-input" value="0"><span>kbar</span></div></div>
                 <div class="form-group"><label for="ptPmax">P search max</label><div class="input-unit"><input type="number" inputmode="decimal" id="ptPmax" class="text-input" value="70"><span>kbar</span></div></div>
@@ -270,7 +271,7 @@
                   <button id="exportSvgBtn" class="btn btn-sm btn-ghost"><svg class="ico"><use href="#i-image"/></svg><span>Export SVG</span></button>
                 </div>
               </div>
-              <label class="switch"><input type="checkbox" id="ptGeotherms"><span class="switch-track"></span>Show reference gradients (10, 20, 35 °C/km for the density of the depth model)</label>
+              <label class="switch"><input type="checkbox" id="ptGeotherms"><span class="switch-track"></span>Show reference gradients (10, 20, 35 °C/km for the chosen depth model)</label>
               <label class="switch"><input type="checkbox" id="ptHC"><span class="switch-track"></span>Show continental geotherms, 40–90 mW/m² (Hasterok &amp; Chapman, 2011)</label>
               <label class="switch"><input type="checkbox" id="ptPhase"><span class="switch-track"></span>Show reference phase boundaries (Qtz/Coe, Bose &amp; Ganguly 1995; Gr/Dia, Day 2012; Al₂SiO₅, Pattison 1992)</label>
               <div id="ptBatchBox" hidden>

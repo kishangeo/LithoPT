@@ -168,10 +168,21 @@
     cond("condP", "P", 0, 200, "kbar"); cond("condT", "T", -273, 3000, "°C");
   }
 
-  // densities outside 1000–6000 kg/m³ are flagged and the default is used instead
-  const rhoOf = (id, d) => { const v = readNum(id), ok = v == null || (v >= 1000 && v <= 6000); flagField(id, ok ? "" : `Must be 1000–6000 kg/m³; ${d} is used`); return ok && v ? v : d; };
-  const mcN = () => { const v = readNum("mcN"), ok = v == null || (v >= 100 && v <= 20000); flagField("mcN", ok ? "" : "Must be 100–20 000; 1000 is used"); return ok && v ? v : 1000; }; // large N would freeze the tab
-  const depthOpt = () => ({ h1: readNum("depthH1") ?? 15, rho2: rhoOf("depthRho2", 2900) });
+  // A number outside its range is flagged and the default is used instead; an empty field also means the default.
+  const numIn = (id, lo, hi, d, unit = "") => { const v = readNum(id), ok = v == null || (v >= lo && v <= hi); flagField(id, ok ? "" : `Must be ${lo}–${hi}${unit}; ${d} is used`); return ok && v != null ? v : d; };
+  const rhoOf = (id, d) => numIn(id, 1000, 6000, d, " kg/m³");
+  const mcN = () => numIn("mcN", 100, 20000, 1000); // large N would freeze the tab
+  const mcErr = () => ({ rel: numIn("mcRel", 0, 100, 2, " %") / 100, floor: numIn("mcFloor", 0, 100, 0.02, " wt%"), seed: readNum("mcSeed") ?? 42 });
+  const depthOpt = () => ({ h1: numIn("depthH1", 0, 700, 15, " km"), rho2: rhoOf("depthRho2", 2900) });
+  const depthOf = (P) => L.pressureToDepth(P, $("depthModel").value, rhoOf("depthRho", 2700), depthOpt()); // the chosen depth model, for every depth shown
+  const depthText = (P) => { const z = depthOf(P), n = L.DEPTH_MODELS[$("depthModel").value].name; return Number.isFinite(z) ? `${fmt(z, 1)} km (${n})` : `outside the range of ${n}`; };
+  const OPT_NUM = { gammaGrs: [0.1, 10, 1], gammaAn: [0.1, 10, 1], niOl: [1, 20000, 3000], meltH2O: [0, 20] };
+  function optField(key, label, step, placeholder = "") {
+    const [lo, hi, d] = OPT_NUM[key], inp = el("input", { type: "number", class: "text-input", step, min: lo, max: hi, value: String(state.opt[key] ?? d ?? ""), placeholder });
+    inp.addEventListener("input", () => { const v = readNum(inp.id), ok = v == null || (v >= lo && v <= hi); flagField(inp.id, ok ? "" : `Must be ${lo}–${hi}; ${d ?? "it"} is ${d == null ? "not " : ""}used`); // renderPhaseInputs gives the id
+      if (ok && v != null) state.opt[key] = v; else if (d == null) delete state.opt[key]; else state.opt[key] = d; compute(); });
+    return el("div", { class: "form-group" }, [el("label", { text: label }), inp]);
+  }
   function renderSystemOptions() {
     const box = $("systemOptions");
     box.textContent = "";
@@ -180,22 +191,10 @@
     needs.append("You need: ", el("b", { text: sys.phases.map((ph) => PHASE_LABEL[ph].toLowerCase()).join(" + ") }), `. Gives ${kinds.join(", ")}.`);
     if (state.system === "gasp") {
       box.appendChild(el("p", { class: "form-hint", text: "GASP activities: a(Grs) = (γ·X_Grs)³, a(An) = γ·X_An. Ideal mixing (γ = 1) is a lower bound on the activity coefficients; enter γ from your preferred solution model." }));
-      for (const [k, lbl] of [["gammaGrs", "γ Grs (garnet)"], ["gammaAn", "γ An (plagioclase)"]]) {
-        const inp = el("input", { type: "number", class: "text-input", step: "0.05", min: "0.1", value: String(state.opt[k]) });
-        inp.addEventListener("input", () => { state.opt[k] = parseFloat(inp.value) || 1; compute(); });
-        box.appendChild(el("div", { class: "form-group" }, [el("label", { text: lbl }), inp]));
-      }
+      box.append(optField("gammaGrs", "γ Grs (garnet)", "0.05"), optField("gammaAn", "γ An (plagioclase)", "0.05"));
     }
-    if (state.system === "grt_only") {
-      const inp = el("input", { type: "number", class: "text-input", step: "100", min: "1", value: String(state.opt.niOl ?? 3000) });
-      inp.addEventListener("input", () => { state.opt.niOl = parseFloat(inp.value) || 3000; compute(); });
-      box.appendChild(el("div", { class: "form-group" }, [el("label", { text: "Ni in coexisting olivine (ppm), for Canil (1999) and Sudholz et al. (2021)" }), inp]));
-    }
-    if (state.system === "cpx_only") {
-      const inp = el("input", { type: "number", class: "text-input", step: "0.1", min: "0", value: String(state.opt.meltH2O ?? ""), placeholder: String((state.sample.Liq && state.sample.Liq.H2O) || 0) });
-      inp.addEventListener("input", () => { const h = parseFloat(inp.value); if (Number.isFinite(h)) state.opt.meltH2O = Math.max(0, h); else delete state.opt.meltH2O; compute(); }); // blank: H2O of the entered melt, else 0
-      box.appendChild(el("div", { class: "form-group" }, [el("label", { text: "H₂O in the coexisting melt (wt%), for Wang et al. (2021) eq. 2" }), inp]));
-    }
+    if (state.system === "grt_only") box.appendChild(optField("niOl", "Ni in coexisting olivine (ppm), for Canil (1999) and Sudholz et al. (2021)", "100"));
+    if (state.system === "cpx_only") box.appendChild(optField("meltH2O", "H₂O in the coexisting melt (wt%), for Wang et al. (2021) eq. 2", "0.1", String((state.sample.Liq && state.sample.Liq.H2O) || 0))); // blank: H2O of the entered melt, else 0
     if (state.system === "grt_cpx") {
       const sel = el("select", { class: "select-input" }, [el("option", { value: "total", text: "All Fe in Cpx as Fe2+" }), el("option", { value: "lindsley", text: "Cpx Fe3+ by charge balance (Lindsley, 1983)" })]);
       sel.value = state.opt.cpxFe2;
@@ -385,12 +384,23 @@
         if (!groups.has(e.system)) groups.set(e.system, sel.appendChild(el("optgroup", { label: L.SYSTEMS[e.system].name })));
         groups.get(e.system).appendChild(el("option", { value: e.id, text: `${e.name} (${e.see})` }));
       }
-      if ([...sel.options].some((o) => o.value === keep)) sel.value = keep;
+      if ([...sel.options].some((o) => o.value === keep)) sel.value = keep; else ptAuto = true;
     }
+    $("ptAutoHint").hidden = true;
+  }
+  let ptAuto = true; // false once the user, an example or a link has chosen the pair
+  /** Without a chosen pair, select the best-ranked one: the same pair as the Advisor and the batch table. */
+  function autoPair() {
+    if (!ptAuto) return;
+    let top;
+    try { top = L.recommendModels(withOpt(state.sample), { ...condNow(), eqOpt: state.opt, Pmin: readNum("ptPmin") ?? 0, Pmax: readNum("ptPmax") ?? 70, topOnly: true }).pairs[0]; } catch (e) { /* incomplete analysis */ }
+    if (top) { $("ptThermo").value = top.T; $("ptBaro").value = top.P; }
+    $("ptAutoHint").hidden = !top;
   }
 
   let lastPt = null;
   function runPt() {
+    autoPair();
     const tId = $("ptThermo").value, pId = $("ptBaro").value;
     const box = $("ptSummary");
     box.textContent = "";
@@ -398,10 +408,13 @@
     const opt = { Pmin: readNum("ptPmin") ?? 0, Pmax: readNum("ptPmax") ?? 70, eqOpt: JSON.parse(JSON.stringify(state.opt)) }; // a copy: the curves keep the options of the solution
     let det;
     const prep = prepared();
-    try { det = L.solvePT(tId, pId, prep, opt); } catch (e) { det = { converged: false, reason: e.message }; }
+    try {
+      det = L.solvePT(tId, pId, prep, opt);
+      if (!det.converged && opt.Pmin <= 0) { const b = L.solvePT(tId, pId, prep, { ...opt, Pmin: opt.Pmin - 5, Pmax: opt.Pmin }); if (b.converged) det.reason += `. The curves cross at ${fmt(b.roots[b.roots.length - 1].P_kbar, 1)} kbar: within the error of the barometer, the sample may have formed close to the surface`; }
+    } catch (e) { det = { converged: false, reason: e.message }; }
     const sampleWithOpt = withOpt(state.sample);
     const mc = det.converged ? L.monteCarloPT(tId, pId, sampleWithOpt, Object.assign({}, opt, {
-      N: mcN(), rel: (readNum("mcRel") ?? 2) / 100, floor: readNum("mcFloor") ?? 0.02, seed: readNum("mcSeed") ?? 42,
+      N: mcN(), ...mcErr(),
       calibration: $("mcCal").checked })) : null;
     lastPt = det.converged ? { tId, pId, det, mc, opt, sig: sig(), prep } : null; $("ptStale").hidden = true;
     const row = (k, v) => box.appendChild(el("div", { class: "conv-item" }, [el("span", { class: "conv-lbl", text: k }), el("span", { class: "conv-val", text: v })]));
@@ -418,12 +431,12 @@
     row("Deterministic T", `${fmt(det.T_K - 273.15)} °C`);
     row("Deterministic P", `${fmt(det.P_kbar, 2)} kbar`);
     if (det.roots.length > 1) row("⚠ Several intersections", `${det.roots.map((r) => `${fmt(r.T_K - 273.15)} °C, ${fmt(r.P_kbar, 2)} kbar`).join("; ")} — the lowest-pressure one is used; narrow P min and P max to choose another`);
-    const dm = $("depthModel").value, depth = L.pressureToDepth(det.P_kbar, dm, rhoOf("depthRho", 2700), depthOpt());
-    row("Depth", Number.isFinite(depth) ? `${fmt(depth, 1)} km (${L.DEPTH_MODELS[dm].name})` : `outside the range of ${L.DEPTH_MODELS[dm].name}`);
+    row("Depth", depthText(det.P_kbar)); box.lastChild.lastChild.id = "ptDepth";
     if (mc && mc.T_C) {
       row("Monte Carlo T (median, 16–84 %)", `${fmt(mc.T_C.median)} °C (${fmt(mc.T_C.p16)}–${fmt(mc.T_C.p84)})`);
       row("Monte Carlo P (median, 16–84 %)", `${fmt(mc.P_kbar.median, 2)} kbar (${fmt(mc.P_kbar.p16, 2)}–${fmt(mc.P_kbar.p84, 2)})`);
       row("σ_T, σ_P, ρ(T,P)", `${fmt(mc.T_C.sd)} °C, ${fmt(mc.P_kbar.sd, 2)} kbar, ${fmt(mc.rho, 3)}`);
+      if (mc.below > 0.05 * mc.points.length) row("⚠ Close to the surface", `${fmt((100 * mc.below) / mc.points.length, 0)} % of the draws give a pressure below 0 kbar, so the pressure cannot be told from zero; report it as an upper limit, P < ${fmt(Math.max(0, mc.P_kbar.p95), 1)} kbar (95 % of the draws)`);
       row("Draws solved", `${mc.points.length} / ${mc.N}${mc.failed ? ` (${mc.failed} without intersection)` : ""}`);
     }
     row($("mcCal").checked ? "Calibration SEE (included above)" : "Calibration SEE (not included above)", `${eT.see}; ${eP.see}`);
@@ -542,13 +555,13 @@
     ctx.save(); ctx.beginPath(); ctx.rect(m.l, m.t, W - m.l - m.r, H - m.t - m.b); ctx.clip();
     const curve = (pts, color) => { ctx.strokeStyle = color; ctx.lineWidth = 2.4; ctx.lineCap = "round"; ctx.beginPath(); let st = false;
       for (const [t, p] of pts) { if (!Number.isFinite(t) || !Number.isFinite(p)) { st = false; continue; } st ? ctx.lineTo(X(t), Y(p)) : ctx.moveTo(X(t), Y(p)); st = true; } ctx.stroke(); };
-    if ($("ptGeotherms").checked) { // straight reference gradients from a 0 °C surface, for the density of the depth model
-      const kbarPerKm = ((rhoOf("depthRho", 2700)) * 9.81) / 1e5;
+    if ($("ptGeotherms").checked) { // reference gradients from a 0 °C surface, for the chosen depth model
+      const zs = Array.from({ length: 401 }, (_, i) => (y1 * i) / 400).map((p) => [depthOf(p), p]);
       ctx.font = `${11 * zf}px ${FONT}`; ctx.lineWidth = 1; ctx.setLineDash([2, 4]);
       for (const G of [10, 20, 35]) {
-        const slope = kbarPerKm / G, tA = Math.max(x0, y0 / slope); // label at the lower-left end, clear of the legend box (top right)
-        ctx.strokeStyle = C.mute; ctx.beginPath(); ctx.moveTo(X(x0), Y(slope * x0)); ctx.lineTo(X(x1), Y(slope * x1)); ctx.stroke();
-        if (tA < x1 && slope * tA < y1) { const lb = `${G} °C/km`, right = X(tA) + 6 + ctx.measureText(lb).width > X(x1) - 4; ctx.fillStyle = C.mute; ctx.textAlign = right ? "right" : "left"; ctx.fillText(lb, right ? X(tA) - 6 : X(tA) + 6, Y(slope * tA) - 6); ctx.textAlign = "left"; }
+        const line = zs.map(([z, p]) => [G * z, p]), [tA, pA] = line.find(([t, p]) => t >= x0 && p >= y0) || [Infinity, 0]; // label at the lower-left end, clear of the legend box (top right)
+        ctx.strokeStyle = C.mute; ctx.beginPath(); line.forEach(([t, p], i) => (i ? ctx.lineTo(X(t), Y(p)) : ctx.moveTo(X(t), Y(p)))); ctx.stroke();
+        if (tA < x1 && pA < y1) { const lb = `${G} °C/km`, right = X(tA) + 6 + ctx.measureText(lb).width > X(x1) - 4; ctx.fillStyle = C.mute; ctx.textAlign = right ? "right" : "left"; ctx.fillText(lb, right ? X(tA) - 6 : X(tA) + 6, Y(pA) - 6); ctx.textAlign = "left"; }
       }
       ctx.setLineDash([]);
     }
@@ -659,7 +672,7 @@
     const grid = el("div", { class: "grid-2col compact-grid" });
     for (const o of L.MINERAL_OXIDES) {
       const inp = el("input", { type: "number", class: "text-input", step: "any", min: "0" });
-      inp.addEventListener("input", () => { vals[o] = parseFloat(inp.value) || 0; run(); });
+      inp.addEventListener("input", () => { const v = readNum(inp.id) || 0; flagField(inp.id, v < 0 ? "Cannot be negative; 0 is used" : ""); vals[o] = Math.max(0, v); run(); });
       const lab = fieldLabel(o); inp.id = `sf_${o}`; lab.htmlFor = inp.id;
       grid.appendChild(el("div", { class: "form-group" }, [lab, inp]));
     }
@@ -708,12 +721,12 @@
       if (!b) return q;
       try {
         let tId = tSel, pId = pSel;
-        if (!has(tId, b.sample) || !has(pId, b.sample)) {
+        if (ptAuto || !has(tId, b.sample) || !has(pId, b.sample)) {
           const top = L.recommendModels(withOpt(b.sample), Object.assign({ P_kbar: b.P, T_K: b.T + 273.15, topOnly: true }, opt)).pairs[0];
           if (!top) return q; tId = top.T; pId = top.P;
         }
         const prep = L.prepare(withOpt(b.sample)), det = L.solvePT(tId, pId, prep, opt); if (!det.converged) return q;
-        const mc = L.monteCarloPT(tId, pId, withOpt(b.sample), Object.assign({ N: 200, rel: (readNum("mcRel") ?? 2) / 100, floor: readNum("mcFloor") ?? 0.02, seed: readNum("mcSeed") ?? 42, calibration: $("mcCal").checked }, opt));
+        const mc = L.monteCarloPT(tId, pId, withOpt(b.sample), Object.assign({ N: 200, ...mcErr(), calibration: $("mcCal").checked }, opt));
         return Object.assign(q, { ok: true, tId, pId, beyond: [[tId, det.T_K], [pId, det.P_kbar]].filter(([id, v]) => L.outsideLimits(id, b.sample, prep, v)).map(([id]) => L.EQ[id].name), T_C: det.T_K - 273.15, P_kbar: det.P_kbar, mc, sdT: mc.T_C && mc.T_C.sd, sdP: mc.P_kbar && mc.P_kbar.sd });
       } catch (e) { return q; }
     };
@@ -1032,8 +1045,7 @@
       Object.assign(cx.style, { left: `${a.m.l * k}px`, width: `${(a.W - a.m.l - a.m.r) * k}px`, top: `${y * k}px` });
       Object.assign(cy.style, { top: `${a.m.t * k}px`, height: `${(a.H - a.m.t - a.m.b) * k}px`, left: `${x * k}px` });
       cx.hidden = cy.hidden = false;
-      const rho = rhoOf("depthRho", 2700);
-      ro.textContent = `${fmt(t, 0)} °C · ${fmt(p, 2)} kbar · ${p > 0 ? fmt(L.pressureToDepth(p, "constant", rho), 1) : "—"} km (ρ = ${rho} kg/m³)`;
+      ro.textContent = `${fmt(t, 0)} °C · ${fmt(p, 2)} kbar · ${p > 0 ? fmt(depthOf(p), 1) : "—"} km (${$("depthModel").value === "constant" ? `ρ = ${rhoOf("depthRho", 2700)} kg/m³` : L.DEPTH_MODELS[$("depthModel").value].name.toLowerCase()})`;
     };
     cv.addEventListener("pointermove", readout); cv.addEventListener("pointerdown", readout); // pointer events: mouse, pen and a tap on touch screens
     cv.addEventListener("pointerleave", () => { ro.textContent = PT_HINT; $("ptCrossX").hidden = $("ptCrossY").hidden = true; });
@@ -1049,10 +1061,10 @@
     let figure = null;
     if (solved) { drawPt(1, null, true); figure = $("ptCanvas").toDataURL("image/png"); drawPt(); }
     const r = window.LithoPTReport.build({ L, sample: state.sample, system: state.system, cond: { P_kbar: condNow().P_kbar, T_C: condNow().T_K - 273.15 }, eqOpt: state.opt,
-      label: ($("presetSelect").selectedOptions[0] && $("presetSelect").value ? $("presetSelect").selectedOptions[0].textContent : L.SYSTEMS[state.system].name), rho: rhoOf("depthRho", 2700),
+      label: ($("presetSelect").selectedOptions[0] && $("presetSelect").value ? $("presetSelect").selectedOptions[0].textContent : L.SYSTEMS[state.system].name), rho: rhoOf("depthRho", 2700), depth: { model: $("depthModel").value, ...depthOpt() },
       shareUrl: stateUrl(), figure, ens,
       pt: solved ? { tId: lastPt.tId, pId: lastPt.pId, det: lastPt.det, solveOpt: lastPt.opt,
-        mc: { N: mcN(), rel: (readNum("mcRel") ?? 2) / 100, floor: readNum("mcFloor") ?? 0.02, seed: readNum("mcSeed") ?? 42 } } : null });
+        mc: { N: mcN(), ...mcErr() } } : null });
     r.html = window.LithoPTReport.toHtml(r.markdown); // escaped by toHtml
     r.stale = !!(lastPt && !solved && lastPt.det.converged);
     lastReport = r;
@@ -1117,7 +1129,7 @@
         el("ul", {}, why.map((w) => el("li", { text: w }))), actions ? el("div", { class: "action-buttons-group" }, actions) : null]);
       const section = (title, items) => { out.appendChild(el("h3", { class: "section-heading", text: title })); out.appendChild(items.length ? el("div", { class: "adv-grid" }, items) : el("p", { class: "form-hint", text: "None can be evaluated for the analyses entered." })); };
       const apply = (p, thenReport) => {
-        refreshPtSelects(); $("ptThermo").value = p.T; $("ptBaro").value = p.P; $("ptSummary").textContent = ""; goTab("tab-pt"); // no glimpse of the previous result
+        refreshPtSelects(); ptAuto = false; $("ptThermo").value = p.T; $("ptBaro").value = p.P; $("ptSummary").textContent = ""; goTab("tab-pt"); // no glimpse of the previous result
         busy($("runPtBtn"), () => { runPt(); if (thenReport) document.querySelector("#tab-pt [data-report=view]").click(); });
       };
       section("Thermometer–barometer pairs", r.pairs.slice(0, 3).map((p) => {
@@ -1344,7 +1356,7 @@
     for (const r of lastRows) lines.push(`• ${r.e.name}: ${r.txt}${r.note ? ` (${r.note})` : ` (SEE ${r.e.see}${r.a ? `; ${r.a.status}` : ""})`}`);
     const t = lastPt && lastPt.det.converged ? lastPt : null;
     if (t) {
-      const dm = $("depthModel").value, z = L.pressureToDepth(t.det.P_kbar, dm, rhoOf("depthRho", 2700), depthOpt());
+      const z = depthOf(t.det.P_kbar);
       lines.push("", `P–T solution, ${L.EQ[t.tId].name} + ${L.EQ[t.pId].name}: ${fmt(t.det.T_K - 273.15)} °C, ${fmt(t.det.P_kbar, 2)} kbar${Number.isFinite(z) ? `, ≈ ${fmt(z, 1)} km` : ""}${t.sig !== sig() ? " (inputs changed since this solution)" : ""}`);
       if (t.mc && t.mc.T_C) lines.push(`Monte Carlo (N = ${t.mc.N}): T ${fmt(t.mc.T_C.median)} ± ${fmt(t.mc.T_C.sd)} °C, P ${fmt(t.mc.P_kbar.median, 2)} ± ${fmt(t.mc.P_kbar.sd, 2)} kbar, ρ = ${fmt(t.mc.rho, 3)}`);
     }
@@ -1352,9 +1364,10 @@
     if (ens) lines.push(`Model ensemble, pairs within known calibration limits (n = ${ens.n}): T ${fmt(ens.T_C.median)} ± ${fmt(ens.T_C.sd)} °C, P ${fmt(ens.P_kbar.median, 2)} ± ${fmt(ens.P_kbar.sd, 2)} kbar${lastEns.conflictP || lastEns.conflictT ? " (the equations disagree by more than three times their combined error)" : ""}${lastEns.sig !== sig() ? " (inputs changed since this ensemble)" : ""}`);
     return lines.join("\n");
   }
+  const freshPt = () => (lastPt && lastPt.det.converged && lastPt.sig === sig() ? lastPt : null); // the solution of the current inputs, which a link or citation describes
   function citationText() {
     const used = lastRows.filter((r) => !r.note).map((r) => r.e);
-    if (lastPt && lastPt.det.converged) used.push(L.EQ[lastPt.tId], L.EQ[lastPt.pId]);
+    if (freshPt()) used.push(L.EQ[lastPt.tId], L.EQ[lastPt.pId]);
     const bySource = new Map(); // one line per paper, listing the equations taken from it
     for (const e of used) {
       const k = e.doi ? `https://doi.org/${e.doi}` : e.ref || e.name;
@@ -1371,7 +1384,7 @@
       $("shareStateUrl").value = url; $("shareAppUrl").value = appUrl();
       $("shareStateInfo").textContent = `${L.SYSTEMS[state.system].phases.length} phases · ${(url.length / 1024).toFixed(1)} kB`;
       $("shareSummary").value = sum; $("shareCite").value = citationText();
-      const t = lastPt && lastPt.det.converged ? ` — ${fmt(lastPt.det.T_K - 273.15, 0)} °C, ${fmt(lastPt.det.P_kbar, 1)} kbar` : "";
+      const t = freshPt() ? ` — ${fmt(lastPt.det.T_K - 273.15, 0)} °C, ${fmt(lastPt.det.P_kbar, 1)} kbar` : "";
       const short = `Thermobarometry with LithoPT: ${sys}${t}`;
       const via = $("shareVia"); via.textContent = "";
       for (const [name, ic, cls, href] of [
@@ -1616,7 +1629,7 @@
     for (const k of Object.keys(ensChoice)) delete ensChoice[k];
     for (const k of Object.keys(L.SYSTEMS)) if (o.systems && typeof o.systems[k] === "boolean") ensChoice[k] = o.systems[k];
   }
-  function snapshot() { return { set: settings(), lithopt: L.VERSION, system: state.system, P: state.P, T: state.T, opt: state.opt, sample: state.sample, pt: [$("ptThermo").value, $("ptBaro").value], preset: $("presetSelect").value }; }
+  function snapshot() { return { set: settings(), lithopt: L.VERSION, system: state.system, P: state.P, T: state.T, opt: state.opt, sample: state.sample, pt: ptAuto && !(lastPt && lastPt.sig === sig()) ? null : [$("ptThermo").value, $("ptBaro").value], preset: $("presetSelect").value }; }
   function restore(obj) {
     if (!obj || !L.SYSTEMS[obj.system]) throw new Error("Not a LithoPT state");
     const clean = {};
@@ -1627,8 +1640,7 @@
     }
     // options come from untrusted links/files: accept only known keys with the expected type
     const o = obj.opt && typeof obj.opt === "object" ? obj.opt : {}, opt = { gammaGrs: 1, gammaAn: 1, cpxFe2: "total" };
-    for (const k of ["gammaGrs", "gammaAn", "niOl"]) if (Number.isFinite(o[k]) && o[k] > 0) opt[k] = o[k];
-    if (Number.isFinite(o.meltH2O) && o.meltH2O >= 0 && o.meltH2O <= 20) opt.meltH2O = o.meltH2O;
+    for (const [k, [lo, hi]] of Object.entries(OPT_NUM)) if (Number.isFinite(o[k]) && o[k] >= lo && o[k] <= hi) opt[k] = o[k];
     if (o.cpxFe2 === "lindsley") opt.cpxFe2 = "lindsley";
     if (o.feMode && typeof o.feMode === "object") for (const [ph, m] of Object.entries(o.feMode)) {
       if (!(ph in L.FE3_PHASES) || !m) continue;
@@ -1642,7 +1654,8 @@
     $("presetSelect").value = typeof obj.preset === "string" && PRESETS[obj.preset] ? obj.preset : "";
     if (obj.set && typeof obj.set === "object") applySettings(obj.set); // examples and older links have none: the user's settings stay
     renderPhaseInputs();
-    if (obj.pt) { refreshPtSelects(); if (L.EQ[obj.pt[0]]) $("ptThermo").value = obj.pt[0]; if (L.EQ[obj.pt[1]]) $("ptBaro").value = obj.pt[1]; }
+    ptAuto = !(Array.isArray(obj.pt) && obj.pt.some((id) => Object.hasOwn(L.EQ, id)));
+    if (!ptAuto) { refreshPtSelects(); if (L.EQ[obj.pt[0]]) $("ptThermo").value = obj.pt[0]; if (L.EQ[obj.pt[1]]) $("ptBaro").value = obj.pt[1]; }
   }
   function loadPreset(key, quiet) {
     const p = PRESETS[key];
@@ -1661,7 +1674,7 @@
       const tt = document.querySelector(".topbar-title");
       $("pageTitle").textContent = b.dataset.title; $("pageSub").textContent = b.dataset.sub;
       tt.classList.remove("swap"); void tt.offsetWidth; tt.classList.add("swap"); // restart the title animation
-      if (b.dataset.tab === "tab-pt") { drawPt(); $("ptStale").hidden = !(lastPt && lastPt.sig !== sig()); }
+      if (b.dataset.tab === "tab-pt") { autoPair(); drawPt(); $("ptStale").hidden = !(lastPt && lastPt.sig !== sig()); }
       if (scrollY > 0) scrollTo(0, 0); // each tab starts at its top, important on phones
       if (!tabPop && history.state?.tab !== b.dataset.tab) history.pushState({ tab: b.dataset.tab }, "", location.pathname + location.search + "#" + b.dataset.tab.slice(4));
     }));
@@ -1696,7 +1709,7 @@
         ps.value = "";
         nameDialog(v === "__save" ? "Save the current sample as" : "Delete the saved sample named", v === "__save" ? lastSaved : lastSaved || Object.keys(store.get(SAVED, {}))[0] || "", (name) => {
           const all = store.get(SAVED, {});
-          if (v === "__save") { all[name] = snapshot(); lastSaved = name; toast(`Saved “${name}” in this browser`); }
+          if (v === "__save") { if (name in all && name !== lastSaved && !confirm(`Replace the saved sample “${name}”?`)) return; all[name] = snapshot(); lastSaved = name; toast(`Saved “${name}” in this browser`); }
           else if (name in all) { delete all[name]; toast(`Deleted “${name}”`); } else { toast(`No saved sample named “${name}”`); return; }
           store.set(SAVED, all); renderSaved(); if (v === "__save") ps.value = "saved:" + name;
         });
@@ -1718,11 +1731,13 @@
     // each part of the page starts independently, so one failure cannot leave the rest unwired
     for (const init of [initFormula, initBatch, initCatalog, initDiagramTools, initReports, initAdvisor]) { try { init(); } catch (e) { console.error(e); } }
     $("batchPasteBtn").addEventListener("click", () => pasteDialog("Paste the table here (one row per line)", (t) => ingest(parseCsv(t))));
+    for (const id of ["ptThermo", "ptBaro"]) $(id).addEventListener("change", () => { ptAuto = false; $("ptAutoHint").hidden = true; });
     $("runPtBtn").addEventListener("click", () => busy($("runPtBtn"), runPt));
     $("runEnsBtn").addEventListener("click", () => busy($("runEnsBtn"), runEnsemble));
     for (const [k, m] of Object.entries(L.DEPTH_MODELS)) $("depthModel").appendChild(el("option", { value: k, text: m.name }));
     $("depthModel").addEventListener("change", () => { $("depthLayer").hidden = $("depthModel").value !== "two_layer"; });
-    $("exportPngBtn").addEventListener("click", () => { const a = el("a", { href: $("ptCanvas").toDataURL("image/png"), download: "LithoPT_PT.png" }); document.body.appendChild(a); a.click(); a.remove(); toast("Saved LithoPT_PT.png to your downloads"); });
+    for (const id of ["depthModel", "depthRho", "depthH1", "depthRho2"]) $(id).addEventListener("input", () => { if ($("ptDepth") && lastPt) $("ptDepth").textContent = depthText(lastPt.det.P_kbar); drawPt(); });
+    $("exportPngBtn").addEventListener("click", () => { drawPt(1, null, true); const href = $("ptCanvas").toDataURL("image/png"); drawPt(); /* light, as the SVG and the report */ const a = el("a", { href, download: "LithoPT_PT.png" }); document.body.appendChild(a); a.click(); a.remove(); toast("Saved LithoPT_PT.png to your downloads"); });
     document.addEventListener("click", (ev) => { const a = ev.target.closest && ev.target.closest('a[href="#privacy"]'); if (a) { ev.preventDefault(); openDialog($("privacyDialog")); } });
     initDialogs(); initShare(); initFeedback(); initManual(); initGlossary();
     $("saveJsonBtn").addEventListener("click", () => download("LithoPT_state.json", JSON.stringify(snapshot(), null, 2), "application/json"));

@@ -49,6 +49,16 @@ The calibration-domain check (shrinkage Mahalanobis D² of an analysis from an e
 5. *Share* gives a link that reproduces the calculation exactly, and the list of papers to cite.
 6. *Interpretation report* (below the results in either tab) explains the result in words and downloads it as Markdown or prints it to PDF.
 
+### New in 4.7.3
+
+- **Shallow samples, corrected uncertainty**: Monte Carlo draws whose solution falls below 0 kbar were left out, so the error of low pressures was too small and the median pressure too high. For 24 published experiments at up to 2 kbar the median σ of P was only about two thirds of its full value. These draws are now counted, and when they are more than 5% the pressure is reported as an upper limit. The solution itself (T and P) does not change.
+- **P–T tab**: for your own sample, the best-ranked thermometer–barometer pair is now selected at first, the same pair as in the Advisor and the batch table. Before, the first equations of the lists were selected, for example a zircon thermometer for a clinopyroxene–melt sample. A pair that you choose, or that comes with an example or a link, is kept.
+- **Report**: when P or T was left empty, the report says that it is unknown instead of printing "assumed —". The comment on the spread among thermometers now depends on whether they use the same minerals.
+- **Two-layer depth model**: the report, the read-out on the P–T diagram and the reference gradients now use it as well. Before, they used a constant density, so the report could state another depth than the P–T tab.
+- **PNG export** has a light background in the dark theme too, like the SVG. Saving under the name of another saved sample asks first.
+- **Share**: the short text and the citation list no longer include a P–T solution of earlier inputs.
+- **Values that are not possible** (activity coefficients, Ni in olivine, melt H₂O, Monte Carlo errors, layer thickness, negative oxides in the Structural formula tab) are marked and not used.
+
 ### New in 4.7.2
 
 **Corrected import of tables and pasted analyses** (results can differ from 4.7.1)
@@ -205,7 +215,7 @@ Headers with other units (`P (GPa)`, `T_K`) are converted. Iron can be `FeOt`, `
 
 ## Citing
 
-> Tiwari, K. (2026). LithoPT: browser-based thermobarometry with calibration-domain diagnostics and model-choice uncertainty (Version v4.7.2) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24341232
+> Tiwari, K. (2026). LithoPT: browser-based thermobarometry with calibration-domain diagnostics and model-choice uncertainty (Version v4.7.3) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24341232
 
 Cite LithoPT **and** the original publication of every equation you use. The *Equations & references* tab lists each one with its DOI, and the Share dialog builds the citation list for your calculation.
 

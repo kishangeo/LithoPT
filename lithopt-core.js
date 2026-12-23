@@ -1,5 +1,5 @@
 /**
- * LithoPT core engine v4.7.2
+ * LithoPT core engine v4.7.3
  * Author: Kishan Tiwari <kishantiwari@iitkgp.ac.in>
  *
  * Pure, DOM-free calculation library: stoichiometry, mineral components, thermobarometric
@@ -19,7 +19,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const VERSION = "4.7.2";
+  const VERSION = "4.7.3";
   const R = 8.314462618; // J mol⁻¹ K⁻¹ (CODATA 2018)
   const ln = Math.log, log10 = Math.log10;
 
@@ -871,7 +871,7 @@
     const a = arr.slice().sort((x, y) => x - y), n = a.length, mean = a.reduce((p, q) => p + q, 0) / n;
     const sd = Math.sqrt(a.reduce((p, q) => p + (q - mean) ** 2, 0) / (n - 1));
     const q = (f) => { const i = (n - 1) * f, j = Math.floor(i); return a[j] + (a[Math.min(j + 1, n - 1)] - a[j]) * (i - j); };
-    return { mean, sd, median: q(0.5), p16: q(0.16), p84: q(0.84) };
+    return { mean, sd, median: q(0.5), p16: q(0.16), p84: q(0.84), p95: q(0.95) };
   }
   /** SEE string → {abs} (K, kbar, log units) or {rel} for percentages; upper bound of a range. */
   function seeOf(e) {
@@ -887,6 +887,8 @@
       P: (s, T, opt) => { const v = eP.fn(s, T, opt); return v + (dP.abs || 0) + v * (dP.rel || 0); }
     };
   }
+  // For shallow samples many draws cross below 0 kbar. Dropping them would raise the median and shrink σ, so a draw without a solution
+  // in the search range is solved up to 20 kbar below it (its crossing nearest to the range) unless the user set P min above 0. `below`: draws with P < 0.
   function monteCarloPT(tId, pId, sample, opt = {}) {
     const N = opt.N ?? 1000, rel = opt.rel ?? 0.02, floor = opt.floor ?? 0.02, rng = mulberry32(opt.seed ?? 42);
     const seT = opt.calibration ? seeOf(EQ[tId]) : null, seP = opt.calibration ? seeOf(EQ[pId]) : null;
@@ -899,7 +901,9 @@
           const w = withOffsets(tId, pId, seT ? (seT.rel ? { rel: seT.rel * z1 } : { abs: seT.abs * z1 }) : {}, seP ? (seP.rel ? { rel: seP.rel * z2 } : { abs: seP.abs * z2 }) : {});
           o2 = Object.assign({}, opt, { fT: w.T, fP: w.P });
         }
-        const r = solvePT(tId, pId, prepare(perturbSample(sample, rng, rel, floor)), Object.assign({}, o2, { firstOnly: true }));
+        const s = prepare(perturbSample(sample, rng, rel, floor)), lo = opt.Pmin ?? 0;
+        let r = solvePT(tId, pId, s, Object.assign({}, o2, { firstOnly: true }));
+        if (!r.converged && lo <= 0) { r = solvePT(tId, pId, s, Object.assign({}, o2, { Pmin: lo - 20, Pmax: lo, grid: 40 })); if (r.converged) r = Object.assign(r, r.roots[r.roots.length - 1]); }
         if (r.converged && Number.isFinite(r.T_K) && Number.isFinite(r.P_kbar)) pts.push(r); else failed++;
       } catch (e) { failed++; }
     }
@@ -907,7 +911,7 @@
     const T = pts.map((p) => p.T_K - 273.15), P = pts.map((p) => p.P_kbar), sT = stats(T), sP = stats(P);
     const cov = T.reduce((acc, t, i) => acc + (t - sT.mean) * (P[i] - sP.mean), 0) / (pts.length - 1);
     const den = sT.sd * sP.sd; // zero spread (e.g. no perturbation) has no defined correlation
-    return { points: pts, failed, N, T_C: sT, P_kbar: sP, cov, rho: sT.sd > 1e-9 * Math.abs(sT.mean) && sP.sd > 1e-9 * Math.abs(sP.mean) ? Math.max(-1, Math.min(1, cov / den)) : NaN }; // spread at rounding level is no spread
+    return { points: pts, failed, below: P.filter((p) => p < 0).length, N, T_C: sT, P_kbar: sP, cov, rho: sT.sd > 1e-9 * Math.abs(sT.mean) && sP.sd > 1e-9 * Math.abs(sP.mean) ? Math.max(-1, Math.min(1, cov / den)) : NaN }; // spread at rounding level is no spread
   }
 
   // ---------------------------------------------------------------------------

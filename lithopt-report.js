@@ -1,5 +1,5 @@
 /**
- * LithoPT interpretation report v4.7.2
+ * LithoPT interpretation report v4.7.3
  * Author: Kishan Tiwari <kishantiwari@iitkgp.ac.in>
  *
  * DOM-free: builds a Markdown report from a calculation (and converts that Markdown to HTML for the
@@ -15,6 +15,7 @@
 
   const f = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d) : "—");
   const table = (head, rows) => [`| ${head.join(" | ")} |`, `|${head.map(() => " --- ").join("|")}|`].concat(rows.map((r) => `| ${r.join(" | ")} |`)).join("\n");
+  const given = (v, d, u) => (Number.isFinite(v) ? `an assumed ${f(v, d)} ${u}` : `an unknown ${u === "kbar" ? "pressure" : "temperature"} (field empty, so equations that need it give no result)`);
   const median = (a) => { const b = a.slice().sort((x, y) => x - y), n = b.length; return n ? (b[(n - 1) >> 1] + b[n >> 1]) / 2 : NaN; };
 
   const BASIS_NAME = { Grt: "Garnet", Cpx: "Clinopyroxene", Opx: "Orthopyroxene", Ol: "Olivine", Sp: "Spinel", Pl: "Plagioclase", Kfs: "Alkali feldspar", Bt: "Biotite", Amp: "Amphibole" };
@@ -43,7 +44,7 @@
   function build(ctx) {
     const L = ctx.L, sample = ctx.sample, s = L.prepare(Object.assign({}, sample, { cpxFe2: (ctx.eqOpt && ctx.eqOpt.cpxFe2) || "total", feMode: ctx.eqOpt && ctx.eqOpt.feMode }));
     const pt = ctx.pt && ctx.pt.det && ctx.pt.det.converged ? ctx.pt : null;
-    const rho = ctx.rho || 2700, sys = L.SYSTEMS[ctx.system], out = [];
+    const rho = ctx.rho || 2700, dm = ctx.depth || { model: "constant" }, two = dm.model === "two_layer", sys = L.SYSTEMS[ctx.system], out = [];
     const P = pt ? pt.det.P_kbar : ctx.cond.P_kbar, Tc = pt ? pt.det.T_K - 273.15 : ctx.cond.T_C;
     const phases = Object.keys(PHASE_NAME).filter((ph) => sample[ph] && Object.values(sample[ph]).some((v) => v > 0));
     const avail = L.EQUATIONS.filter((e) => L.phasesPresent(sample, e));
@@ -55,15 +56,15 @@
     let eT, eP, geo = null, mcA = null, mcT = null;
     if (pt) {
       eT = L.EQ[pt.tId]; eP = L.EQ[pt.pId];
-      const depth = L.pressureToDepth(P, "constant", rho);
+      const depth = L.pressureToDepth(P, dm.model, rho, dm);
       out.push(`The ${eT.name} thermometer and the ${eP.name} barometer intersect at **${f(Tc)} °C (${f(Tc + 273.15)} K) and ${f(P, 2)} kbar (${f(P / 10, 3)} GPa)**.`);
       if (P > 0) {
-        out.push(`For a constant overburden density of ${rho} kg/m³ this pressure corresponds to a depth of **${f(depth)} km**${[eT, eP].some((e) => METAMORPHIC.concat(MANTLE).includes(e.system)) ? `, and to an apparent average gradient of ${f(Tc / depth)} °C/km (${f(Tc / (P / 10), 0)} °C/GPa) between the surface and that depth. The gradient is an average along an assumed lithostatic column, not a measured geotherm` : ""}.`);
+        out.push(`For ${two ? `a two-layer crust (${rho} kg/m³ down to ${dm.h1} km, ${dm.rho2} kg/m³ below)` : `a constant overburden density of ${rho} kg/m³`} this pressure corresponds to a depth of **${f(depth)} km**${[eT, eP].some((e) => METAMORPHIC.concat(MANTLE).includes(e.system)) ? `, and to an apparent average gradient of ${f(Tc / depth)} °C/km (${f(Tc / (P / 10), 0)} °C/GPa) between the surface and that depth. The gradient is an average along an assumed lithostatic column, not a measured geotherm` : ""}.`);
         if (METAMORPHIC.includes(eT.system) || METAMORPHIC.includes(eP.system)) {
           const g = Tc / (P / 10), cls = g < 375 ? ["low", "the cold conditions of subduction (blueschist to eclogite)"] : g <= 775 ? ["intermediate", "thickened crust, as in collisional (Barrovian-type) belts"] : ["high", "hot crust, as in arcs, back-arcs and extensional settings (Buchan-type to granulite)"];
           out.push(`In the thermobaric-ratio classification of metamorphism (Brown & Johnson, 2018, Am. Mineral. 103, 181–196, https://doi.org/10.2138/am-2018-6166: low T/P below 375 °C/GPa, high above 775 °C/GPa), ${f(g, 0)} °C/GPa is **${cls[0]} T/P** metamorphism, typical of ${cls[1]}. A single P–T point does not define a P–T path: whether it records the peak depends on the textural position of the analysed compositions.`);
         } else if (MANTLE.includes(eT.system) || MANTLE.includes(eP.system)) {
-          out.push(`For mantle assemblages the depth should be compared with the local crustal thickness and a conductive geotherm; LithoPT does not fit a geotherm. A density of ${rho} kg/m³ underestimates the density of the mantle column, so the depth above is a maximum for the mantle part of the path.`);
+          out.push(`For mantle assemblages the depth should be compared with the local crustal thickness and a conductive geotherm; LithoPT does not fit a geotherm. A density of ${two ? dm.rho2 : rho} kg/m³ underestimates the density of the mantle column, so the depth above is a maximum for the mantle part of the path.`);
         } else {
           const z = depth < 10 ? "upper crust (< 10 km)" : depth < 25 ? "middle crust (10–25 km)" : depth < 40 ? "lower crust (25–40 km)" : "below a nominal 40 km Moho";
           out.push(`For a magmatic assemblage this is a storage or crystallisation depth in the **${z}** of a nominal continental section. The value applies to the moment the analysed mineral composition last equilibrated with the melt (or, for single-phase equations, grew), which for zoned crystals differs between core and rim.`);
@@ -71,7 +72,7 @@
       } else out.push("The pressure is not positive, so no depth or gradient is given. Check the barometer's requirements and the analyses.");
       try { geo = L.intersectionGeometry(pt.tId, pt.pId, s, pt.det, pt.solveOpt); } catch (e) { geo = null; }
     } else {
-      out.push(`No coupled P–T solution is available. The results below are single-equation estimates: thermometers evaluated at an assumed ${f(ctx.cond.P_kbar, 2)} kbar and barometers at an assumed ${f(ctx.cond.T_C)} °C. Solve a thermometer–barometer pair in the P–T tab to remove that assumption and to obtain depth, gradient and uncertainty sections.`);
+      out.push(`No coupled P–T solution is available. The results below are single-equation estimates: thermometers evaluated at ${given(ctx.cond.P_kbar, 2, "kbar")} and barometers at ${given(ctx.cond.T_C, 1, "°C")}. Solve a thermometer–barometer pair in the P–T tab to remove that assumption and to obtain depth, gradient and uncertainty sections.`);
     }
 
     // ---- 2. inputs
@@ -140,7 +141,7 @@
       const sr = !a && ok ? L.statedRange(e.id, v) : null;
       rows.push([e.name, L.SYSTEMS[e.system].name, !ok ? "—" : e.kind === "T" ? `${f(v - 273.15)} °C` : e.kind === "P" ? `${f(v, 2)} kbar` : e.kind === "H2O" ? `${f(v, 2)} wt% H₂O` : `${f(v, 2)} ΔFMQ`, e.see, a ? a.status : sr && sr.inside != null ? `${sr.inside ? "inside" : "outside"} stated range` : "not checkable"]);
     }
-    out.push(`All equations for the phases entered, thermometers at ${f(P, 2)} kbar and barometers at ${f(Tc)} °C:`, table(["Equation", "System", "Result", "SEE (1σ)", "Calibration domain"], rows));
+    out.push(`All equations for the phases entered, thermometers at ${Number.isFinite(P) ? `${f(P, 2)} kbar` : "an unknown pressure"} and barometers at ${Number.isFinite(Tc) ? `${f(Tc)} °C` : "an unknown temperature"}:`, table(["Equation", "System", "Result", "SEE (1σ)", "Calibration domain"], rows));
 
     // ---- 4. uncertainty
     out.push("## 4. Uncertainty");
@@ -157,6 +158,7 @@
         out.push(`**Variance budget.** Taking σ²(total) ≈ σ²(analytical) + σ²(calibration), analytical noise accounts for ${f(aT, 0)} % of the variance of T and ${f(aP, 0)} % of the variance of P; the calibration accounts for the remaining ${f(100 - aT, 0)} % and ${f(100 - aP, 0)} %. ${aT < 25 && aP < 25 ? "Better analyses would therefore hardly improve this result: it is limited by the equations." : aT > 75 || aP > 75 ? "Analytical precision is the main limit for at least one variable: more or better analyses would help." : "Both sources matter."}`);
         const r = mcT.rho;
         out.push(`**Correlation.** With both sources included, ρ(T,P) = ${f(r, 3)}. ${!Number.isFinite(r) ? "The correlation is undefined because one variable does not vary." : Math.abs(r) > 0.7 ? `The errors in T and P are strongly ${r > 0 ? "positively" : "negatively"} coupled: the solutions lie along a narrow ${r > 0 ? "rising" : "falling"} band in the P–T plane, so the separate ±σ values overstate the area of P–T space that is allowed. Quote the ellipse, not a rectangle.` : Math.abs(r) > 0.3 ? "The errors are moderately coupled; the 1σ ellipse is tilted and somewhat smaller than the rectangle given by the separate ±σ values." : "The errors are nearly independent; the separate ±σ values describe the uncertainty adequately."}`);
+        if (mcT.below > 0.05 * mcT.points.length) out.push(`**Close to the surface.** ${f((100 * mcT.below) / mcT.points.length, 0)} % of the draws give a pressure below 0 kbar, which is not physical but shows the size of the error. The pressure cannot be told from zero; report it as an upper limit, P < ${f(Math.max(0, mcT.P_kbar.p95), 1)} kbar (95 % of the draws).`);
         if (mcT.failed) out.push(`${mcT.failed} of ${mcT.N} draws gave no solution in the pressure window (the curves did not cross, or an equation could not be evaluated for the perturbed analysis) and are not in the statistics; if this fraction is large the statistics are biased towards the solvable side.`);
       } else out.push("Too few Monte Carlo draws produced a solution to give statistics.");
     } else out.push(`Without a coupled solution only the published standard errors in the table above apply, and they exclude the error of the assumed pressure or temperature.`);
@@ -181,7 +183,7 @@
       out.push(`**Exchange against other thermometers.** Fe–Mg exchange thermometers give a median of ${f(median(ex))} °C (n = ${ex.length}); thermometers of other types give ${f(median(other))} °C (n = ${other.length}). ${d > 60 ? `The exchange temperatures are ${f(d, 0)} °C lower. This pattern is the usual signature of Fe–Mg exchange continuing during cooling after the peak; the higher temperatures are then closer to peak conditions. Confirm with compositional profiles across grain contacts.` : Math.abs(d) < 30 ? "The two groups agree within 30 °C, which supports (but does not prove) that peak compositions are preserved." : `The groups differ by ${f(d, 0)} °C, within what their calibration errors allow; no systematic resetting can be inferred.`}`);
     } else if (thermo.length > 1) {
       const t = thermo.map((x) => x.T);
-      out.push(`**Spread among thermometers.** The ${t.length} thermometers evaluated at ${f(P, 2)} kbar span ${f(Math.min(...t))}–${f(Math.max(...t))} °C. They are all of the same type, so the spread reflects calibration differences, not different closure behaviour.`);
+      out.push(`**Spread among thermometers.** The ${t.length} thermometers${Number.isFinite(P) ? ` evaluated at ${f(P, 2)} kbar` : ""} span ${f(Math.min(...t))}–${f(Math.max(...t))} °C. ${thermo.every((x) => x.e.system === thermo[0].e.system) && thermo[0].e.system !== "trace" ? "They use the same minerals, so the spread mainly reflects differences between the calibrations." : "They use different minerals or reactions, so the spread can reflect growth or closure at different temperatures as well as differences between the calibrations."}`);
     }
 
     // ---- 6. figure, citations, reproducibility

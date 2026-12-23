@@ -344,3 +344,65 @@ test("CSV: Windows encoding, title line with semicolons, choosing the same file 
   await expect(page.locator("#batchTable tbody")).toContainText(String(+L.evaluate("P_Wang2021_eq1", L.prepare({ Cpx: Object.fromEntries(ox.map((o, i) => [o, v[i]])) }), { T_K: 1373.15 }).toFixed(3)));
   expect(page.errors).toEqual([]);
 });
+
+test("P-T tab: a sensible pair is preselected for the user's own sample", async ({ page }) => {
+  const sample = { Cpx: { SiO2: 51.5, TiO2: 0.7, Al2O3: 3.5, FeOt: 7.5, MgO: 16, CaO: 20, Na2O: 0.35 }, Liq: { SiO2: 50, TiO2: 1.5, Al2O3: 15, FeOt: 10, MgO: 7, CaO: 11, Na2O: 2.6, K2O: 0.3 } };
+  await page.goto("about:blank"); await page.goto("/#state=" + encodeURIComponent(JSON.stringify({ system: "cpx_liq", P: 5, T: 1000, sample })));
+  await page.click('[data-tab="tab-pt"]');
+  const want = L.recommendModels(sample, { P_kbar: 5, T_K: 1273.15, Pmin: 0, Pmax: 70 }).pairs[0], pair = async () => [await page.inputValue("#ptThermo"), await page.inputValue("#ptBaro")];
+  expect(await pair()).toEqual([want.T, want.P]); await expect(page.locator("#ptAutoHint")).toBeVisible();
+  await page.click("#runPtBtn"); await expect(page.locator("#ptSummary")).toContainText(`${want.P_kbar.toFixed(2)} kbar`);
+  expect((await page.evaluate(() => window.LithoPTApp.snapshot())).pt).toEqual([want.T, want.P]); // a link keeps the pair that was solved
+  // a pair chosen by hand stays, also when an analysis is edited
+  await page.selectOption("#ptThermo", "T_Put2008_eq33"); await expect(page.locator("#ptAutoHint")).toBeHidden();
+  await page.click('[data-tab="tab-calc"]'); await page.getByLabel("Clinopyroxene CaO", { exact: true }).fill("20.2"); await page.click('[data-tab="tab-pt"]');
+  expect(await pair()).toEqual(["T_Put2008_eq33", want.P]);
+  expect(page.errors).toEqual([]);
+});
+
+test("two-layer depth model: same depth in the P-T tab and the report; old solutions are not shared", async ({ page }) => {
+  await page.selectOption("#presetSelect", "eclogite"); await page.click('[data-tab="tab-pt"]');
+  await page.selectOption("#depthModel", "two_layer"); await page.fill("#depthRho2", "3300");
+  await page.click("#runPtBtn"); await expect(page.locator("#ptSummary")).toContainText("Two-layer crust");
+  const P = L.solvePT(await page.inputValue("#ptThermo"), await page.inputValue("#ptBaro"), L.prepare((await page.evaluate(() => window.LithoPTApp.snapshot())).sample), { Pmin: 0, Pmax: 70 }).P_kbar;
+  const km = L.pressureToDepth(P, "two_layer", 2700, { h1: 15, rho2: 3300 }).toFixed(1);
+  await expect(page.locator("#ptSummary")).toContainText(`${km} km`);
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.click('#tab-pt [data-report="md"]')]), md = require("fs").readFileSync(await dl.path(), "utf8");
+  expect(md).toContain(`depth of **${km} km**`); expect(md).toContain("two-layer crust (2700 kg/m³ down to 15 km, 3300 kg/m³ below)");
+  await page.fill("#depthRho2", "2800"); await expect(page.locator("#ptDepth")).toContainText(`${L.pressureToDepth(P, "two_layer", 2700, { h1: 15, rho2: 2800 }).toFixed(1)} km`); // without solving again
+  await page.fill("#depthRho2", "3300");
+  // out of range: flagged, default used
+  await page.fill("#depthH1", "-5"); await page.fill("#mcRel", "-3"); await page.click("#runPtBtn");
+  await expect(page.locator("#depthH1")).toHaveAttribute("aria-invalid", "true"); await expect(page.locator("#mcRel")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.locator("#ptSummary")).toContainText(`${km} km`);
+  const via = () => page.locator("#shareVia a").nth(1).getAttribute("href");
+  await page.click("#shareBtn"); expect(decodeURIComponent(await via())).toContain(" kbar"); await page.keyboard.press("Escape");
+  await page.click('[data-tab="tab-calc"]'); await page.getByLabel("Clinopyroxene CaO", { exact: true }).fill("12");
+  await page.click("#shareBtn"); expect(decodeURIComponent(await via()).split("\n")[0]).not.toContain(" kbar");
+  expect(page.errors).toEqual([]);
+});
+
+test("system options: labelled, impossible values are flagged and not used", async ({ page }) => {
+  await page.selectOption("#systemSelect", "gasp"); const g = page.getByLabel("γ Grs (garnet)"), opt = () => page.evaluate(() => window.LithoPTApp.snapshot().opt.gammaGrs);
+  await g.fill("1.3"); expect(await opt()).toBe(1.3);
+  await g.fill("-2"); await expect(g).toHaveAttribute("aria-invalid", "true"); expect(await opt()).toBe(1);
+  await page.selectOption("#systemSelect", "cpx_only"); await page.getByLabel(/coexisting melt/).fill("3"); expect(await page.evaluate(() => window.LithoPTApp.snapshot().opt.meltH2O)).toBe(3);
+  await page.getByLabel(/coexisting melt/).fill("50"); expect(await page.evaluate(() => "meltH2O" in window.LithoPTApp.snapshot().opt)).toBe(false);
+  await page.selectOption("#systemSelect", "grt_only"); await page.getByLabel(/coexisting olivine/).fill("2500"); expect(await page.evaluate(() => window.LithoPTApp.snapshot().opt.niOl)).toBe(2500);
+  await page.click('[data-tab="tab-formula"]'); await page.fill("#sf_SiO2", "-4"); await expect(page.locator("#sf_SiO2")).toHaveAttribute("aria-invalid", "true");
+  expect(page.errors).toEqual([]);
+});
+
+test("shallow sample: upper limit for P, also in the report; PNG is light in the dark theme", async ({ page }) => {
+  const Cpx = { SiO2: 52.5, TiO2: 0.5, Al2O3: 2.2, FeOt: 7, MgO: 16.5, CaO: 20.5, Na2O: 0.22 };
+  await page.goto("about:blank"); await page.goto("/#state=" + encodeURIComponent(JSON.stringify({ system: "cpx_only", P: 1, T: 1100, sample: { Cpx }, pt: ["T_Wang2021_eq2", "P_Wang2021_eq1"] })));
+  await page.click('[data-tab="tab-pt"]'); await page.click("#runPtBtn");
+  const m = L.monteCarloPT("T_Wang2021_eq2", "P_Wang2021_eq1", { Cpx }, { N: 1000, seed: 42, calibration: true, Pmin: 0, Pmax: 70 }), lim = `P < ${m.P_kbar.p95.toFixed(1)} kbar`;
+  await expect(page.locator("#ptSummary")).toContainText("Close to the surface"); await expect(page.locator("#ptSummary")).toContainText(lim);
+  const save = async (sel) => { const [d] = await Promise.all([page.waitForEvent("download"), page.click(sel)]); return require("fs").readFileSync(await d.path()); };
+  expect((await save('#tab-pt [data-report="md"]')).toString()).toContain(lim);
+  await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+  const png = (await save("#exportPngBtn")).toString("base64");
+  expect(await page.evaluate(async (b) => { const i = new Image(); i.src = "data:image/png;base64," + b; await i.decode(); const c = document.createElement("canvas"); c.width = c.height = 1; const x = c.getContext("2d"); x.drawImage(i, 0, 0); return [...x.getImageData(0, 0, 1, 1).data]; }, png)).toEqual([255, 255, 255, 255]);
+  expect(page.errors).toEqual([]);
+});
