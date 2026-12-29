@@ -1,5 +1,5 @@
 /**
- * LithoPT interpretation report v4.7.3
+ * LithoPT interpretation report v4.8.0
  * Author: Kishan Tiwari <kishantiwari@iitkgp.ac.in>
  *
  * DOM-free: builds a Markdown report from a calculation (and converts that Markdown to HTML for the
@@ -18,19 +18,23 @@
   const given = (v, d, u) => (Number.isFinite(v) ? `an assumed ${f(v, d)} ${u}` : `an unknown ${u === "kbar" ? "pressure" : "temperature"} (field empty, so equations that need it give no result)`);
   const median = (a) => { const b = a.slice().sort((x, y) => x - y), n = b.length; return n ? (b[(n - 1) >> 1] + b[n >> 1]) / 2 : NaN; };
 
-  const BASIS_NAME = { Grt: "Garnet", Cpx: "Clinopyroxene", Opx: "Orthopyroxene", Ol: "Olivine", Sp: "Spinel", Pl: "Plagioclase", Kfs: "Alkali feldspar", Bt: "Biotite", Amp: "Amphibole" };
+  const BASIS_NAME = { Grt: "Garnet", Cpx: "Clinopyroxene", Opx: "Orthopyroxene", Ol: "Olivine", Sp: "Spinel", Ilm: "Ilmenite", Pl: "Plagioclase", Kfs: "Alkali feldspar", Bt: "Biotite", Amp: "Amphibole" };
   const PHASE_NAME = Object.assign({ Liq: "Melt (glass)", Trace: "Trace-element data" }, BASIS_NAME);
   const METAMORPHIC = ["grt_bt", "gasp", "grt_cpx", "grt_opx"], MANTLE = ["two_px", "ol_sp", "grt_only"];
-  const EXCHANGE_T = (e) => e.kind === "T" && (["grt_bt", "grt_cpx", "ol_sp"].includes(e.system) || e.id === "T_Harley1984");
+  const EXCHANGE_T = (e) => e.kind === "T" && (["grt_bt", "grt_cpx", "ol_sp"].includes(e.system) || /^T_(Harley1984|Sudholz2022_GrtOpx)$/.test(e.id));
 
   /** What kind of equilibrium an equation records, and what that implies for its use. */
   function mechanism(e) {
     if (EXCHANGE_T(e)) return ["Fe–Mg cation exchange", "Exchange reactions have a small volume change and a large entropy change, so they are sensitive to temperature and only weakly to pressure. Fe–Mg diffusion continues during slow cooling, so the result can record a closure temperature below the peak."];
     if (e.kind === "P" && ["gasp", "grt_opx"].includes(e.system)) return ["Net-transfer reaction", "Net-transfer reactions change the modes of the phases and involve a large volume change, which makes them pressure-sensitive. Resetting them requires reaction progress, not only diffusion, so they tend to retain conditions closer to the peak than exchange thermometers."];
     if (["two_px", "two_fsp"].includes(e.system)) return ["Solvus (miscibility gap)", "The compositions of two coexisting minerals of the same family approach each other as temperature rises. Both must have grown together and escaped later exsolution."];
+    if (e.system === "fe_ti") return e.kind === "T" ? ["Exchange of Fe²⁺Ti for 2 Fe³⁺ between two oxides", "The temperature follows from the exchange of ulvöspinel and hematite against ilmenite and magnetite. Oxides re-equilibrate within days to years on cooling or heating, so the result is the last magmatic temperature, and only for unexsolved grains of quenched rocks."] : ["Redox equilibrium", "The oxygen fugacity is that of 6 Fe₂O₃ = 4 Fe₃O₄ + O₂ between the two oxides. It is much less sensitive to analytical error than the temperature from the same pair."];
+    if (e.id === "fO2_Arato2017") return ["Redox-dependent partitioning between magnetite and melt", "The ratio of the magnetite–melt partition coefficients of Fe and Ti rises with oxygen fugacity and depends little on temperature. Magnetite and melt must have been in equilibrium (see the Mn–Mg test); TiO₂ in the melt is low and needs a precise analysis."];
+    if (e.id === "fO2_Loucks2020") return ["Trace-element oxybarometry", "Ce⁴⁺ enters zircon far more easily than Ce³⁺, so the Ce content relative to U and Ti records the oxidation state of the melt. Inclusions of apatite, titanite or glass raise Ce and must be excluded."];
     if (["trace", "grt_only"].includes(e.system)) return ["Trace-element solubility or partitioning", "The concentration of a trace element in a single mineral depends on temperature when the mineral coexists with the buffering phases named in the calibration (and, for partitioning, a partner of assumed composition). The result is only as good as that assumption."];
     if (e.kind === "fO2") return ["Redox equilibrium", "The oxygen fugacity is obtained from the Fe3+ content of spinel, itself estimated from stoichiometry; analytical error in the spinel total therefore dominates."];
     if (e.system === "liq_only") return ["Melt saturation", "The equation gives the temperature at which the melt would be saturated in the phase concerned. It is a real temperature only if that phase was present and in equilibrium with the melt."];
+    if (e.id === "P_Molina2015") return ["Partitioning of Al and Si between two minerals", "The barometer is an empirical fit to experiments: with rising pressure amphibole takes up Al relative to plagioclase. It needs the temperature and rims in contact."];
     if (e.system === "amp_plag") return ["Net-transfer and exchange reaction between two minerals", "The thermometer is based on reactions between amphibole and plagioclase end members, with a non-ideal mixing model fitted to experiments and natural rocks. Both minerals must have been in equilibrium; use compositions of rims in contact."];
     if (e.system.endsWith("_liq")) return ["Mineral–melt equilibrium", "The partitioning of components between a mineral and its host melt was fitted to experiments. The mineral and the melt must have been in equilibrium (see the Fe–Mg exchange tests) and resemble the calibration compositions."];
     return ["Empirical single-phase calibration", "The equation was fitted to the composition of a single mineral in experiments; it assumes the mineral grew with the phases present in those experiments."];
@@ -44,7 +48,7 @@
   function build(ctx) {
     const L = ctx.L, sample = ctx.sample, s = L.prepare(Object.assign({}, sample, { cpxFe2: (ctx.eqOpt && ctx.eqOpt.cpxFe2) || "total", feMode: ctx.eqOpt && ctx.eqOpt.feMode }));
     const pt = ctx.pt && ctx.pt.det && ctx.pt.det.converged ? ctx.pt : null;
-    const rho = ctx.rho || 2700, dm = ctx.depth || { model: "constant" }, two = dm.model === "two_layer", sys = L.SYSTEMS[ctx.system], out = [];
+    const rho = ctx.rho || 2700, dm = ctx.depth || { model: "constant" }, two = dm.model === "two_layer", g = L.DEPTH_MODELS[dm.model].g, sys = L.SYSTEMS[ctx.system], out = [];
     const P = pt ? pt.det.P_kbar : ctx.cond.P_kbar, Tc = pt ? pt.det.T_K - 273.15 : ctx.cond.T_C;
     const phases = Object.keys(PHASE_NAME).filter((ph) => sample[ph] && Object.values(sample[ph]).some((v) => v > 0));
     const avail = L.EQUATIONS.filter((e) => L.phasesPresent(sample, e));
@@ -59,8 +63,9 @@
       const depth = L.pressureToDepth(P, dm.model, rho, dm);
       out.push(`The ${eT.name} thermometer and the ${eP.name} barometer intersect at **${f(Tc)} °C (${f(Tc + 273.15)} K) and ${f(P, 2)} kbar (${f(P / 10, 3)} GPa)**.`);
       if (P > 0) {
-        out.push(`For ${two ? `a two-layer crust (${rho} kg/m³ down to ${dm.h1} km, ${dm.rho2} kg/m³ below)` : `a constant overburden density of ${rho} kg/m³`} this pressure corresponds to a depth of **${f(depth)} km**${[eT, eP].some((e) => METAMORPHIC.concat(MANTLE).includes(e.system)) ? `, and to an apparent average gradient of ${f(Tc / depth)} °C/km (${f(Tc / (P / 10), 0)} °C/GPa) between the surface and that depth. The gradient is an average along an assumed lithostatic column, not a measured geotherm` : ""}.`);
-        if (METAMORPHIC.includes(eT.system) || METAMORPHIC.includes(eP.system)) {
+        out.push(`For ${two ? `a two-layer crust (${rho} kg/m³ down to ${dm.h1} km, ${dm.rho2} kg/m³ below)` : `a constant overburden density of ${rho} kg/m³${g ? ` on ${L.DEPTH_MODELS[dm.model].name}` : ""}`} this pressure corresponds to a depth of **${Number.isFinite(depth) ? `${f(depth)} km` : "(outside the range of the depth model)"}**${!g && [eT, eP].some((e) => METAMORPHIC.concat(MANTLE).includes(e.system)) ? `, and to an apparent average gradient of ${f(Tc / depth)} °C/km (${f(Tc / (P / 10), 0)} °C/GPa) between the surface and that depth. The gradient is an average along an assumed lithostatic column, not a measured geotherm` : ""}.`);
+        if (g) out.push("Terms such as upper crust or geothermal gradient are defined for the Earth and are not used here.");
+        else if (METAMORPHIC.includes(eT.system) || METAMORPHIC.includes(eP.system)) {
           const g = Tc / (P / 10), cls = g < 375 ? ["low", "the cold conditions of subduction (blueschist to eclogite)"] : g <= 775 ? ["intermediate", "thickened crust, as in collisional (Barrovian-type) belts"] : ["high", "hot crust, as in arcs, back-arcs and extensional settings (Buchan-type to granulite)"];
           out.push(`In the thermobaric-ratio classification of metamorphism (Brown & Johnson, 2018, Am. Mineral. 103, 181–196, https://doi.org/10.2138/am-2018-6166: low T/P below 375 °C/GPa, high above 775 °C/GPa), ${f(g, 0)} °C/GPa is **${cls[0]} T/P** metamorphism, typical of ${cls[1]}. A single P–T point does not define a P–T path: whether it records the peak depends on the textural position of the analysed compositions.`);
         } else if (MANTLE.includes(eT.system) || MANTLE.includes(eP.system)) {
@@ -100,7 +105,9 @@
       if (s.Pl) comp.push(`Plagioclase: X_An ${f(s.Pl.An, 3)}, X_Ab ${f(s.Pl.Ab, 3)}, X_Or ${f(s.Pl.Or, 3)}`);
       if (s.Kfs) comp.push(`Alkali feldspar: X_Or ${f(s.Kfs.Or, 3)}, X_Ab ${f(s.Kfs.Ab, 3)}, X_An ${f(s.Kfs.An, 3)}`);
       if (s.Ol) comp.push(`Olivine: Fo ${f(s.Ol.Fo, 3)}`);
-      if (s.Sp) comp.push(`Spinel: Cr# ${f(s.Sp.CrNo, 3)}, Fe³⁺/ΣR³⁺ ${f(s.Sp.XFe3, 3)}`);
+      if (s.Ilm) comp.push(`Ilmenite: ilmenite share ${f(s.Ilm.XIlm, 3)}, Fe³⁺ ${f(s.Ilm.Fe3, 3)} apfu (3 O)`);
+      if (s.Sp && s.Ilm) comp.push(`Spinel (magnetite): Ti (ulvöspinel share) ${f(s.Sp.XUsp, 3)}, Fe³⁺ ${f(s.Sp.Fe3, 3)} apfu (4 O)`);
+      else if (s.Sp) comp.push(`Spinel: Cr# ${f(s.Sp.CrNo, 3)}, Fe³⁺/ΣR³⁺ ${f(s.Sp.XFe3, 3)}`);
       if (s.Amp) comp.push(`Amphibole: Si ${f(s.Amp.c23.Si, 2)}, Al ${f(s.Amp.c23.Al, 2)} apfu (23 O), Mg# ${f(s.Amp.MgNo, 3)}`);
       if (s.Liq) comp.push(`Melt: Mg# ${f(s.Liq.MgNo, 3)}, H₂O ${f(s.Liq.H2O, 2)} wt%`);
       out.push("Components used by the equations:", comp.map((c) => `- ${c}`).join("\n"));
@@ -123,13 +130,15 @@
     if (pt) out.push("The coupled solution uses the two equations described first; all other equations that can be evaluated for the phases entered are listed in the table that follows.");
     const srTxt = (e) => {
       let v; try { v = L.evaluate(e.id, s, { P_kbar: P, T_K: Tc + 273.15, opt: ctx.eqOpt }); } catch (err) { v = NaN; }
-      const sr = L.statedRange(e.id, v);
-      return sr && sr.inside != null ? `${sr.inside ? "inside" : "outside"} the range stated in the paper (${sr.lo}–${sr.hi}). No calibration data set is distributed, so the composition itself was not compared with the experiments.`
+      const st = L.limitStatus(e.id, s, v, P, Tc + 273.15);
+      return st ? `${st.text}: ${st.why}. No calibration data set is distributed, so the composition itself was not compared with the experiments.`
         : "not checkable. No calibration data set is distributed and the paper states no T or P range, so compare the composition with the calibration range above by hand.";
     };
     for (const e of used) {
       const [kind, why] = mechanism(e), a = L.applicability(e.id, sample);
-      out.push(`### ${e.name}`, `- Identifier: ${e.id} · system: ${L.SYSTEMS[e.system].name}\n- Source: ${e.doi ? "https://doi.org/" + e.doi : e.ref || "see the Equations tab"}\n- Published standard error: ${e.see}\n- Calibration range: ${e.range}\n${L.limitWarning(e.id, s) ? `- **Warning:** ${L.limitWarning(e.id, s)}\n` : ""}- Type: ${kind}. ${why}\n- Calibration domain: ${a
+      let v0; try { v0 = L.evaluate(e.id, s, { P_kbar: P, T_K: Tc + 273.15, opt: ctx.eqOpt }); } catch (err) { v0 = NaN; }
+      const lw = L.limitWarning(e.id, s, P, e.kind === "T" ? v0 : Tc + 273.15);
+      out.push(`### ${e.name}`, `- Identifier: ${e.id} · system: ${L.SYSTEMS[e.system].name}\n- Source: ${e.doi ? "https://doi.org/" + e.doi : e.ref || "see the Equations tab"}\n- Standard error: ${L.errText(e)}${L.testedOf(e) ? ` (measured on ${L.testedOf(e).n} experiments of ${L.testedOf(e).studies} studies, compiled by Wieser et al., 2023, https://doi.org/10.1093/petrology/egad050)` : ""}\n- Calibration range: ${e.range}\n${lw ? `- **Warning:** ${lw}\n` : ""}- Type: ${kind}. ${why}\n- Calibration domain: ${a
         ? `${a.status} the ${a.dataset} (n = ${a.n}); squared Mahalanobis distance D² = ${f(a.d2)} against the 95th and 99th percentiles of the calibration data, ${f(a.p95)} and ${f(a.p99)}. ${a.status === "inside" ? "The composition resembles the calibration experiments." : a.status === "marginal" ? "The composition lies at the edge of the calibration data; expect an error larger than the published one." : "The composition is unlike the calibration experiments: the equation is being extrapolated and its published error does not apply."}${a.status === "inside" ? "" : ` Most unusual: ${a.main.phase} ${a.main.oxide}, ${f(a.main.value, 2)} wt% where the other oxides suggest about ${f(a.main.expected, 2)}.`}`
         : srTxt(e)}`);
     }
@@ -138,8 +147,8 @@
       let v; try { v = L.evaluate(e.id, s, cond); } catch (err) { v = NaN; }
       const ok = L.plausible(e.id, v), a = L.applicability(e.id, sample);
       if (ok && e.kind === "T" && e.system !== "liq_only") thermo.push({ e, T: v - 273.15 });
-      const sr = !a && ok ? L.statedRange(e.id, v) : null;
-      rows.push([e.name, L.SYSTEMS[e.system].name, !ok ? "—" : e.kind === "T" ? `${f(v - 273.15)} °C` : e.kind === "P" ? `${f(v, 2)} kbar` : e.kind === "H2O" ? `${f(v, 2)} wt% H₂O` : `${f(v, 2)} ΔFMQ`, e.see, a ? a.status : sr && sr.inside != null ? `${sr.inside ? "inside" : "outside"} stated range` : "not checkable"]);
+      const st = !a && ok ? L.limitStatus(e.id, s, v, P, Tc + 273.15) : null;
+      rows.push([e.name, L.SYSTEMS[e.system].name, !ok ? "—" : e.kind === "T" ? `${f(v - 273.15)} °C` : e.kind === "P" ? `${f(v, 2)} kbar` : e.kind === "H2O" ? `${f(v, 2)} wt% H₂O` : `${f(v, 2)} ΔFMQ`, e.see, a ? a.status : st ? st.text : "not checkable"]);
     }
     out.push(`All equations for the phases entered, thermometers at ${Number.isFinite(P) ? `${f(P, 2)} kbar` : "an unknown pressure"} and barometers at ${Number.isFinite(Tc) ? `${f(Tc)} °C` : "an unknown temperature"}:`, table(["Equation", "System", "Result", "SEE (1σ)", "Calibration domain"], rows));
 
@@ -150,7 +159,7 @@
       mcA = L.monteCarloPT(pt.tId, pt.pId, base, Object.assign({}, o, { calibration: false }));
       mcT = L.monteCarloPT(pt.tId, pt.pId, base, Object.assign({}, o, { calibration: true }));
       out.push("Three sources of uncertainty are kept apart.",
-        `- **Calibration (published SEE)**: ${eT.name} ${eT.see}; ${eP.name} ${eP.see}. This is the scatter of the calibration data about each equation. It contains experimental error, the imperfect activity model and components the equation ignores, and it does not shrink with better analyses.\n- **Analytical**: the effect of microprobe precision, obtained by Monte Carlo: ${o.N} draws, each oxide of each phase perturbed independently with σ = max(${f(o.rel * 100, 1)} % of the value, ${o.floor} wt%), seed ${o.seed}; the coupled system is solved again for every draw.\n- **Model choice**: the spread among different published equations for the same assemblage (section 5).`);
+        `- **Error of the equations**: ${eT.name} ${L.errText(eT)}; ${eP.name} ${L.errText(eP)}. A published error is the scatter of the calibration data about the equation; a measured error is the misfit to experiments compiled by Wieser et al. (2023; for Fe–Ti oxides by Arató & Audétat, 2017), and is used where it is given. It contains experimental error, the imperfect activity model and components the equation ignores, and it does not shrink with better analyses. For samples unlike the data behind either number, above all for pressure, the real error is often larger, so the total below is best read as a minimum.\n- **Analytical**: the effect of microprobe precision, obtained by Monte Carlo: ${o.N} draws, each oxide of each phase perturbed independently with σ = max(${f(o.rel * 100, 1)} % of the value, ${o.floor} wt%), seed ${o.seed}; the coupled system is solved again for every draw.\n- **Model choice**: the spread among different published equations for the same assemblage (section 5).`);
       if (mcA.T_C && mcT.T_C) {
         const row = (n, m) => [n, `${f(m.T_C.mean)} / ${f(m.T_C.median)}`, f(m.T_C.sd), `${f(m.T_C.mean - 2 * m.T_C.sd)} to ${f(m.T_C.mean + 2 * m.T_C.sd)}`, `${f(m.P_kbar.mean, 2)} / ${f(m.P_kbar.median, 2)}`, f(m.P_kbar.sd, 2), `${f(m.P_kbar.mean - 2 * m.P_kbar.sd, 2)} to ${f(m.P_kbar.mean + 2 * m.P_kbar.sd, 2)}`, f(m.rho, 3), `${m.points.length}/${m.N}`];
         out.push(table(["Monte Carlo run", "T mean / median (°C)", "σ_T", "T ±2σ", "P mean / median (kbar)", "σ_P", "P ±2σ", "ρ(T,P)", "Draws solved"], [row("Analytical only", mcA), row("Analytical + calibration", mcT)]));
@@ -177,6 +186,17 @@
         + [[ens.conflictP, "barometers", "kbar", 1], [ens.conflictT, "thermometers", "°C", 0]].filter(([c]) => c).map(([c, what, u, d]) => ` **The ${what} do not agree:** ${L.EQ[c.low.id].name} gives a median of ${f(c.low.median, d)} ${u} and ${L.EQ[c.high.id].name} ${f(c.high.median, d)} ${u}, more than three times their combined error, so the ensemble median mixes them and may describe neither. Compare only equations calibrated for this rock type.`).join(""),
         table(["Thermometer", "Barometer", "T (°C)", "P (kbar)", "Within known limits"], ens.pairs.filter((q) => q.plausible).slice(0, 40).map((q) => [L.EQ[q.T].name, L.EQ[q.P].name, f(q.T_C), f(q.P_kbar, 2), q.inDomain ? ([q.T, q.P].some((id) => L.applicability(id, sample) || L.statedRange(id, NaN)) ? "yes" : "not assessed") : "no"])));
     } else out.push(ens ? "**Model-choice ensemble.** Fewer than two compatible pairs could be solved, so no spread is reported." : "**Model-choice ensemble.** Not run.");
+    const nn = ctx.ml && ctx.ml.predict(sample);
+    if (nn) {
+      const i = nn.only ? ctx.ml.info.only : ctx.ml.info, what = nn.only ? "the clinopyroxene analysis alone" : "the clinopyroxene and melt analyses";
+      if (nn.tooDeep) out.push(`**Neural-network estimate (experimental).** Not given: the sample may come from more than ${i.Pmax} kbar, where the network was not trained.`);
+      else {
+        const s = ctx.ml.sensitivity(sample), Pn = Math.max(0, nn.P_kbar), top = s.P.slice(0, 3).map((e) => `${e.oxide} of the ${e.phase === "Cpx" ? "clinopyroxene" : "melt"}`).join(", ");
+        out.push(`**Neural-network estimate (experimental).** From ${what}, a network trained on ${i.n} published experiments (${i.studies} studies, at most ${i.Pmax} kbar) gives ${f(nn.T_C, 0)} ± ${f(nn.T68, 0)} °C and ${f(Pn, 1)} ± ${f(nn.P68, 1)} kbar (68 % intervals; 90 %: ± ${f(nn.T90, 0)} °C and ± ${f(nn.P90, 1)} kbar). The composition is ${nn.status === "marginal" ? "marginal to" : nn.status} the training data.`
+          + (pt ? (Math.abs(Tc - nn.T_C) <= nn.T90 && Math.abs(P - nn.P_kbar) <= nn.P90 ? " The solution above lies within its 90 % intervals." : " **The solution above lies outside its 90 % intervals**, so the choice of method matters for this sample.") : "")
+          + ` The pressure is most sensitive to ${top}. The network is not peer reviewed: report a published equation as the main result.` + (nn.only ? " Without a melt analysis it applies only to crystals that grew from melt." : ""));
+      }
+    }
     const ex = thermo.filter((x) => EXCHANGE_T(x.e)).map((x) => x.T), other = thermo.filter((x) => !EXCHANGE_T(x.e)).map((x) => x.T);
     if (ex.length && other.length) {
       const d = median(other) - median(ex);
@@ -188,7 +208,7 @@
 
     // ---- 6. figure, citations, reproducibility
     out.push("## 6. Diagram, sources and reproducibility");
-    if (ctx.figure) out.push(`![P–T diagram](${ctx.figure})`, "Thermometer and barometer curves, Monte Carlo draws with 1σ (solid) and 2σ (dashed) ellipses, ensemble pairs (diamonds) and the deterministic solution.");
+    if (ctx.figure) out.push(`![P–T diagram](${ctx.figure})`, "Thermometer and barometer curves, Monte Carlo draws with 1σ (solid) and 2σ (dashed) ellipses, ensemble pairs (diamonds) and the deterministic solution." + (ctx.figureNN && nn && !nn.tooDeep ? " The square is the neural-network estimate with its 68 % intervals." : ""));
     const src = new Map();
     for (const e of pt ? [eT, eP] : used) src.set(e.doi ? `https://doi.org/${e.doi}` : e.ref || e.name, e.name);
     out.push("Cite the original calibrations and the software:", [...src].map(([k, n]) => `- ${n}: ${k}`).concat([`- Tiwari, K. (2026). LithoPT: browser-based thermobarometry with calibration-domain diagnostics and model-choice uncertainty (Version v${L.VERSION}) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24341232`]).join("\n"));

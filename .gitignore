@@ -9,3 +9,7 @@ validation/_experiments.json
 LithoPT_User_Manual.docx
 .vercel
 qa/first-users/
+# experiments of other authors: kept locally, not redistributed
+validation/_*.json
+validation/_*.npz
+LithoPT_Training_Data.xlsx

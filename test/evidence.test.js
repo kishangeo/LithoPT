@@ -26,7 +26,7 @@ function direct(id, parts, x, ref, tol, source) {
 function fit(id, rows, bias, rmse, source) {
   const d = rows.map(([known, v]) => v - known), m = d.reduce((a, b) => a + b, 0) / d.length, r = Math.sqrt(d.reduce((a, b) => a + b * b, 0) / d.length);
   assert.ok(Math.abs(m) <= bias && r <= rmse, `${id}: mean ${m.toFixed(2)}, RMSE ${r.toFixed(2)} (${source})`);
-  const u = L.EQ[id].kind === "P" ? "kbar" : "°C", f = (x) => x.toFixed(u === "kbar" ? 1 : 0).replace(/^-(0(\.0)?)$/, "$1").replace("-", "−");
+  const u = { P: "kbar", fO2: "log units" }[L.EQ[id].kind] || "°C", f = (x) => x.toFixed(u === "kbar" ? 1 : u === "°C" ? 0 : 2).replace(/^-(0(\.0+)?)$/, "$1").replace("-", "−");
   if (rows.length >= 5) (experiments[id] = experiments[id] || new Set()).add(`${source} (n = ${rows.length}, mean difference ${f(m)}, RMSE ${f(r)} ${u})`); // fewer data: tested, but not counted as evidence
   n++;
 }
@@ -184,25 +184,80 @@ for (const [zr, p, ref] of [[112, 10, 750], [129, 10, 758], [59, 10, 718], [60, 
   fit("T_Thomas2010_TiQz", table("800 5 380\n900 5 813\n725 5 274\n900 10 307\n800 15 38\n900 15 103\n700 15 18\n940 15 167\n875 15 96\n775 15 40\n750 15 28\n825 15 56\n900 20 63\n875 20 46\n940 20 100\n800 20 16\n775 20 21\n850 20 49\n825 20 24")
     .map(([t, p, x]) => [t, tr("T_Thomas2010_TiQz", { Ti_qz: x }, p)]), 1, 25, "Thomas et al. (2010), " + cal);
   fit("T_Huang2012_TiQz", table("700 1 118\n600 1 52\n800 2 188\n800 10 49\n700 2 78\n800 1 266\n850 1 366\n700 10 17").map(([t, p, x]) => [t, tr("T_Huang2012_TiQz", { Ti_qz: x }, p)]), 1, 7, "Huang & Audétat (2012), " + cal);
+  fit("T_Osborne2022_TiQz", table("800 5 380\n900 5 813\n725 5 274\n900 10 307\n800 15 38\n900 15 103\n700 15 18\n940 15 167\n875 15 96\n775 15 40\n750 15 28\n825 15 56\n900 20 63\n875 20 46\n940 20 100\n800 20 16\n775 20 21\n850 20 49\n825 20 24").map(([t, p, x]) => [t, tr("T_Osborne2022_TiQz", { Ti_qz: x }, p)]), 12, 25, "experiments of Thomas et al. (2010)");
+  { // full papers: Table 1 of Osborne et al. (2022), 67 runs with rutile (their abstract and eq. 7 print the pressure term with the wrong sign), and Table 1 of Zhang et al. (2020)
+    const osb = table("850 30 16\n900 30 33\n950 30 57\n1000 30 85\n1050 30 105\n700 25 8\n750 25 12\n800 25 22\n850 25 30\n900 25 45\n950 25 70\n1000 25 112\n700 20 11\n750 20 17\n800 20 30\n850 20 37\n900 20 62\n940 20 100\n700 15 21\n700 15 23\n700 15 18\n700 15 24\n750 15 28\n775 15 40\n800 15 38\n800 15 49\n800 15 49\n820 15 58\n825 15 56\n850 15 79\n875 15 96\n900 15 103\n900 15 114\n900 15 137\n940 15 167\n960 15 252\n700 12 33\n700 12 37\n800 12 72\n800 12 87\n800 12 90\n850 12 95\n900 12 184\n900 12 223\n925 12 209\n600 10 24\n625 10 25\n700 10 51\n700 10 53\n700 10 60\n720 10 89\n800 10 118\n850 10 255\n900 10 307\n900 10 330\n925 10 345\n925 10 411\n925 10 355\n650 8 61\n725 8 114\n800 8 208\n800 8 212\n850 8 317\n900 8 445\n725 5 274\n800 5 380\n900 5 813"), zha = table("800 .5 534 1\n800 1 391 1\n800 2 293 1\n800 3 242 1\n800 4 218 1\n700 .5 287 1\n700 1 208 1\n900 1 694 1\n900 4 347 1\n800 .5 428 .79\n800 1 282 .76\n800 2 269 1\n800 3 217 1\n800 4 175 .87\n700 .5 258 1\n700 2 142 1\n900 1 378 .52\n900 4 215 .66\n700 3 116 1\n700 3 113 1\n700 4 105 1\n700 4 97 1");
+    const on = (id, rows) => rows.map(([t, p, x, a = 1]) => [t, tr(id, { Ti_qz: x, aTiO2: a }, p)]);
+    fit("T_Osborne2022_TiQz", on("T_Osborne2022_TiQz", osb), 3, 20, "Osborne et al. (2022), Table 1");
+    fit("T_Zhang2020_TiQz", on("T_Zhang2020_TiQz", zha), 3, 12, "Zhang et al. (2020), Table 1");
+  }
+  fit("T_Zhang2020_TiQz", table("700 1 118\n600 1 52\n800 2 188\n700 2 78\n800 1 266\n850 1 366").map(([t, p, x]) => [t, tr("T_Zhang2020_TiQz", { Ti_qz: x }, p)]), 75, 75, "independent experiments of Huang & Audétat (2012) at 1–2 kbar, which it reads about 65 °C too low");
   // Watson et al. (2006), Table 4: the seven quartz-saturated runs identified by Ferry & Watson (2007), Fig. 1 (56b, 62a, 68a, 69a, QTi13–15)
   const zr = table("925 3084\n1000 5406\n950 4670\n875 2772\n800 1697\n675 504\n725 711");
   for (const id of ["T_Watson2006_ZrRt", "T_FerryWatson2007_ZrRt"]) fit(id, zr.map(([t, x]) => [t, tr(id, { Zr_rt: x }, 10)]), 15, 30, "Watson et al. (2006), quartz-saturated " + cal);
+  fit("T_Kohn2020_qtz", table("925 10 3084\n1000 14 5406\n950 10 4670\n875 10 2772\n800 10 1697\n675 10 504\n725 10 711").map(([t, p, x]) => [t, tr("T_Kohn2020_qtz", { Zr_rt: x }, p)]), 5, 18, "Watson et al. (2006), quartz-saturated experiments");
+  // Thomas et al. (2015), abstract: quartz + rutile + zircon grown at 925 °C and 10 kbar, 392 ppm Ti in quartz and 4337 ppm Zr in rutile; not used by any of these equations except perhaps the last two
+  for (const [id, o, tol] of [["T_Thomas2010_TiQz", { Ti_qz: 392 }, 12], ["T_Watson2006_ZrRt", { Zr_rt: 4337 }, 5], ["T_FerryWatson2007_ZrRt", { Zr_rt: 4337 }, 5], ["T_Tomkins2007_beta", { Zr_rt: 4337 }, 5], ["T_Kohn2020_qtz", { Zr_rt: 4337 }, 26], ["T_Osborne2022_TiQz", { Ti_qz: 392 }, 28]]) { const d = tr(id, o, 10) - 925; assert.ok(Math.abs(d) <= tol, `${id} on Thomas et al. (2015): ${d.toFixed(0)} °C`); n++; }
   // Ti in zircon: the 14 experiments of Table 2 with the means of the Stillup Tal (580 °C) and Adirondack (765 °C) zircons of Table 3;
   // for Ferry & Watson (2007), which needs the silica activity, only the quartz-saturated points (run 66 and the two rocks)
   const ti = table("1350 851\n1400 1353\n1200 250\n1100 242\n1250 343\n1150 217\n1225 466\n1280 676\n1350 860\n1450 1213\n1450 1120\n1025 112\n1225 311\n1050 108\n580 1.40\n765 10.03");
   const tz = (id, rows) => rows.map(([t, x]) => [t, tr(id, { Ti_zrc: x }, 10)]);
   fit("T_Watson2006_TiZrc", tz("T_Watson2006_TiZrc", ti), 10, 60, "Watson et al. (2006), calibration data");
   fit("T_FerryWatson2007_TiZrc", tz("T_FerryWatson2007_TiZrc", ti.slice(-3)), 15, 25, "Ferry & Watson (2007), quartz-saturated calibration data");
+  fit("T_Crisp2023_TiZrc", tz("T_Crisp2023_TiZrc", ti.slice(-3)), 15, 25, "quartz-saturated run and rocks of Watson et al. (2006)");
   // Tomkins et al. (2007), Table 1: P, T, x(ZrO2) of the forward and reversal runs, below the coesite field
   const ppm = (x) => x * 91.224 / (x * 123.223 + (1 - x) * 79.866) * 1e6;
   fit("T_Tomkins2007_beta", table("0.001 1000 .009 .009\n0.001 1100 .020 .021\n0.001 1100 .019 .018\n0.001 1200 .033 .033\n0.001 1300 .057 .051\n0.001 1400 .079 .083\n0.001 1500 .114 .116\n10 1000 .008 .005\n10 1100 .014 .010\n10 1200 .022 .026\n10 1300 .036 .039\n10 1400 .055 .055\n20 1000 .004 .004\n20 1100 .009 .007\n20 1200 .013 .016\n20 1300 .027 .030\n20 1400 .035 .046")
     .map(([p, t, a, b]) => [t, tr("T_Tomkins2007_beta", { Zr_rt: ppm((a + b) / 2) }, p)]), 10, 20, "Tomkins et al. (2007), " + cal);
   fit("T_FerrySpear1978", table("799 -1.155\n799 -1.258\n738 -1.271\n749 -1.330\n698 -1.342\n698 -1.353\n651 -1.459\n651 -1.497\n599 -1.623\n599 -1.728\n550 -1.741\n550 -1.811")
     .map(([t, k]) => [t, L.EQ.T_FerrySpear1978.fn({ Grt: { XPrp: Math.exp(k), XAlm: 1 }, Bt: { XMg: 0.5 } }, 2.07) - K]), 1, 25, "Ferry & Spear (1978), " + cal);
+  for (const [k, bias, rmse] of [["HW", 23, 50], ["GS", 14, 50]]) fit("T_Bhattacharya1992_" + k, table("799 -1.155 .1\n799 -1.258 .1\n738 -1.271 .1\n749 -1.330 .1\n698 -1.342 .1\n698 -1.353 .1\n651 -1.459 .1\n651 -1.497 .1\n599 -1.623 .1\n599 -1.728 .1\n550 -1.741 .1\n550 -1.811 .1\n697 -1.113 .2\n697 -1.486 .2\n601 -1.386 .2\n601 -1.806 .2")
+    .map(([t, lnK, m]) => { const r = m / (1 - m) / Math.exp(lnK); return [t, L.EQ["T_Bhattacharya1992_" + k].fn({ Grt: { XPrp: m, XAlm: 1 - m, XGrs: 0, XSps: 0 }, Bt: { XMg: r / (1 + r) } }, 2.07) - K]; }), bias, rmse, "Ferry & Spear (1978), experiments at 2.07 kbar, part of the calibration data");
+  { // Holdaway (2000). First the experiments: Fe is raised so that the built-in Fe3+ correction (11.6 % of biotite Fe) gives the 7 % he assumed for them, with 0.10 Al(VI) per 3 cations of biotite.
+    // Then his own averages for three localities (Holdaway, 2001, Table 5: Yale 6.38 kbar, Augusta 4.03, west-central New Hampshire 4.93) against the mean analyses of the same rocks compiled by Wu (2019, CC BY): Bt Fe Mg Al(VI) Ti, Grt Fe Mg Ca Mn
+    const gb = (bt, gr, P) => L.EQ.T_Holdaway2000.fn({ Bt: { cat: { Si: 8, Fe: bt[0], Mg: bt[1], Al: bt[2], Ti: bt[3] } }, Grt: { cat: { Fe: gr[0], Mg: gr[1], Ca: gr[2], Mn: gr[3] } } }, P) - K;
+    fit("T_Holdaway2000", table("799 -1.155 .1\n799 -1.258 .1\n738 -1.271 .1\n749 -1.330 .1\n698 -1.342 .1\n698 -1.353 .1\n651 -1.459 .1\n651 -1.497 .1\n599 -1.623 .1\n599 -1.728 .1\n550 -1.741 .1\n550 -1.811 .1")
+      .map(([t, lnK, m]) => { const r = m / (1 - m) / Math.exp(lnK), mg = r / (1 + r), fe = (1 - mg) * 0.93; return [t, gb([fe / 0.884, mg, (fe + mg) * 0.0333 / 0.9667, 0], [1 - m, m, 0, 0], 2.07)]; }), 12, 25, "Ferry & Spear (1978), experiments at 2.07 kbar, part of the calibration data");
+    fit("T_Holdaway2000", table("601 6.38 1.046 1.132 .503 .106 2.227 .400 .292 .108\n608 4.03 1.142 1.202 .534 .122 1.955 .342 .144 .556\n629 4.93 1.202 1.099 .411 .126 2.003 .344 .117 .529").map((r) => [r[0], gb(r.slice(2, 6), r.slice(6), r[1])]), 7, 8, "Holdaway (2001), locality averages");
+  }
+  { // Fuhrman & Lindsley (1988), Tables 3 and 4: P, plagioclase Ab Or An, alkali feldspar Ab Or An, T(Ab) T(Or) T(An); 16 of 21 T(Ab) agree, the others by up to 37 °C
+    const rows = table("1 .654 .073 .273 .379 .603 .018 849 821 832\n1 .632 .041 .326 .319 .653 .028 807 756 776\n1 .798 .061 .141 .362 .630 .008 676 676 671\n1 .702 .076 .222 .337 .650 .013 770 772 779\n.001 .253 .029 .718 .168 .791 .041 909 892 902\n.001 .477 .072 .451 .293 .675 .033 905 868 903\n3 .544 .286 .170 .417 .484 .100 984 984 989\n3 .553 .278 .181 .342 .612 .047 884 885 921\n1 .520 .260 .220 .330 .610 .060 932 932 970\n8 .743 .014 .242 .235 .751 .014 707 612 708\n8 .785 .017 .193 .348 .639 .006 764 604 750\n8 .762 .030 .205 .256 .700 .036 723 665 725\n8 .713 .010 .273 .314 .638 .031 763 598 766\n8 .722 .008 .270 .196 .800 .004 675 582 626\n8 .796 .014 .183 .355 .605 .037 770 583 704\n8 .808 .013 .178 .385 .586 .026 778 590 779\n7.2 .802 .012 .186 .317 .656 .027 736 580 668\n7.2 .697 .008 .295 .192 .798 .010 648 586 655\n7.2 .728 .013 .259 .235 .751 .014 703 613 699\n7.2 .735 .009 .256 .223 .760 .017 695 585 681\n7.2 .751 .013 .236 .191 .796 .013 643 593 649"), f = (a) => { const t = a[0] + a[1] + a[2]; return { Ab: a[0] / t, Or: a[1] / t, An: a[2] / t }; };
+    const d = rows.map((r) => { const s = { Pl: f(r.slice(1, 4)), Kfs: f(r.slice(4, 7)) }; return [s, r, L.EQ.T_FL1988_Ab.fn(s, r[0]) - K - r[7], L.feldsparT(s, r[0])]; }), ok = d.filter((x) => Math.abs(x[2]) <= 3);
+    assert.strictEqual(ok.length, 16); assert.ok(d.every((x) => Math.abs(x[2]) < 40)); n += 2;
+    for (const [s, r, , t] of ok) direct("T_FL1988_Ab", s, r[0], r[7], 3, "Fuhrman & Lindsley (1988), Tables 3 and 4 (16 of 21 pairs within 3 °C)");
+    // Elkins & Grove (1990), Table 6: T(Ab) of their model for the first 16 of these pairs
+    const eg = [868, 813, 687, 769, 947, 952, 1049, 930, 998, 698, 763, 728, 786, 672, 783, 775], hit = eg.map((T, i) => [d[i][0], d[i][1][0], T]).filter(([s, P, T]) => Math.abs(L.EQ.T_EG1990_Ab.fn(s, P) - K - T) <= 10);
+    assert.strictEqual(hit.length, 12, "Elkins & Grove: " + hit.length); n++;
+    for (const [s, P, T] of hit) direct("T_EG1990_Ab", s, P, T, 10, "Elkins & Grove (1990), Table 6 (12 of 16 pairs within 10 °C)");
+    assert.ok(ok.filter(([, r, , t]) => Math.abs(t.Or - K - r[8]) <= 3 && Math.abs(t.An - K - r[9]) <= 3).length >= 12); n++;
+  }
   fit("T_Montierth1995", table("1310 13.1\n1300 12.5\n1260 10.9\n1240 9.9\n1230 9.6\n1220 8.9\n1210 8.5\n1200 8.3\n1190 7.6\n1180 7.1")
     .map(([t, m]) => [t, L.evaluate("T_Montierth1995", L.prepare({ Liq: { SiO2: 51, Al2O3: 13, FeOt: 10.5, CaO: 10, Na2O: 2, MgO: m } }), { P_kbar: 0.001 }) - K]), 1, 5, "Montierth et al. (1995), " + cal);
   fit("T_Harrison1984_Ap", table("1200 .8\n1300 1.6\n1400 4.05\n1200 .6\n1200 .5\n1200 .8\n1200 1.0\n1300 .9\n1100 .37\n1100 .28\n1100 .35\n1100 .35\n1500 4.25\n1300 1.0\n1300 1.7\n850 .03")
     .map(([t, p]) => [t, L.evaluate("T_Harrison1984_Ap", L.prepare({ Liq: { SiO2: 75, Al2O3: 13, FeOt: 0.7, CaO: 0.5, Na2O: 3.7, K2O: 4.8, P2O5: p } }), { P_kbar: 8 }) - K]), 10, 50, "Harrison & Watson (1984), " + cal);
+  // Klein et al. (2026), Supplementary Table 1 (CC BY 4.0): every 24th of the 478 calibration melts, sorted by temperature. T (°C), P (kbar), oxides (wt%, anhydrous)
+  const ap = table(`
+    722 2 77.45 0.06 12.75 0.53 0.05 0.55 3.63 5 0.016
+    775 20 64.84 0.1 14.71 0.35 0.22 1.88 4.63 1.53 0.03
+    800 12 72.59 0.26 15.77 1.98 0.36 4.3 4.04 0.45 0.11
+    825 7 73.8 0.2 14.4 1.76 0.47 2.55 2.75 3.97 0.07
+    850 1.25 71.52 0.25 15.49 1.87 0.24 1.17 5.12 4.12 0.053
+    850 7 71.3 0.33 15.5 2.39 0.64 2.98 2.92 3.72 0.07
+    875 5 74.4 0.17 15.1 1.18 0.71 3.26 3.76 0.99 0.32
+    900 14.6 69.2 0.38 17.1 2.6 0.68 3.48 4.66 1.72 0.18
+    900 2 63.31 0.67 15.45 4.71 1.16 4.72 4.05 0.49 0.16
+    900 10 64.88 0.67 18.05 4.81 0.91 6.02 3.84 0.38 0.34
+    909 0.5 68.96 0.45 13.11 2.03 0.24 3.11 4.71 2.74 0.02
+    925 1.5 60.81 0.74 19.18 4.82 0.92 2.78 6.77 3.47 0.33
+    940 9.3 62.21 0.41 16.32 3.47 0.29 1.56 5.51 4.58 0.12
+    950 4.1 69.69 0.55 15.01 2.84 0.81 2.86 3.37 4.55 0.19
+    950 2 53.17 0.9 18.35 4.17 0.83 2.38 7.64 4.45 0.32
+    960 2 62.3 0.67 14.3 10.5 1.97 7.33 1.82 0.41 0.55
+    1000 3 49.58 2.75 18.14 8.99 2.81 8.53 5.57 2.55 0.845
+    1000 20 64.66 1.15 17.63 3.36 1.53 5.34 4.02 1.26 0.68
+    1040 9.3 52.25 1.24 17.8 8.29 2.53 5.63 4.6 2.42 1.1
+    1100 10 48.57 4.94 9.49 16.72 1.69 10.95 1.31 0.44 1.3`).map(([t, P, SiO2, TiO2, Al2O3, FeOt, MgO, CaO, Na2O, K2O, P2O5]) => [t, P, L.prepare({ Liq: { SiO2, TiO2, Al2O3, FeOt, MgO, CaO, Na2O, K2O, P2O5 } })]);
+  for (const [id, bias, rmse] of [["T_Klein2026_Ap", 10, 40], ["T_Harrison1984_Ap", 45, 95]]) fit(id, ap.map(([t, P, s]) => [t, L.evaluate(id, s, { P_kbar: P }) - K]), bias, rmse, "experiments compiled by Klein et al. (2026)" + (id === "T_Klein2026_Ap" ? ", " + cal : ""));
 }
 { // zircon saturation: T, SiO2, TiO2, Al2O3, FeO, MgO, CaO, Na2O, K2O, M and Zr. M = (Na + K + 2Ca)/(Al·Si) is calculated by the authors and checked as well (run 11 is printed as 1.55, recalculated as 1.50 by Boehnke et al.)
   const sat = (id, rows, bias, rmse, src) => fit(id, table(rows).map(([t, Si, Ti, Al, Fe, Mg, Ca, Na, Kk, M, Zr]) => {
@@ -225,7 +280,7 @@ for (const [zr, p, ref] of [[112, 10, 750], [129, 10, 758], [59, 10, 718], [60, 
     930 59.4 0.7 16.5 3.2 1.5 4.7 3.4 1.8 1.61 980
     930 59.4 0.6 17.2 2.3 0.8 4.4 3.6 3.3 1.72 880
     930 64.2 0.6 17.8 3.7 1.6 1.8 1.6 3.8 0.88 460`, 25, 35, "Watson & Harrison (1983), calibration experiments 1–14");
-  sat("T_Boehnke2013_Zrc", `
+  const runs = `
     930 54.2 0.5 16.9 4.1 2.0 7.6 2.3 0.8 1.90 1442
     930 56.2 0.6 16.8 3.1 1.6 5.9 3.3 1.4 1.79 1339
     930 57.4 0.7 16.8 2.6 1.2 4.8 3.7 3.0 1.83 1405
@@ -266,7 +321,14 @@ for (const [zr, p, ref] of [[112, 10, 750], [129, 10, 758], [59, 10, 718], [60, 
     1000 68.1 0.4 14.8 0.9 0.2 1.7 3.7 4.5 1.42 2318
     1020 71.0 0.2 13.6 0.4 1.0 1.7 4.3 3.2 1.45 996
     1020 66.7 0.5 13.4 1.1 1.9 2.8 4.0 2.7 1.64 1692
-    1020 57.0 0.8 16.0 2.4 2.6 5.1 3.7 1.6 1.81 2384`, 5, 35, "Boehnke et al. (2013), calibration experiments");
+    1020 57.0 0.8 16.0 2.4 2.6 5.1 3.7 1.6 1.81 2384`;
+  sat("T_Boehnke2013_Zrc", runs, 5, 35, "Boehnke et al. (2013), calibration experiments");
+  // Crisp & Berry (2022) on the same runs (part of their calibration data) up to 10 kbar; run pressures in kbar, water = 100 − sum of the oxides
+  const kbar = [...Array(14).fill(6), 1.7, 1.7, 1.7, 1.2, 1.2, 1.2, 2.1, 2.1, 10, 10, 10, 10, 10, 10, ...Array(10).fill(24), 10, 10, 10], ox = ["SiO2", "TiO2", "Al2O3", "FeOt", "MgO", "CaO", "Na2O", "K2O"];
+  fit("T_Crisp2022_Zrc", table(runs).map((r, i) => {
+    const liq = { Zr_ppm: r[10], H2O: 100 - r.slice(1, 9).reduce((a, b) => a + b, 0) }; ox.forEach((o, k) => { liq[o] = r[k + 1]; });
+    return kbar[i] > 20 ? null : [r[0], L.evaluate("T_Crisp2022_Zrc", L.prepare({ Liq: liq }), { P_kbar: kbar[i] }) - K];
+  }).filter(Boolean), 5, 50, "Boehnke et al. (2013), 31 experiments up to 10 kbar, part of the calibration data");
 }
 { // Brey, Köhler & Nickel (1990), Table 2, natural lherzolites: P, T; opx and cpx (Ca Al Cr Na Ti per 6 O, 100 Mg#); garnet (Ca/3, Al, Cr, Ti, Mn/3, 100 Mg#)
   const px = ([Ca, Al, Cr, Na, Ti, mg]) => { const Si = 2 - Math.max(0, (Al + Na - Cr - 2 * Ti) / 2), fm = 4 - Si - Ca - Al - Cr - Na - Ti; return { cat: { Si, Ca, Al, Cr, Na, Ti, Mn: 0, Mg: fm * mg / 100, Fe: fm * (1 - mg / 100) } }; };
@@ -283,9 +345,13 @@ for (const [zr, p, ref] of [[112, 10, 750], [129, 10, 758], [59, 10, 718], [60, 
     60 1300 .040 .037 .006 0 0 91.0 .710 .075 .016 .089 0 90.8 .124 1.820 .125 .026 .016 82.5
     60 1300 .037 .039 .006 0 0 91.3 .700 .075 .016 .080 0 90.8 .124 1.820 .125 .022 .020 82.3`).map((r) => {
     const g = r.slice(14), Ca = 3 * g[0], Mn = 3 * g[4], fm = 3 - Ca - Mn;
-    return { P: r[0], T: r[1], na: r[5] > 0, s: { Opx: px(r.slice(2, 8)), Cpx: px(r.slice(8, 14)), Grt: { cat: { Si: 3, Ca, Mn, Mg: fm * g[5] / 100, Fe: fm * (1 - g[5] / 100), Al: g[1], Cr: g[2], Ti: g[3] } } } };
+    return { P: r[0], T: r[1], na: r[5] > 0, s: { Opx: px(r.slice(2, 8)), Cpx: px(r.slice(8, 14)), Grt: { XCa_FMC: Ca / (Ca + fm), cat: { Si: 3, Ca, Mn, Mg: fm * g[5] / 100, Fe: fm * (1 - g[5] / 100), Al: g[1], Cr: g[2], Ti: g[3] } } } };
   });
   const src = "Brey et al. (1990), experiments on natural lherzolites";
+  fit("T_Sudholz2022_GrtCpx", runs.map((r) => [r.T, L.EQ.T_Sudholz2022_GrtCpx.fn(r.s, r.P) - K]), 20, 50, src);
+  fit("T_Sudholz2022_GrtOpx", runs.map((r) => [r.T, L.EQ.T_Sudholz2022_GrtOpx.fn(r.s, r.P) - K]), 20, 95, src);
+  fit("T_Nimis2010_GrtOpx", runs.map((r) => [r.T, L.EQ.T_Nimis2010_GrtOpx.fn(r.s, r.P) - K]), 31, 72, src);
+  fit("T_Nimis2010_CaOpx", runs.map((r) => [r.T, L.EQ.T_Nimis2010_CaOpx.fn(r.s, r.P) - K]), 7, 21, src);
   fit("T_Brey1990_CaOpx", runs.map((r) => [r.T, L.EQ.T_Brey1990_CaOpx.fn(r.s, r.P) - K]), 15, 25, src);
   fit("T_Brey1990_Na", runs.filter((r) => r.na).map((r) => [r.T, L.EQ.T_Brey1990_Na.fn(r.s, r.P) - K]), 30, 56, src);
   fit("P_NimisTaylor2000", runs.map((r) => [r.P, L.EQ.P_NimisTaylor2000.fn(r.s, r.T + K)]), 1, 3.6, src);
@@ -302,11 +368,180 @@ for (const [zr, p, ref] of [[112, 10, 750], [129, 10, 758], [59, 10, 718], [60, 
   assert.ok(Math.abs(m) < 15, "Ridolfi & Renzulli (2012) against Ridolfi et al. (2010): mean " + m); n++;
 }
 
+{ // Beyer et al. (2015), Table 3, runs in graphite and Au80Pd20 capsules: P (kbar), T (°C); garnet SiO2 Al2O3 FeO MgO CaO; Cpx SiO2 TiO2 Al2O3 FeO MgO CaO Na2O. Rows 1–9 are calibration runs.
+  // Shatskiy et al. (2023), Minerals 13, 82 (CC BY), Table 3, bulk N2 at 60 kbar: runs not used by Beyer et al., within the limits of the barometer
+  const run = ([P, T, gS, gA, gF, gM, gC, S, Ti, A, F, M, C, N]) => [P, L.evaluate("P_Beyer2015", L.prepare({ Grt: { SiO2: gS, Al2O3: gA, FeOt: gF, MgO: gM, CaO: gC }, Cpx: { SiO2: S, TiO2: Ti, Al2O3: A, FeOt: F, MgO: M, CaO: C, Na2O: N } }), { T_K: T + K })];
+  fit("P_Beyer2015", table(`
+    30 1430 40.0 22.3 11.3 12.8 11.0 49.0 .37 13 5.3 10.8 17.3 2.45
+    40 1485 40.1 22.2 13.3 11.3 10.9 51.3 .32 13.7 5.5 9.1 14.6 3.9
+    40 1460 39.9 21.8 14.2 10.7 10.8 51.8 .36 13.5 5.9 8.8 14.4 3.9
+    60 1480 40.0 21.4 12.2 11.0 12.7 53.9 .16 12.4 4.6 8.7 13.0 5.6
+    50 1445 41.1 22.9 9.2 12.8 13.0 53.8 .23 12.8 3.4 9.9 15.0 4.6
+    60 1549 40.6 22.1 11.6 11.7 12.1 53.4 .19 13.8 4.4 8.7 12.8 5.4
+    60 1518 40.5 21.5 13.4 10.4 11.8 53.7 .5 12.7 5.1 8.2 13.2 4.9
+    60 1430 39.7 21.0 14.3 9.6 12.3 54.5 .35 12.9 5.0 8.2 12.9 5.2
+    70 1480 40.1 21.6 14.1 9.9 12.0 54.9 .30 12.8 5.0 8.2 12.8 5.0`).map(run), 1.6, 2.2, "Beyer et al. (2015), Table 3, calibration experiments");
+  fit("P_Beyer2015", table(`
+    60 900 38.9 19.2 12 4.33 24 54.6 0 5.08 4.42 13 18.5 4.26
+    60 950 39.9 19.4 10.3 7.48 21.2 54.8 .05 4.82 3.89 13.8 18.9 3.43
+    60 1300 41.3 21.1 9.83 15.2 10.8 54.7 .15 6.54 3.45 13.1 17.9 3.89
+    60 1400 41.1 21.6 8.98 15.5 11.3 54.5 0 6.9 3.45 13.3 17.7 3.82
+    60 1500 41.5 21.8 8.17 16.1 11 54.5 0 8.35 3.01 12.7 16.8 4.36`).map(run), 7, 9, "Shatskiy et al. (2023), independent experiments at 60 kbar");
+}
+{ // Musselwhite et al. (2006), experiments on the shergottite Yamato-980459 (runs Y5-24, Y5-25, Y5-27, Y12-31, Y12-29); part of the calibration or test data of Lessel & Putirka (2015)
+  const src = "Musselwhite et al. (2006), experiments on Yamato-980459", ox = ["SiO2", "TiO2", "Al2O3", "FeOt", "MnO", "MgO", "CaO", "Na2O", "K2O"], an = (v) => Object.fromEntries(ox.map((o, i) => [o, v[i] || 0]));
+  const G = table("49.98 .49 6.00 15.68 .50 18.73 6.59 .78 .02\n50.20 .55 7.31 15.08 .49 14.73 7.52 1.22 .04\n50.83 .61 6.19 15.58 .51 14.37 7.96 .92 .03\n49.73 .52 5.55 16.78 .50 17.06 7.18 .68 .02\n47.90 .71 7.11 18.17 .51 14.14 8.79 .98 .03").map(an);
+  const O = table("40.03 .01 .03 13.36 .34 44.94 .21\n39.57 .01 .03 15.59 .40 43.40 .22\n39.44 .01 .02 16.48 .41 42.72 .22\n39.86 .01 .04 14.79 .34 43.90 .22").map(an), X = table("56.78 .03 .58 9.55 .35 30.26 1.34 .07\n55.18 .05 1.21 11.37 .37 29.53 1.60 .05").map(an);
+  fit("T_Lessel2015_eq5", [1465, 1440, 1410, 1525].map((T, i) => [T, L.evaluate("T_Lessel2015_eq5", L.prepare({ Ol: O[i], Liq: G[i] })) - K]), 15, 50, src);
+  fit("P_Lessel2015_eq3", [0, 1].map((i) => [12, L.evaluate("P_Lessel2015_eq3", L.prepare({ Opx: X[i], Liq: G[3 + i] }), { T_K: 1800 })]), 1.5, 1.6, src);
+}
+
 // ---- independent calculations ----
 { // Sudholz et al. (2021), supplement, clinopyroxenes U64 and U29: Nimis & Taylor (2000) thermometer
   const src = "Sudholz et al. (2021), supplement";
   check(independent, "T_NimisTaylor2000", { Cpx: { SiO2: 55.11855, TiO2: 0.17955, Al2O3: 1.4266, FeOt: 2.95505, MnO: 0.1126, MgO: 17.65545, CaO: 17.9717, Na2O: 1.90005, K2O: 0.05195, Cr2O3: 2.46645 } }, { P_kbar: 60.969 }, 1198.65, 1, src);
   check(independent, "T_NimisTaylor2000", { Cpx: { SiO2: 54.46759, Al2O3: 1.78304, FeOt: 2.1001, MnO: 0.09064, MgO: 16.19784, CaO: 20.71293, Na2O: 1.72797, Cr2O3: 2.09967 } }, { P_kbar: 41.432 }, 879.76, 1, src);
+}
+{ // Molina et al. (2015): Appendix A lists Al(IV), X_Ab and RT ln D for these runs (experiments of Alonso-Perez et al.); expected P is their barometer with those printed values
+  const ox = ["SiO2", "TiO2", "Al2O3", "FeOt", "MnO", "MgO", "CaO", "Na2O", "K2O"], o = (v) => Object.fromEntries(ox.map((k, i) => [k, v[i]]));
+  for (const [T, amp, pl, a4, ab, rtd] of [
+    [900, [40.7, 1.46, 14.2, 19.9, 0.48, 7.7, 9.94, 2.12, 0.61], [48.4, 0.03, 32.6, 0.71, 0.03, 0.04, 15.6, 2.17, 0.13], 1.92, 0.20, 6639],
+    [950, [41.4, 1.97, 14.1, 16.9, 0.41, 10.1, 10, 2.09, 0.57], [48.3, 0.05, 31.9, 0.82, 0.04, 0.18, 16.1, 1.93, 0.16], 1.96, 0.18, 7385],
+    [900, [42.1, 1.91, 13.9, 17.3, 0.39, 10.4, 10.1, 1.84, 0.58], [47.4, 0.05, 33.9, 0.4, 0.03, 0.09, 17.3, 1.39, 0.12], 1.93, 0.13, 7906],
+    [900, [41.9, 1.61, 13.1, 17.5, 0.41, 9.9, 10.3, 1.86, 0.65], [46.2, 0.02, 33.6, 0.71, 0.03, 0.09, 16.9, 1.61, 0.1], 1.83, 0.15, 8252]])
+    check(author, "P_Molina2015", { Amp: o(amp), Pl: o(pl) }, { T_K: T + K }, (rtd - 8.7 * (T + K) + 23377 * a4 / 4 + 7579 * ab - 11302) / -274, 0.3, "Molina et al. (2015), Appendix A");
+  // the spreadsheet counts the 0.61 wt% F and 0.08 wt% Cl of this amphibole as cations, which LithoPT does not: 2.4 °C
+  check(author, "T_Molina2015", { Amp: { SiO2: 42.0017, TiO2: 3.9002, Al2O3: 10.8848, Cr2O3: 0.0042, FeOt: 12.5011, MnO: 0.288, MgO: 12.9093, CaO: 11.0147, Na2O: 2.7259, K2O: 0.8727 },
+    Liq: { SiO2: 65.98, TiO2: 0.72, Al2O3: 15.59, FeOt: 3.7881579, MnO: 0.12, MgO: 1.18, CaO: 2.85, Na2O: 3.9, K2O: 3.82, P2O5: 0.27 } }, {}, 951.29, 2.5, "Molina et al. (2015), supplementary spreadsheet");
+}
+{ // Médard & Le Pennec (2022) calibrated with these runs of Mutch et al. (2016, Table 5), piston-cylinder runs left out as they did; SEE stated: 0.72 kbar up to 4 kbar, 0.86 overall
+  const ox = ["SiO2", "TiO2", "Al2O3", "FeOt", "MnO", "MgO", "CaO", "Na2O", "K2O"], rows = `1.0 50.04 0.67 4.31 17.48 0.44 12.68 11.06 0.92 0.39
+2.0 48.42 0.91 4.71 18.31 0.37 11.41 10.88 1.02 0.46
+4.3 44.14 1.41 9.60 19.18 0.35 10.04 10.42 1.57 1.02
+1.0 50.51 0.61 3.85 17.59 0.40 12.69 10.73 0.87 0.37
+2.0 48.72 0.65 6.14 18.04 0.51 11.74 11.33 0.63 0.36
+1.5 49.59 0.53 4.50 19.42 0.60 11.89 9.76 0.80 0.42
+4.3 43.95 0.65 9.83 24.38 0.65 6.46 10.09 0.96 0.56
+4.3 44.59 0.81 9.97 22.94 0.68 6.43 10.46 1.00 0.76
+2.5 47.08 1.05 8.26 16.49 0.39 12.23 10.65 1.34 0.62
+3.0 46.00 1.35 9.50 15.72 0.36 12.02 10.23 1.55 0.71
+0.8 53.55 0.25 1.63 14.59 0.52 17.42 10.61 0.22 0.22
+1.5 49.25 0.66 5.11 17.21 0.80 12.54 10.54 0.80 0.32
+4.3 44.93 1.92 9.33 14.74 0.27 13.78 10.14 1.84 0.51
+1.0 52.82 0.97 4.00 7.63 0.12 18.56 12.11 0.76 0.46`.split("\n").map((r) => r.split(" ").map(Number));
+  fit("P_Medard2022", rows.map(([P, ...v]) => [P, L.EQ.P_Medard2022.fn(L.prepare({ Amp: Object.fromEntries(ox.map((k, i) => [k, v[i]])) }))]), 0.5, 1.1, "Mutch et al. (2016), Table 5, part of the calibration data"); // sum of squares 14 of the 32 kbar² that the stated SEE allows for all 43 runs
+  const t = L.EQ.T_Liao2021.fn({ Amp: { c23: { Ti: 0.3 } } }) - K; assert.ok(Math.abs(t - 902) < 1.5, "Liao " + t); (independent.T_Liao2021 ??= new Set()).add("902 °C for 0.30 Ti per formula unit, calculated by Bartoli et al. (2024), https://doi.org/10.1007/s00410-024-02149-6"); n++;
+}
+{ // Molina et al. (2015, supplement): every sixth amphibole–plagioclase pair with full analyses that lies within the limits of the 2021 equations. T (°C), P (kbar), amphibole, plagioclase
+  const am = ["SiO2", "TiO2", "Al2O3", "FeOt", "MnO", "MgO", "CaO", "Na2O", "K2O"], pl = ["SiO2", "Al2O3", "CaO", "Na2O", "K2O"], o = (k, v) => Object.fromEntries(k.map((x, i) => [x, v[i]]));
+  const R = `900 8 40.7 1.46 14.2 19.9 0.48 7.7 9.94 2.12 0.61 48.4 32.6 15.6 2.17 0.13
+925 1.324 43.85 2.39 11.1 8.64 0.13 16.11 11.12 2.26 0.38 53.59 27.42 11.17 4.83 0.18
+700 8 43.96 1.19 11.93 16.78 0.2 9.67 11.52 1.71 0.14 58.85 23.43 9.3 4.55 0.14
+965 2 43.5 2.79 11.3 13.4 0.16 13.8 10.8 2.31 0.41 49.8 31.8 15.4 2.7 0.11
+915 2.01 44.7 2.7 9.94 9.5 0.11 15.7 11.26 2.17 0.28 54.5 29.1 11.75 4.44 0.14
+1000 4.27 42.8 2.32 13.1 11.5 0.18 13.6 10.8 2.33 0.38 47.2 32.7 16.5 1.72 0.08
+850 2 43.4 2.6 10.1 13.1 0.2 13.1 11.2 1.6 0.8 47.2 33.1 16.5 1.9 0.2
+950 4 44.13 1.44 10.45 8.39 0.29 16.32 11.44 2.11 0.32 52.57 28.04 12.3 4.03 0.12
+866 2.088 45.58 1.97 9.89 13.48 0.29 14.23 10.4 1.99 0.24 56.72 27.53 9.96 5.58 0.24
+925 2 41.1 2.71 13.4 13 0.19 13.4 11.6 2.76 0.46 50.9 31 14.2 3.38 0.07`.split("\n").map((r) => r.split(" ").map(Number)).map(([T, P, ...v]) => ({ T, P, s: L.prepare({ Amp: o(am, v), Pl: o(pl, v.slice(9)) }) }));
+  for (const id of ["T_Molina2021_A2", "T_Molina2021_B2"]) fit(id, R.map((r) => [r.T, L.EQ[id].fn(r.s, r.P) - K]), 5, 25, "Experiments compiled by Molina et al. (2015)");
+}
+{ // Wlotzka (2005): olivine–chromite temperatures of his Tables 3, 4 and 6 from the chromites of Table 1. He does not list olivine, so the usual group values Fa18.5 (H), 24.5 (L) and 29.5 (LL) are used: 1 mol% Fa changes T by about 16 °C
+  const e = [];
+  for (const [fa, MgO, Al2O3, TiO2, Cr2O3, FeOt, MnO, ref] of table(`
+    18.5 3.45 6.65 2.11 55.6 29.9 0.85 694
+    18.5 3.74 6.89 1.83 57.1 28.4 0.93 711
+    18.5 3.44 6.86 2.19 57.0 28.7 0.81 711
+    18.5 3.44 6.58 2.14 57.1 29.1 0.90 703
+    18.5 3.36 6.57 2.31 56.7 29.4 0.84 710
+    18.5 3.34 6.68 2.21 56.8 29.8 0.78 704
+    24.5 2.61 5.94 3.28 55.3 31.3 0.65 724
+    24.5 2.35 6.16 2.04 57.3 30.7 0.74 685
+    24.5 2.46 5.58 2.76 54.9 32.1 0.83 710
+    24.5 5.53 6.32 2.58 57.1 27.1 0.58 888
+    24.5 3.80 5.29 3.05 58.7 26.9 0.66 841
+    29.5 2.09 5.77 3.12 56.6 30.6 0.46 697
+    29.5 1.77 5.31 4.29 55.0 31.9 0.51 686
+    29.5 1.72 5.44 2.75 55.7 32.3 0.57 676`)) {
+    const s = L.prepare({ Ol: { SiO2: 38.5, MgO: 40.304 * (100 - fa) / 100, FeOt: 71.844 * fa / 100 }, Sp: { TiO2, Al2O3, Cr2O3, FeOt, MnO, MgO } }), d = L.EQ.T_Wlotzka2005.fn(s) - K - ref;
+    assert.ok(Math.abs(d) <= 35, `Wlotzka ${ref} °C: ${d.toFixed(0)}`); assert.strictEqual(L.limitWarning("T_Wlotzka2005", s), null); e.push(d); n++;
+  }
+  assert.ok(Math.abs(e.reduce((a, b) => a + b) / e.length) < 12, "Wlotzka mean"); n++;
+  // Julesburg (L3.7): Cr spinels with the lowest and highest Cr# (Table 2) and his Fa 22.6; mean of all grains 683 ± 25 °C
+  const T = (fe, y) => L.EQ.T_Wlotzka2005.fn({ Ol: { Fo: 0.774 }, Sp: { CrNo: y, cat: { Fe2: fe, Fe3: 0, Mg: 1 - fe } } }) - K;
+  assert.ok(Math.abs((T(0.465, 0.166) + T(0.852, 0.737)) / 2 - 683) < 15, "Julesburg"); n++;
+  author.T_Wlotzka2005 = new Set(["Wlotzka (2005), Tables 1–4 and 6"]);
+}
+// ---- Fe–Ti oxides: Evans et al. (2006, Contrib. Mineral. Petrol. 152, 149–167), Tables 2 and 5, composition III; two runs whose fO2 the authors call unreliable are left out ----
+{
+  const src = "Evans et al. (2006), Table 5, part of the calibration data", T = [], F = [], hot = [];
+  for (const [t, nno, a, b, c, d, e, g, h, i, j, k, l, m] of table(`800 -0.27 13.13 4.07 38.9 39.66 4.11 0.1 47.64 0.32 9.12 35.88 6.63 0.14
+    798 0.01 9.78 4.94 43.68 36.4 4.06 0.11 46.35 0.33 11.2 33.98 7.32 0.16
+    800 0.45 7.28 4.94 48.36 33.71 4.39 0.1 44.3 0.4 14.4 32.04 7.42 0.16
+    800 0.51 9.9 5.29 43.31 36.22 4.52 0.12 46.16 0.49 10.63 33.68 7.45 0.16
+    800 0.57 7.24 4.84 48.65 33.84 4.24 0.12 42.61 0.45 17.5 30.73 7.28 0.13
+    800 1.34 6.53 3.47 50.17 33.34 3.29 0.05 37.33 0.57 28.3 28.94 4.4 0.04
+    800 1.39 6.3 3.26 52.2 33.23 3.58 0.14 40.28 0.45 23.12 30.38 5.52 0.14
+    900 -0.41 17.17 3.63 30.75 42.8 4.26 0.09 47.41 0.38 9.14 36.68 5.69 0.1
+    900 -0.02 14.9 3.99 34.74 40.63 4.39 0.09 45.45 0.35 11.1 34.75 5.84 0.12
+    900 0.47 13.38 4.3 37.19 39.17 4.39 0.12 45.44 0.31 12.25 34.3 6.22 0.15
+    900 0.73 11.71 3.94 40.54 37.77 4.14 0.08 44.63 0.34 13.9 33.89 5.87 0.15
+    900 1.16 10.21 4.35 43.48 36.15 4.59 0.12 40.76 0.5 20.93 30.8 5.53 0.14
+    900 1.38 8.98 3.65 46.3 35.53 3.81 0.1 40.05 0.52 22.27 30.91 4.83 0.12
+    900 1.59 7.59 4.77 48.11 33.57 4.79 0.13 33.79 0.8 35.85 26.15 3.96 0.13
+    900 1.88 7.34 4.24 48.55 33.09 4.68 0.12 29.26 0.83 42.21 23.66 2.46 0.09
+    900 1.91 7.76 4.86 47.54 33.53 4.95 0.14 30.5 0.74 40.32 24.39 2.84 0.09
+    909 2.5 4.1 4.52 54.45 29.5 5.28 0.12 22.71 0.93 53.54 18.17 2.09 0.07`)) {
+    const ox = (Ti, Al, f3, f2, Mn, Mg) => ({ TiO2: Ti, Al2O3: Al, FeOt: f2 + 0.89981 * f3, MnO: Mn, MgO: Mg }), s = L.prepare({ Sp: ox(a, b, c, d, e, g), Ilm: ox(h, i, j, k, l, m) }), TK = t + K;
+    const known = nno + (-478967 + 248.514 * TK - 9.7961 * TK * Math.log(TK)) / (8.314511 * TK * Math.LN10) + 25096.3 / TK - 8.735; // NNO of O'Neill & Pownceby (1993) to FMQ of Frost (1991)
+    F.push([known, L.evaluate("fO2_GhiorsoEvans2008", s, { T_K: TK })]);
+    (L.limitWarning("T_GhiorsoEvans2008", s) ? hot : T).push([t, L.evaluate("T_GhiorsoEvans2008", s, { P_kbar: 1 }) - K]);
+  }
+  assert.strictEqual(hot.length, 4); assert.ok(Math.max(...hot.map(([x, y]) => Math.abs(y - x))) > 100, "oxidised pairs are flagged for a reason"); n += 2;
+  fit("T_GhiorsoEvans2008", T, 12, 20, src); fit("fO2_GhiorsoEvans2008", F, 0.25, 0.4, src);
+}
+// ---- Arató & Audétat (2017), Table S-1: values of their own FeTiMM column, and oxide pairs of Gardner et al. (1995) grown at a known temperature ----
+for (const [a, b, c, d, SiO2, TiO2, Al2O3, FeOt, MnO, MgO, CaO, Na2O, K2O, q] of table(`0.01405 99.238 0.747 0.365 77.284 0.005769 9.523 3.861 0.024 0.032 0.24 5.298 3.996 4.729
+    18.73 64.66 0.52 1.83 64.44 0.83 14.72 6.9 0.27 1.43 4.21 4.83 2.09 -0.737
+    13.96 78.4 0.77 2.9 69.11 0.62 15.42 3.36 0.07 0.78 3.04 4.76 2.56 0.781
+    19.64 69.08 0 3.56 47.56 4.72 9.61 16.2 0 4.23 9.73 2.45 0.65 1.105`))
+  check(author, "fO2_Arato2017", { Sp: { TiO2: a, FeOt: b, MnO: c, MgO: d }, Liq: { SiO2, TiO2, Al2O3, FeOt, MnO, MgO, CaO, Na2O, K2O } }, {}, q, 0.05, "Arató & Audétat (2017), Table S-1");
+fit("T_GhiorsoEvans2008", table(`825 7.96 2.07 0.08 81.449 0.43 1.28 43.25 0.21 0.04 49.312 0.63 2.41
+    875 8.63 2.16 0.12 81.026 0.48 1.41 43.43 0.2 0.02 49.715 0.6 2.48
+    825 8.53 2.31 0.08 80.226 0.42 1.46 43.04 0.25 0.02 49.154 0.59 2.61
+    875 8.61 2.32 0.08 81.353 0.41 1.47 42.91 0.24 0.04 49.425 0.58 2.54
+    825 8.16 2.62 0.06 80.944 0.37 1.53 41.76 0.31 0.03 50.448 0.52 2.51
+    825 6.83 2.63 0.09 81.175 0.41 1.62 41.91 0.27 0.03 49.459 0.57 3.01`).map(([t, ...v]) => {
+  const ox = ([TiO2, Al2O3, Cr2O3, FeOt, MnO, MgO]) => ({ TiO2, Al2O3, Cr2O3, FeOt, MnO, MgO });
+  return [t, L.evaluate("T_GhiorsoEvans2008", L.prepare({ Sp: ox(v.slice(0, 6)), Ilm: ox(v.slice(6)) }), { P_kbar: 2 }) - K];
+}), 30, 40, "Gardner et al. (1995), independent experiments compiled by Arató & Audétat (2017)");
+// ---- Kress & Carmichael (1991), Table 5: basalt melts equilibrated at a known T (°C) and log fO2, wet-chemical Fe2O3 and FeO ----
+fit("fO2_Kress1991", table(`1437 -0.68 50.46 1.88 13.87 9.54 3.42 0.17 6.84 10.65 2.68 0.19
+1388 -0.68 50.64 1.89 13.93 10.01 2.83 0.17 6.76 10.66 2.66 0.19
+1485 -0.68 50.61 1.90 14.03 8.39 4.45 0.17 6.66 10.61 2.43 0.17
+1535 -0.68 51.09 1.89 13.94 8.41 4.43 0.17 6.77 10.67 2.43 0.17
+1584 -0.68 51.00 1.92 13.96 7.59 5.13 0.17 6.86 10.69 2.32 0.16
+1635 -0.68 50.85 1.89 13.73 6.82 5.56 0.17 6.75 10.78 2.20 0.16
+1342 -2.88 51.24 1.91 13.81 7.56 5.14 0.17 6.78 10.52 2.67 0.21
+1296 -3.06 50.90 1.91 13.85 8.18 4.71 0.17 6.82 10.61 2.69 0.20
+1249 -3.26 50.38 1.93 13.70 8.91 3.99 0.17 6.93 10.54 2.70 0.20
+1636 -6.29 52.41 2.00 14.26 0.52 10.89 0.22 6.79 11.17 0.56 0.13
+1548 -5.40 50.19 1.89 13.50 2.11 12.61 0.22 6.54 10.53 1.48 0.15
+1544 -5.42 52.27 1.95 13.95 1.82 10.39 0.21 6.69 10.90 1.23 0.14
+1632 -4.74 52.83 1.95 13.95 1.80 10.38 0.23 6.87 10.93 0.87 0.13`).map(([t, lg, SiO2, TiO2, Al2O3, Fe2O3, FeO, MnO, MgO, CaO, Na2O, K2O]) => {
+  const g = Fe2O3 * 0.89981, T_K = t + K, FeOt = FeO + g; // FMQ of Frost (1991), as in the engine
+  return [lg - (8.735 - 25096.3 / T_K), L.evaluate("fO2_Kress1991", L.prepare({ Liq: { SiO2, TiO2, Al2O3, FeOt, MnO, MgO, CaO, Na2O, K2O, Fe3Fet: g / FeOt } }), { T_K, P_kbar: 0.001 })];
+}), 0.5, 0.7, "Kress & Carmichael (1991), Table 5, part of the calibration data");
+// ---- Crisp et al. (2023), Table 4: T from Ti in zircon by Ferry & Watson (2007), their eq. 10, and by their eq. 13; Bishop Tuff, N. Qaidam, Bohemian Massif, Dabie, Kokchetav.
+//      Two localities are left out because the table contradicts itself: Sulu (5.08 ppm Ti gives a lower T than 3.60 ppm in Dabie at the same P) and NE Greenland (8.31 ppm: 672 °C by eq. 10, but 8.18 ppm: 727 °C) ----
+for (const [Ti_zrc, P_kbar, aSiO2, aTiO2, fw, cr] of table(`1.3 2 .95 1 580 564\n4.3 2 .95 1 669 650\n2.6 2 .95 .6 670 651\n2.6 2 .95 .3 729 707\n2.83 30 1 1 639 704\n11.5 30 1 1 759 842\n19 30 1 1 810 902\n3.6 35 1 1 658 747\n26.35 45 1 1 846 1017\n39.53 45 1 1 894 1081`)) {
+  const s = { Trace: { Ti_zrc, aSiO2, aTiO2 } }, src = "Crisp et al. (2023), Table 4";
+  check(independent, "T_FerryWatson2007_TiZrc", s, { P_kbar }, fw, 1.6, src); check(author, "T_Crisp2023_TiZrc", s, { P_kbar }, cr, 1.6, src);
+}
+// ---- zircon: Bishop Tuff spots of Reid et al. (2011) as calculated by Loucks et al. (2020), Electronic Appendix 3 (175 MPa, a(TiO2) 0.54) ----
+for (const [Ti_zrc, U_zrc, Ce_zrc, t, q] of [[2.778778, 2658.726, 33.409465, 765.29, 0.6432], [2.545572, 2857.1131, 35.828815, 757.44, 0.7783], [2.362538, 3101.6784, 39.766515, 750.85, 0.9528], [2.685648, 2698.6168, 32.314904, 762.22, 0.6021]]) {
+  const s = { Trace: { Ti_zrc, U_zrc, Ce_zrc, aTiO2: 0.54, aSiO2: 1 } }, src = "Loucks et al. (2020), Electronic Appendix 3";
+  check(author, "T_Loucks2020_TiZrc", s, { P_kbar: 1.75 }, t, 0.02, src); check(author, "fO2_Loucks2020", s, { T_K: 1000, P_kbar: 1.75 }, q, 0.001, src);
 }
 independent.T_HB1994_A = new Set(["Thermobar 1.0.73"]); independent.T_HB1994_B = new Set(["Thermobar 1.0.73 (core.test.js)"]);
 for (const l of fs.readFileSync(path.join(__dirname, "..", "validation", "CROSSCHECK.md"), "utf8").split(/\r?\n/)) {

@@ -1,7 +1,7 @@
 // Robustness check: random, degenerate and adversarial inputs (run: node test/fuzz.js).
 const L = require("../lithopt-core.js");
 const rng = L.mulberry32(7);
-const phases = ["Grt", "Bt", "Cpx", "Opx", "Liq", "Ol", "Pl", "Kfs", "Amp", "Sp"];
+const phases = ["Grt", "Bt", "Cpx", "Opx", "Liq", "Ol", "Pl", "Kfs", "Amp", "Sp", "Ilm"];
 const issues = {};
 const note = (k, m) => { issues[k] = issues[k] || { n: 0, ex: m }; issues[k].n++; };
 function rnd(ph) {
@@ -14,7 +14,7 @@ function rnd(ph) {
 for (let k = 0; k < 3000; k++) {
   const smp = {};
   for (const ph of phases) if (rng() < 0.5) smp[ph] = rnd(ph);
-  smp.Trace = { Ti_zrc: rng() * 50, Zr_rt: rng() * 1000, Zr_ttn: rng() * 800, Ti_qz: rng() * 200, Ti_bt_apfu: rng() * 0.6, XMg_bt: rng(), aTiO2: 1, aSiO2: 1 };
+  smp.Trace = { Ti_zrc: rng() * 50, Ce_zrc: rng() * 100, U_zrc: rng() * 2000, Zr_rt: rng() * 1000, Zr_ttn: rng() * 800, Ti_qz: rng() * 200, Ti_bt_apfu: rng() * 0.6, XMg_bt: rng(), aTiO2: 1, aSiO2: 1 };
   let s;
   try { s = L.prepare(smp); } catch (e) { note("prepare throws: " + e.message, JSON.stringify(smp).slice(0, 80)); continue; }
   for (const e of L.EQUATIONS) {

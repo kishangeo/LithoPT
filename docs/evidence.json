@@ -1,15 +1,33 @@
 {
  "count": {
-  "experiments": 14,
-  "independent": 37,
-  "author": 60,
-  "printed": 11
+  "experiments": 33,
+  "independent": 39,
+  "author": 69,
+  "printed": 15
  },
  "equations": {
   "T_FerrySpear1978": {
    "level": "experiments",
    "source": [
     "Ferry & Spear (1978), calibration experiments (n = 12, mean difference 0, RMSE 20 °C)"
+   ]
+  },
+  "T_Bhattacharya1992_HW": {
+   "level": "experiments",
+   "source": [
+    "Ferry & Spear (1978), experiments at 2.07 kbar, part of the calibration data (n = 16, mean difference −22, RMSE 50 °C)"
+   ]
+  },
+  "T_Bhattacharya1992_GS": {
+   "level": "experiments",
+   "source": [
+    "Ferry & Spear (1978), experiments at 2.07 kbar, part of the calibration data (n = 16, mean difference −11, RMSE 45 °C)"
+   ]
+  },
+  "T_Holdaway2000": {
+   "level": "experiments",
+   "source": [
+    "Ferry & Spear (1978), experiments at 2.07 kbar, part of the calibration data (n = 12, mean difference −5, RMSE 21 °C)"
    ]
   },
   "T_EllisGreen1979": {
@@ -36,10 +54,28 @@
     "Ravna (2000), Table 5"
    ]
   },
+  "T_Sudholz2022_GrtCpx": {
+   "level": "experiments",
+   "source": [
+    "Brey et al. (1990), experiments on natural lherzolites (n = 11, mean difference −15, RMSE 35 °C)"
+   ]
+  },
+  "T_Sudholz2022_GrtOpx": {
+   "level": "experiments",
+   "source": [
+    "Brey et al. (1990), experiments on natural lherzolites (n = 11, mean difference 8, RMSE 57 °C)"
+   ]
+  },
   "T_Harley1984": {
    "level": "author",
    "source": [
     "Harley (1984), Table 2"
+   ]
+  },
+  "T_Nimis2010_GrtOpx": {
+   "level": "experiments",
+   "source": [
+    "Brey et al. (1990), experiments on natural lherzolites (n = 11, mean difference 30, RMSE 71 °C)"
    ]
   },
   "P_Brey1990": {
@@ -72,6 +108,12 @@
     "Brey et al. (1990), experiments on natural lherzolites (n = 11, mean difference 6, RMSE 22 °C)"
    ]
   },
+  "T_Nimis2010_CaOpx": {
+   "level": "experiments",
+   "source": [
+    "Brey et al. (1990), experiments on natural lherzolites (n = 11, mean difference −6, RMSE 20 °C)"
+   ]
+  },
   "T_Brey1990_Na": {
    "level": "printed",
    "source": [
@@ -91,9 +133,15 @@
    ]
   },
   "T_FerryWatson2007_TiZrc": {
-   "level": "printed",
+   "level": "independent",
    "source": [
-    "printed equation"
+    "Crisp et al. (2023), Table 4"
+   ]
+  },
+  "T_Crisp2023_TiZrc": {
+   "level": "author",
+   "source": [
+    "Crisp et al. (2023), Table 4"
    ]
   },
   "T_Watson2006_ZrRt": {
@@ -126,6 +174,18 @@
     "printed equation"
    ]
   },
+  "T_Kohn2020_qtz": {
+   "level": "experiments",
+   "source": [
+    "Watson et al. (2006), quartz-saturated experiments (n = 7, mean difference 1, RMSE 14 °C)"
+   ]
+  },
+  "T_Kohn2020_coe": {
+   "level": "printed",
+   "source": [
+    "printed equation"
+   ]
+  },
   "T_Hayden2008_ZrTtn": {
    "level": "author",
    "source": [
@@ -142,6 +202,20 @@
    "level": "experiments",
    "source": [
     "Thomas et al. (2010), calibration experiments (n = 19, mean difference 0, RMSE 23 °C)"
+   ]
+  },
+  "T_Osborne2022_TiQz": {
+   "level": "experiments",
+   "source": [
+    "experiments of Thomas et al. (2010) (n = 19, mean difference −10, RMSE 22 °C)",
+    "Osborne et al. (2022), Table 1 (n = 67, mean difference 2, RMSE 18 °C)"
+   ]
+  },
+  "T_Zhang2020_TiQz": {
+   "level": "experiments",
+   "source": [
+    "Zhang et al. (2020), Table 1 (n = 22, mean difference 0, RMSE 9 °C)",
+    "independent experiments of Huang & Audétat (2012) at 1–2 kbar, which it reads about 65 °C too low (n = 6, mean difference −66, RMSE 66 °C)"
    ]
   },
   "T_Huang2012_TiQz": {
@@ -162,10 +236,23 @@
     "Boehnke et al. (2013), calibration experiments (n = 41, mean difference 3, RMSE 34 °C)"
    ]
   },
+  "T_Crisp2022_Zrc": {
+   "level": "experiments",
+   "source": [
+    "Boehnke et al. (2013), 31 experiments up to 10 kbar, part of the calibration data (n = 31, mean difference −2, RMSE 47 °C)"
+   ]
+  },
   "T_Harrison1984_Ap": {
    "level": "experiments",
    "source": [
-    "Harrison & Watson (1984), calibration experiments (n = 16, mean difference −9, RMSE 40 °C)"
+    "Harrison & Watson (1984), calibration experiments (n = 16, mean difference −9, RMSE 40 °C)",
+    "experiments compiled by Klein et al. (2026) (n = 20, mean difference 11, RMSE 93 °C)"
+   ]
+  },
+  "T_Klein2026_Ap": {
+   "level": "experiments",
+   "source": [
+    "experiments compiled by Klein et al. (2026), calibration experiments (n = 20, mean difference 3, RMSE 30 °C)"
    ]
   },
   "T_Put2008_eq13": {
@@ -262,6 +349,18 @@
    "level": "author",
    "source": [
     "Putirka (2008), Table 7 (Toba)"
+   ]
+  },
+  "T_FL1988_Ab": {
+   "level": "author",
+   "source": [
+    "Fuhrman & Lindsley (1988), Tables 3 and 4 (16 of 21 pairs within 3 °C)"
+   ]
+  },
+  "T_EG1990_Ab": {
+   "level": "author",
+   "source": [
+    "Elkins & Grove (1990), Table 6 (12 of 16 pairs within 10 °C)"
    ]
   },
   "T_Put2008_eq27a": {
@@ -465,6 +564,12 @@
     "Thermobar 1.0.73"
    ]
   },
+  "P_Ridolfi2021": {
+   "level": "printed",
+   "source": [
+    "printed equation"
+   ]
+  },
   "T_Ridolfi2012": {
    "level": "printed",
    "source": [
@@ -563,6 +668,73 @@
    "level": "independent",
    "source": [
     "Thermobar 1.0.73 (core.test.js)"
+   ]
+  },
+  "P_Medard2022": {
+   "level": "experiments",
+   "source": [
+    "Mutch et al. (2016), Table 5, part of the calibration data (n = 14, mean difference 0.5, RMSE 1.0 kbar)"
+   ]
+  },
+  "T_Liao2021": {
+   "level": "independent",
+   "source": [
+    "902 °C for 0.30 Ti per formula unit, calculated by Bartoli et al. (2024), https://doi.org/10.1007/s00410-024-02149-6"
+   ]
+  },
+  "P_Molina2015": {
+   "level": "author",
+   "source": [
+    "Molina et al. (2015), Appendix A"
+   ]
+  },
+  "T_Molina2015": {
+   "level": "author",
+   "source": [
+    "Molina et al. (2015), supplementary spreadsheet"
+   ]
+  },
+  "T_Molina2021_A2": {
+   "level": "experiments",
+   "source": [
+    "Experiments compiled by Molina et al. (2015) (n = 10, mean difference 0, RMSE 18 °C)"
+   ]
+  },
+  "T_Molina2021_B2": {
+   "level": "experiments",
+   "source": [
+    "Experiments compiled by Molina et al. (2015) (n = 10, mean difference 0, RMSE 19 °C)"
+   ]
+  },
+  "P_Beyer2015": {
+   "level": "experiments",
+   "source": [
+    "Beyer et al. (2015), Table 3, calibration experiments (n = 9, mean difference 1.4, RMSE 2.0 kbar)",
+    "Shatskiy et al. (2023), independent experiments at 60 kbar (n = 5, mean difference −4.9, RMSE 7.0 kbar)"
+   ]
+  },
+  "P_Lessel2015_eq1": {
+   "level": "printed",
+   "source": [
+    "printed equation"
+   ]
+  },
+  "T_Lessel2015_eq2": {
+   "level": "printed",
+   "source": [
+    "printed equation"
+   ]
+  },
+  "P_Lessel2015_eq3": {
+   "level": "printed",
+   "source": [
+    "printed equation"
+   ]
+  },
+  "T_Lessel2015_eq5": {
+   "level": "printed",
+   "source": [
+    "printed equation"
    ]
   },
   "P_Put2003": {
@@ -679,6 +851,12 @@
     "Thermobar 1.0.73"
    ]
   },
+  "T_Wlotzka2005": {
+   "level": "author",
+   "source": [
+    "Wlotzka (2005), Tables 1–4 and 6"
+   ]
+  },
   "T_Helz1987_MgO": {
    "level": "independent",
    "source": [
@@ -722,9 +900,40 @@
    ]
   },
   "fO2_Kress1991": {
-   "level": "printed",
+   "level": "experiments",
    "source": [
-    "printed equation"
+    "Kress & Carmichael (1991), Table 5, part of the calibration data (n = 13, mean difference 0.44, RMSE 0.63 log units)"
+   ]
+  },
+  "T_GhiorsoEvans2008": {
+   "level": "experiments",
+   "source": [
+    "Evans et al. (2006), Table 5, part of the calibration data (n = 13, mean difference −8, RMSE 16 °C)",
+    "Gardner et al. (1995), independent experiments compiled by Arató & Audétat (2017) (n = 6, mean difference −24, RMSE 34 °C)"
+   ]
+  },
+  "fO2_GhiorsoEvans2008": {
+   "level": "experiments",
+   "source": [
+    "Evans et al. (2006), Table 5, part of the calibration data (n = 17, mean difference −0.19, RMSE 0.33 log units)"
+   ]
+  },
+  "fO2_Arato2017": {
+   "level": "author",
+   "source": [
+    "Arató & Audétat (2017), Table S-1"
+   ]
+  },
+  "fO2_Loucks2020": {
+   "level": "author",
+   "source": [
+    "Loucks et al. (2020), Electronic Appendix 3"
+   ]
+  },
+  "T_Loucks2020_TiZrc": {
+   "level": "author",
+   "source": [
+    "Loucks et al. (2020), Electronic Appendix 3"
    ]
   },
   "T_Ryan1996": {

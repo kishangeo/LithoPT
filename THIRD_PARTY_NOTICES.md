@@ -1,6 +1,6 @@
 # Third-party notices
 
-*LithoPT v4.7.3 · Kishan Tiwari (kishantiwari@iitkgp.ac.in)*
+*LithoPT v4.8.0 · Kishan Tiwari (kishantiwari@iitkgp.ac.in)*
 
 LithoPT contains no third-party source code. Published data that it uses are listed under *Published data*.
 
@@ -28,3 +28,11 @@ LithoPT.
 (ESL10914-mmc1) of Hasterok, D., Chapman, D.S., 2011. Heat production and geotherms for the continental
 lithosphere. Earth and Planetary Science Letters 307, 59–70. https://doi.org/10.1016/j.epsl.2011.04.034.
 Please cite that paper when using these curves.
+
+`lithopt-ml.js` contains the weights of two sets of neural networks and the coefficients of a pressure equation,
+fitted by the author to experiments compiled by Neave and Putirka (2017, https://doi.org/10.2138/am-2017-5968),
+Petrelli et al. (2020, https://doi.org/10.1029/2020JB020130; data https://doi.org/10.5281/zenodo.3972790), Wang et al.
+(2021, https://doi.org/10.5194/ejm-33-621-2021), Jorgenson et al. (2022, https://doi.org/10.1029/2021JB022904; data
+https://doi.org/10.5281/zenodo.5838122) and Wieser et al. (2023, https://doi.org/10.1093/petrology/egad050). The test on
+later studies uses the compilation of Guo and Wang (2026, https://doi.org/10.60520/IEDA/114343, CC-BY-4.0). The
+analyses are not distributed; the 197 original studies are listed in `validation/TRAINING_STUDIES.md`.

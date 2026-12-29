@@ -1,5 +1,5 @@
 /**
- * LithoPT core engine v4.7.3
+ * LithoPT core engine v4.8.0
  * Author: Kishan Tiwari <kishantiwari@iitkgp.ac.in>
  *
  * Pure, DOM-free calculation library: stoichiometry, mineral components, thermobarometric
@@ -19,7 +19,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const VERSION = "4.7.3";
+  const VERSION = "4.8.0";
   const R = 8.314462618; // J mol⁻¹ K⁻¹ (CODATA 2018)
   const ln = Math.log, log10 = Math.log10;
 
@@ -127,7 +127,14 @@
   }
   function spinel(comp) { // 4 O, 3 cations, Droop Fe3+
     const c = droopRecalc(comp, 4, 3).cat, r3 = c.Al + c.Cr + c.Fe3;
-    return { cat: c, CrNo: c.Cr / (c.Cr + c.Al), XFe2: c.Fe2 / (c.Fe2 + c.Mg), XFe3: c.Fe3 / r3, XAl: c.Al / r3 };
+    const o = droopRecalc(oxideOnly(comp), 4, 3).cat, e = 1e-6; // X: (Mg + Mn), Cr, Ti and Fe3+ end members of the Fe–Ti oxide equations
+    return { cat: c, CrNo: c.Cr / (c.Cr + c.Al), XFe2: c.Fe2 / (c.Fe2 + c.Mg), XFe3: c.Fe3 / r3, XAl: c.Al / r3, XUsp: o.Ti, Fe3: o.Fe3, Mg: o.Mg, Mn: o.Mn, X: [Math.max(e, o.Mg + o.Mn), Math.max(e, o.Cr / 2), Math.max(e, o.Ti), Math.min(o.Fe3 / 2, 1 - o.Cr / 2 - o.Ti - 4 * e)] }; // the rest, Al, must stay above zero
+  }
+  /** Si, Ca, Na and K in an oxide analysis come from its surroundings and are left out. */
+  const oxideOnly = (c) => ({ TiO2: c.TiO2, Al2O3: c.Al2O3, Cr2O3: c.Cr2O3, FeOt: c.FeOt, MnO: c.MnO, MgO: c.MgO });
+  function ilmenite(comp) { // 3 O, 2 cations, Droop Fe3+; X: Fe2+, Mg, Mn (ilmenite, geikielite, pyrophanite) and (Al + Cr)/2
+    const c = droopRecalc(oxideOnly(comp), 3, 2).cat, e = 1e-6;
+    return { cat: c, XIlm: c.Fe2 + c.Mg + c.Mn, Fe3: c.Fe3, Mg: c.Mg, Mn: c.Mn, X: [c.Fe2, Math.max(e, c.Mg), Math.max(e, c.Mn), Math.max(e, (c.Al + c.Cr) / 2)] };
   }
   function liquid(comp) {
     const p = cationFractions(comp, PUT_OX), mf = {};
@@ -144,7 +151,7 @@
 
   const MINERAL_BASIS = {
     Garnet: { nOx: 12, nCat: 8 }, Clinopyroxene: { nOx: 6, nCat: 4 }, Orthopyroxene: { nOx: 6, nCat: 4 },
-    Olivine: { nOx: 4, nCat: 3 }, Spinel: { nOx: 4, nCat: 3 }, Plagioclase: { nOx: 8, nCat: 5 },
+    Olivine: { nOx: 4, nCat: 3 }, Spinel: { nOx: 4, nCat: 3 }, Ilmenite: { nOx: 3, nCat: 2 }, Plagioclase: { nOx: 8, nCat: 5 },
     "Alkali feldspar": { nOx: 8, nCat: 5 }, Biotite: { nOx: 22, nCat: null }, Amphibole: { nOx: 23, nCat: null }
   };
   /** Structural formula; Droop Fe3+ only where the ideal cation total is fixed. */
@@ -168,7 +175,9 @@
     gasp: { name: "GASP (garnet–Al2SiO5–plagioclase–quartz)", phases: ["Grt", "Pl"] },
     two_px: { name: "Two-pyroxene", phases: ["Cpx", "Opx"] },
     ol_sp: { name: "Olivine–spinel", phases: ["Ol", "Sp"] },
-    trace: { name: "Trace-element thermometry", phases: ["Trace"] },
+    fe_ti: { name: "Magnetite–ilmenite (Fe–Ti oxides)", phases: ["Sp", "Ilm"] },
+    mt_liq: { name: "Magnetite–liquid", phases: ["Sp", "Liq"] },
+    trace: { name: "Trace-element thermometry and oxybarometry", phases: ["Trace"] },
     liq_only: { name: "Liquid-only (saturation thermometry)", phases: ["Liq"] },
     cpx_liq: { name: "Clinopyroxene–liquid", phases: ["Cpx", "Liq"] },
     cpx_only: { name: "Clinopyroxene-only", phases: ["Cpx"] },
@@ -190,10 +199,11 @@
     if (!(s > 0)) throw new Error("Composition is empty");
     const c13 = {};
     for (const el in cat) c13[el] = (13 * cat[el]) / s;
+    c13.sum = 13 + c13.Ca + c13.Na + c13.K;
     return { c13, c23: cationsPerOxygen(comp, 23), MgNo: cat.Mg / (cat.Mg + cat.Fe) };
   }
   const PHASE_MODEL = {
-    Grt: garnet, Bt: biotite, Cpx: clinopyroxene, Opx: orthopyroxene, Pl: feldspar, Kfs: feldspar, Ol: olivine, Sp: spinel, Liq: liquid, Amp: amphibole,
+    Grt: garnet, Bt: biotite, Cpx: clinopyroxene, Opx: orthopyroxene, Pl: feldspar, Kfs: feldspar, Ol: olivine, Sp: spinel, Ilm: ilmenite, Liq: liquid, Amp: amphibole,
     Trace: (t) => Object.assign({}, t)
   };
 
@@ -206,12 +216,191 @@
   }
   /** GASP: 3 An = Grs + 2 Al2SiO5 + Qz; ΔG°(J, T in °C) + RT ln K + ΔV·P = 0 with ΔV < 0. */
   function gaspP(s, T, opt, dG0, dV) {
-    const gG = (opt && opt.gammaGrs) || 1, gA = (opt && opt.gammaAn) || 1;
-    const lnK = ln((gG * s.Grt.XGrs) ** 3 / (gA * s.Pl.An) ** 3);
-    return (dG0(T - 273.15) + R * T * lnK) / dV / 1000;
+    const gG = (opt && opt.gammaGrs) || 1, at = (gA) => (dG0(T - 273.15) + R * T * ln((gG * s.Grt.XGrs) ** 3 / (gA * s.Pl.An) ** 3)) / dV / 1000;
+    if (opt && opt.gammaAn) return at(opt.gammaAn);
+    let P = 6; for (let i = 0; i < 12; i++) P = at(gammaAn(s.Pl, T, P)); // P enters only through small excess volumes
+    return P;
+  }
+  // ---- Fe–Ti oxides: Ghiorso & Evans (2008) ----------------------------------------------------
+  // Exchange Fe2O3 + Fe2TiO4 = FeTiO3 + Fe3O4 gives T, 6 Fe2O3 = 4 Fe3O4 + O2 gives fO2. Spinel: Sack & Ghiorso (1991, Am. Mineral. 76, 827–847; Mn counted as Mg);
+  // rhombohedral oxide: Ghiorso & Evans (2008), Table 2, "super-system"; end members: Berman (1988), ulvöspinel their eq. 138; O2: NIST-JANAF (Chase, 1998). kJ, K, 1 bar.
+  // Both minerals are at their equilibrium cation order at every T, found by minimising G with analytic derivatives.
+  const feti = (() => {
+    const Rk = R / 1000;
+  /** Damped Newton minimiser over ordering variables; f(q) returns [G, gradient, Hessian] or null outside the feasible region. */
+  function order(f,q){
+    let c=f(q); if(!c)return null;
+    for(let it=0;it<100;it++){
+      const [G,g,H]=c,n=q.length; let lam=0,d=null;
+      for(let k=0;k<30;k++){ // shift the Hessian until it is positive definite (Cholesky)
+        const L=H.map((r,i)=>r.map((v,j)=>v+(i===j?lam*(1+Math.abs(H[i][i])):0))); let ok=true;
+        for(let i=0;i<n&&ok;i++)for(let j=0;j<=i;j++){let s=L[i][j];for(let m=0;m<j;m++)s-=L[i][m]*L[j][m];if(i===j){if(!(s>0)){ok=false;break;}L[i][i]=Math.sqrt(s);}else L[i][j]=s/L[j][j];}
+        if(ok){d=g.map(v=>-v);for(let i=0;i<n;i++){for(let m=0;m<i;m++)d[i]-=L[i][m]*d[m];d[i]/=L[i][i];}for(let i=n-1;i>=0;i--){for(let m=i+1;m<n;m++)d[i]-=L[m][i]*d[m];d[i]/=L[i][i];}break;}
+        lam=lam?lam*4:1e-3;}
+      if(!d)return null;
+      let k=1,nx=null; for(let m=0;m<60;m++,k/=2){const p=q.map((v,i)=>v+k*d[i]),r=f(p);if(r&&r[0]<=G+1e-12){nx=r;q=p;break;}}
+      if(!nx)break; c=nx; if(Math.max(...d.map(Math.abs))<1e-10)break;}
+    return {q,G:c[0]};}
+  const SP={W11:18.828,W22:15.062,W55:0,d11:-36.401,d55:26.150,G24:27.405,G25:33.681,GEX:-15.062,GX:10.042,Wo:8.368,Wt:8.368,W13:47.279,W14:87.027,W15:41.840,W15p:48.953,W1p3:24.686,W1p4:51.882,W1p5:60.250,W1p5p:29.288,W23:40.585,W24:52.718,W25p:64.015,W2p4:45.606,W2p5:60.250,W34:41.840,W34m:43.514,W35:41.840,W35p:0,W45:25.104,W45p:8.368,W45pm:7.531};
+  function spModel(p){const {W11,W22,W55,d11,d55,G24,G25,GEX,GX,Wo,Wt,W14,W15,W15p,W1p4,W1p5,W1p5p,W24,W25p,W2p4,W2p5,W45,W45p,W45pm,W13,W1p3,W23,W34,W34m,W35,W35p}=p;
+    // v = [X2, X3, X4, X5, s1, s2, s4]
+    const L=[(Wo+W24-W14+G24)/2+(GX+GEX)/4,W13,W14,W15,(W24-W14-Wo+G24)/2+(GX+GEX)/4,W11+d11,W15p-W15+d55];
+    const Q=[[0,0,-(Wt+Wo+GX)/4],[1,1,-W13],[2,2,-W14],[3,3,-W15],[4,4,-(Wt+Wo-GX)/4],[5,5,-W11],[6,6,-W55],
+     [0,1,(Wt-Wo+W13-W23-GEX)/2+W34m-W34+G24],[0,2,(Wt+W14-W24+G24)/2+(GX-GEX)/4],[0,3,(W2p5-W1p5+W11-W22)/2+G25],
+     [0,4,(Wo-Wt)/2],[0,5,(Wt-Wo+W11-W22-GEX)/2+W2p4-W1p4+G24],[0,6,(Wt-Wo+W1p5-W2p5+W15p-W25p+W22-W11-GEX)/2+W45pm-W45p+G24-G25],
+     [1,2,W34-W13-W14],[1,3,W35-W13-W15],[1,4,(Wt+Wo+W13-W23-GX)/2],[1,5,W1p3-W13-W11],[1,6,W35p-W35+W15-W15p],[2,3,W45-W14-W15],
+     [2,4,(Wt+W14-W24-G24)/2+(GEX-GX)/4],[2,5,W1p4-W14-W11],[2,6,W45p-W45+W15-W15p],[3,4,(W2p5-W1p5+W11-W22)/2],[3,5,W1p5-W15-W11],[3,6,W15-W15p+W55],
+     [4,5,(Wt+Wo+W11-W22-GX)/2],[4,6,(Wt+Wo+W15p-W25p+W1p5-W2p5+W22-W11-GX)/2],[5,6,W15-W15p+W1p5p-W1p5]];
+    const h=.5,q=.25; // site fractions (Table 1): [sites per formula, constant, coefficients of v]
+    const S=[[1,0,[h,0,0,0,h,0,0]],[1,0,[-h,1,1,0,-h,1,1]],[1,0,[0,0,0,1,0,0,-1]],[1,1,[0,-1,-1,-1,0,-1,0]],[2,0,[0,1,0,0,0,0,0]],[2,0,[q,0,0,0,-q,0,0]],
+     [2,h,[-q,-h,0,0,q,-h,-h]],[2,0,[0,0,0,h,0,0,h]],[2,h,[0,-h,-h,-h,0,h,0]],[2,0,[0,0,h,0,0,0,0]]];
+    return (T,v)=>{let G=0;const g=L.slice(),H=[0,1,2].map(()=>[0,0,0]);for(let i=0;i<7;i++)G+=L[i]*v[i];
+      for(const [i,j,w] of Q){G+=w*v[i]*v[j];g[i]+=w*v[j];g[j]+=w*v[i];if(i>3){H[i-4][j-4]+=w;H[j-4][i-4]+=w;}}
+      for(const [n,b,a] of S){let x=b;for(let i=0;i<7;i++)x+=a[i]*v[i];if(!(x>0))return null;const r=n*Rk*T,l=ln(x);G+=r*x*l;for(let i=0;i<7;i++)if(a[i])g[i]+=r*a[i]*(l+1);for(let i=4;i<7;i++)if(a[i])for(let j=4;j<7;j++)H[i-4][j-4]+=r*a[i]*a[j]/x;}
+      return [G,g,H];};}
+  const RH={W:22.536,dW:-5.627,Wii:69.908,d2:12.756,Whii:-0.833,Whc:69,a:0.073021,c:[[2.6,88.1],[2.2,30.244],[2.6,2.6]]}; // c: Il-Gk, Il-Py, Gk-Py [W, W^T]
+  const rhModel=(M)=>(T,v)=>{ // v = [X Il, Y Gk, Z Py, C Cr, s, t, u]
+    const C=v[3],n=v[0]+v[1]+v[2],h=1-n-C,o=v[4]+v[5]+v[6],r=Rk*T,k=M.dW/2+M.Whii/4,g=[0,0,0,0,0,0,0],H=[0,1,2].map(()=>[0,0,0]);if(!(h>0&&C>0))return null;
+    let G=M.Whc*h*C,gh=M.Whc*C,b=1-M.a;g[3]=M.Whc*h;
+    G+=2*b*r*(h*ln(h)+C*ln(C));gh+=2*b*r*(ln(h)+1);g[3]+=2*b*r*(ln(C)+1);
+    for(let i=0;i<3;i++){const p=v[i],q=v[4+i],B=M.Wii/4+h*k-C*M.dW/2,e=p*p-q*q;if(!(p>Math.abs(q)))return null;
+      G+=(M.W+(h-p)*M.dW)*h*p+(M.W+(p-C)*M.dW)*p*C+B*e+M.d2/4*e*q*q;
+      g[i]+=(M.W+(h-2*p)*M.dW)*h+(M.W+(2*p-C)*M.dW)*C+2*p*B+M.d2/2*p*q*q;g[4+i]+=-2*q*B+M.d2/2*q*(p*p-2*q*q);
+      gh+=(M.W+(2*h-p)*M.dW)*p+k*e;g[3]+=(M.W+(p-2*C)*M.dW)*p-M.dW/2*e;H[i][i]+=-2*B+M.d2/2*(p*p-6*q*q);}
+    [[0,1],[0,2],[1,2]].forEach(([i,j],m)=>{const [w,z]=M.c[m],A=(w+z)/2,D=(w-z)/2;G+=A*v[i]*v[j]+D*v[4+i]*v[4+j];g[i]+=A*v[j];g[j]+=A*v[i];g[4+i]+=D*v[5+j-1];g[4+j]+=D*v[4+i];H[i][j]+=D;H[j][i]+=D;});
+    for(let i=0;i<4;i++){const p=i<3?v[i]:n,q=i<3?v[4+i]:o,a=(p+q)/2,d=(p-q)/2;if(!(a>0&&d>0))return null;const la=ln(a),ld=ln(d),lp=ln(p/2);
+      G+=r*(a*la+d*ld-M.a*p*lp);const gp=r*((la+ld)/2+1-M.a*(lp+1)),gq=r*(la-ld)/2,hq=r*(1/a+1/d)/4;
+      for(let j=0;j<3;j++)if(i===3||i===j){g[j]+=gp;g[4+j]+=gq;for(let m=0;m<3;m++)if(i===3||m===i)H[j][m]+=hq;}}
+    for(let i=0;i<4;i++)g[i]-=gh;
+    return [G,g,H];};
+    const spF = spModel(SP), rhF = rhModel(RH);
+    /** Equilibrium order, then G and its composition derivatives. */
+    function eq(f, T, x, starts) {
+      let best = null; const F = (q) => { const r = f(T, x.concat(q)); return r && [r[0], r[1].slice(4), r[2]]; };
+      for (const s of starts) { const r = order(F, s); if (r && (!best || r.G < best.G - 1e-9)) best = r; }
+      if (!best) return null; const r = f(T, x.concat(best.q)); return { G: r[0], g: r[1], q: best.q };
+    }
+    const spEq = (T, x, q) => { if (q) return eq(spF, T, x, [q]); const al = 1 - x[1] - x[2] - x[3]; return eq(spF, T, x, [[0, 0.3 * al, 0], [0, 0.6 * al, 0.5 * x[3] * Math.min(1, (1 - x[1]) / (x[3] + al))]]); };
+    // the second start leaves the disordered state, a saddle point below the ordering temperature
+    const rhEq = (T, x, q) => eq(rhF, T, x, [q || x.slice(0, 3).map((v) => 0.97 * v), x.slice(0, 3).map((v) => 0.2 * v)]);
+    /** ∫Cp dT and ∫Cp/T dT for Cp = Σ c·T^n. */
+    const cpInt = (terms, a, b) => terms.reduce((m, [c, n]) => [m[0] + (n === -1 ? c * ln(b / a) : c * (b ** (n + 1) - a ** (n + 1)) / (n + 1)), m[1] + (n === 0 ? c * ln(b / a) : c * (b ** n - a ** n) / n)], [0, 0]);
+    /** G (kJ) from H298 (kJ), S298 and Cp of Berman (1988); lam: [T of transition, l1·100, l2·10⁵, ΔH of transition (J)]. */
+    function gibbs(H, S, k, lam, T) {
+      const base = cpInt([[k[0], 0], [k[1] * 100, -0.5], [k[2] * 1e5, -2], [k[3] * 1e7, -3]], 298.15, T), top = Math.min(T, lam[0]), l1 = lam[1] * 1e-2, l2 = lam[2] * 1e-5;
+      const l = cpInt([[l1 * l1, 1], [2 * l1 * l2, 2], [l2 * l2, 3]], 298.15, top), past = T > lam[0] ? lam[3] : 0;
+      return H + (base[0] + l[0] + past) / 1000 - T * (S + base[1] + l[1] + past / lam[0]) / 1000;
+    }
+    const g0 = (T) => ({
+      hm: gibbs(-825.627, 87.437, [146.86, 0, -55.768, 52.563], [955, -7.403, 27.921, 1287], T), il: gibbs(-1231.947, 108.628, [150, -4.416, -33.237, 34.815], [1e9, 0, 0, 0], T),
+      us: gibbs(-1488.5, 173.921, [249.63, -18.174, 0, -5.453], [1e9, -3.9452, 7.54197, 0], T),
+      mt: gibbs(-1117.403, 146.114, [207.93, 0, -72.433, 66.436], [848, -19.502, 61.037, 1565], T) - spEq(T, [1e-9, 1e-9, 1e-9, 1 - 4e-9]).G }); // pure magnetite at its own cation order
+    function o2(T) {
+      const t = T / 1000, [a, b, c, d, e, f, g] = T < 700 ? [31.32234, -20.23531, 57.86644, -36.50624, -0.007374, -8.903471, 246.7945] : [30.03235, 8.772972, -3.988133, 0.788313, -0.741599, -11.32468, 236.1663];
+      return a * t + b * t * t / 2 + c * t ** 3 / 3 + d * t ** 4 / 4 - e / t + f - t * (a * ln(t) + b * t + c * t * t / 2 + d * t ** 3 / 3 - e / 2 / t / t + g);
+    }
+    const g0s = new Map(); // end members on the fixed temperature grid of temperature()
+    const ends = (T) => { if (T % 50) return g0(T); let v = g0s.get(T); if (!v) g0s.set(T, v = g0(T)); return v; };
+    /** { ex: Gibbs energy of the exchange (kJ, zero at equilibrium), lf: log10 fO2 }, or null outside the composition space. */
+    function at(s, T, near) { // near: result at a temperature close by, whose cation order is the starting point
+      const x = s.Sp.X, y = s.Ilm.X, a = spEq(T, x, near && near.a), b = rhEq(T, y, near && near.b); if (!a || !b) return null;
+      const g = ends(T), A = a.G - x.reduce((m, v, i) => m + v * a.g[i], 0), B = b.G - y.reduce((m, v, i) => m + v * b.g[i], 0);
+      const mt = g.mt + A + a.g[3], us = g.us + A + a.g[2], hm = g.hm + B, il = g.il + B + b.g[0];
+      return { ex: il + mt - hm - us - 2.039 - T * -1.248e-3, lf: (6 * hm - 4 * mt - o2(T)) / (Rk * T * Math.LN10), a: a.q, b: b.q };
+    }
+    const cache = new WeakMap();
+    /** T (K) between 500 and 1400 °C at which the exchange is at equilibrium; independent of pressure. */
+    function temperature(s) {
+      const c = cache.get(s.Ilm); if (c && c.Sp === s.Sp) return c.T;
+      let r = null; const f = (T, near) => { r = at(s, T, near); return r ? r.ex : NaN; };
+      let T = NaN, a = 1100, fa = f(a); const step = fa < 0 ? 100 : -100; // likelier side first, then the other
+      for (const d of [step, -step]) {
+        let u = a, fu = fa;
+        for (let v = a + d; v >= 750 && v <= 1700 && !(T > 0); v += d) {
+          const fv = f(v);
+          if (fu * fv <= 0) { // regula falsi (Illinois)
+            let p = u, fp = fu, q = v, fq = fv, m = p, side = 0;
+            for (let i = 0; i < 40; i++) { m = (p * fq - q * fp) / (fq - fp); const fm = f(m, r); if (!(Math.abs(fm) > 1e-4)) break; // 0.0001 kJ is about 0.002 °C
+              if (fm * fq > 0) { q = m; fq = fm; if (side === 1) fp /= 2; side = 1; } else { p = m; fp = fm; if (side === -1) fq /= 2; side = -1; } }
+            T = m;
+          }
+          u = v; fu = fv;
+        }
+        if (T > 0) break;
+      }
+      if (T > 1673.15) T = NaN;
+      cache.set(s.Ilm, { Sp: s.Sp, T }); return T;
+    }
+    return { at, temperature };
+  })();
+  // ---- Ternary feldspars, Fuhrman & Lindsley (1988): W = W_H − T·W_S + P·W_V (J, K, bar) for OrAb, AbOr, OrAn, AnOr, AbAn, AnAb, OrAbAn.
+  // Their Table 1 prints W_H(AnOr) = 52468 and W_H(OrAn) = 47396; only the reverse assignment returns the temperatures of their Tables 3 and 4 (test/evidence.test.js).
+  const FSP_W = [[27320, 10.3, 0.394], [18810, 10.3, 0.394], [52468, 0, 0], [47396, 0, -0.12], [28226, 0, 0], [8471, 0, 0], [8700, 0, -1.094]];
+  /** Elkins & Grove (1990), Table 4: same equations with single-site ideal mixing. */
+  const FSP_EG = [[27320, 10.3, 0.3264], [18810, 10.3, 0.4602], [40317, 0, 0], [38974, 0, -0.1037], [7924, 0, 0], [0, 0, 0], [12545, 0, -1.095]];
+  /** For Ab, Or, An: [ln ideal activity (F&L: Al avoidance), and H, S, V parts of RT ln γ]: partial molar quantities (∂G/∂X_i − 2G) of the cubic excess energy, their eq. 6. */
+  function fspMix({ Ab: a, Or: o, An: n }, W = FSP_W) {
+    const G = [o * a * (a + n / 2), o * a * (o + n / 2), o * n * (n + a / 2), o * n * (o + a / 2), a * n * (n + o / 2), a * n * (a + o / 2), a * o * n];
+    const D = [[o * (2 * a + n / 2), o * (o + n / 2), o * n / 2, o * n / 2, n * (n + o / 2), n * (2 * a + o / 2), o * n],
+      [a * (a + n / 2), a * (2 * o + n / 2), n * (n + a / 2), n * (2 * o + a / 2), a * n / 2, a * n / 2, a * n],
+      [o * a / 2, o * a / 2, o * (2 * n + a / 2), o * (o + a / 2), a * (2 * n + o / 2), a * (a + o / 2), a * o]];
+    const id = W === FSP_EG ? [ln(a), ln(o), ln(n)] : [ln(a * (1 - n * n)), ln(o * (1 - n * n)), ln((n * (1 + n) ** 2) / 4)];
+    return D.map((d, i) => [id[i], ...[0, 1, 2].map((q) => W.reduce((m, w, k) => m + w[q] * (d[k] - 2 * G[k]), 0))]);
+  }
+  /** Activity coefficient a_An/X_An of anorthite in feldspar. T in K, P in kbar. */
+  function gammaAn(pl, T, P) { const [, h, s, v] = fspMix(pl)[2]; return (1 + pl.An) ** 2 / 4 * Math.exp((h - T * s + 1000 * P * v) / (R * T)); }
+  /** T (K) from Ab, Or and An exchange between two feldspars. As in the authors' program, both compositions may move by up to 2 mol% (steps of
+   *  0.5, one component held) and the most concordant set is returned; analysed compositions alone rarely give three similar temperatures. */
+  const fspCache = new Map([[FSP_W, new WeakMap()], [FSP_EG, new WeakMap()]]), FSP_STEPS = [[0, 0, 0]];
+  for (let r = 1; r <= 4; r++) for (const [x, y, z] of [[1, -1, 0], [-1, 1, 0], [1, 0, -1], [-1, 0, 1], [0, 1, -1], [0, -1, 1]]) FSP_STEPS.push([x * r * 0.005, y * r * 0.005, z * r * 0.005]);
+  function feldsparT(s, P, W = FSP_W) {
+    const near = (f) => { const m = fspCache.get(W); let c = m.get(f); if (!c) m.set(f, c = FSP_STEPS.map(([x, y, z]) => ({ Ab: f.Ab + x, Or: f.Or + y, An: f.An + z })).filter((q) => q.Ab > 0 && q.Or > 0 && q.An > 0).map((q) => fspMix(q, W))); return c; };
+    const p = 1000 * P, pls = near(s.Pl); let best = null, least = Infinity;
+    const temp = (a, b) => (b[1] - a[1] + p * (b[3] - a[3])) / (R * (a[0] - b[0]) + b[2] - a[2]), ok = (x) => x > 0 && x < 3273;
+    for (const af of near(s.Kfs)) for (const pl of pls) {
+      const x = temp(af[0], pl[0]), y = temp(af[1], pl[1]), z = temp(af[2], pl[2]), spread = Math.max(x, y, z) - Math.min(x, y, z);
+      if (spread < least && ok(x) && ok(y) && ok(z)) { least = spread; best = [x, y, z]; }
+    }
+    return best && { Ab: best[0], Or: best[1], An: best[2], spread: least };
+  }
+  /** Ferry & Spear (1978): no correction needed up to ~0.15 (Al(VI) + Ti)/(Al(VI) + Ti + Fe + Mg) in biotite. */
+  const btAlTi = (s) => { const c = s.Bt.cat, a = Math.max(0, c.Al - Math.max(0, 8 - c.Si)) + c.Ti, x = a / (a + c.Fe + c.Mg); return x > 0.155 ? `biotite (Al(VI) + Ti) share ${x.toFixed(2)}: above the 0.15 up to which Ferry & Spear (1978) expect no correction` : null; };
+  /** GASP pressures are erroneous for Ca-poor garnet or plagioclase: limits used by Wu (2017, 10.1111/jmg.12264) after Todd (1998) and Holdaway (2001). */
+  const gaspLimit = (s) => (s.Grt.XGrs < 0.03 ? `garnet X(Grs) ${s.Grt.XGrs.toFixed(3)}: below 0.03, GASP pressures are unreliable` : s.Pl.An < 0.17 ? `plagioclase X(An) ${s.Pl.An.toFixed(2)}: below 0.17, GASP pressures are unreliable` : null);
+  /** Text when a value of [name, x, lo, hi] lies outside the calibration range [lo, hi], else null. */
+  const outOf = (rows) => { const r = rows.find(([, x, lo, hi]) => x < lo || x > hi); return r ? `${r[0]} ${r[1].toFixed(2)}: outside the calibration data (${r[2] === -Infinity ? "≤ " + r[3] : r[3] === Infinity ? "≥ " + r[2] : r[2] + "–" + r[3]})` : null; };
+  /** Why a GASP solution contradicts the Al2SiO5 polymorph its equation assumes (kyanite–sillimanite line of Pattison, 1992), else null. */
+  function polymorphWarning(pId, T_K, P) {
+    if (!/^P_Koziol1988_GASP/.test(pId)) return null;
+    const ky = P > 4.5 + 0.0207 * (T_K - 273.15 - 550), assumed = pId === "P_Koziol1988_GASP";
+    return ky === assumed ? null : `the solution lies in the ${ky ? "kyanite" : "sillimanite (or andalusite)"} field, but this equation assumes ${assumed ? "kyanite" : "sillimanite"}`;
   }
   /** Zircon saturation parameter M = (Na + K + 2Ca)/(Al·Si), melt cation fractions (Watson & Harrison, 1983). */
   const zirconM = (l) => (l.Na + l.K + 2 * l.Ca) / (l.Al * l.Si);
+  /** Warning for equations without the activity term `k` (aTiO2 or aSiO2). With a(TiO2) below 1 they read too low, with a(SiO2) below 1 too high. */
+  const noActivity = (k) => (s) => s.Trace[k] < 0.95 ? `${k === "aTiO2" ? "a(TiO₂)" : "a(SiO₂)"} is ${s.Trace[k]}, but this equation has no activity term and assumes 1` : null;
+  /** Mole fraction of TiO2 in quartz with x ppm Ti. */
+  const xTiO2qz = (x) => { const m = x / ATOMIC_WEIGHT.Ti; return m / (m + (1e6 - m * OX.TiO2.mw) / OX.SiO2.mw); };
+  /** Aluminium saturation index as defined by Klein et al. (2026): molar Al/(2Ca + Na + K), without a correction for apatite. */
+  const meltASI = (l) => l.Al / (2 * l.Ca + l.Na + l.K);
+  /** Optical basicity of a melt after Lebouteiller & Courtine (1998), as used by Crisp & Berry (2022); reproduces the five glasses of their Table 1. */
+  const BASICITY = { SiO2: [2, 0.48], TiO2: [2, 0.75], Al2O3: [3, 0.60], FeOt: [1, 1.00], MnO: [1, 0.96], MgO: [1, 0.78], CaO: [1, 1.00], Na2O: [1, 1.15], K2O: [1, 1.40], P2O5: [5, 0.33] };
+  const meltBasicity = (s) => {
+    let sum = 0, oxygen = 0, moles = 0;
+    for (const [o, [nO, b]] of Object.entries(BASICITY)) { const m = liqWt(s, o) / OX[o].mw; sum += m * nO * b; oxygen += m * nO; moles += m; }
+    const h = liqWt(s, "H2O") / 18.015;
+    return { L: sum / oxygen, xH2O: h / (h + moles) };
+  };
+  /** wt% of an oxide in the melt, normalised to 100 % without H2O (Zr, a trace element in ppm, is not part of the sum). */
+  const liqDry = (s, o) => 100 * liqWt(s, o) / Object.keys(OX).reduce((a, k) => a + (k === "H2O" ? 0 : liqWt(s, k)), 0);
+  /** Klein et al. (2026) exclude these melts; no calibration melt has molar CaO/P2O5 < 5.65 (apatite: 3.33). */
+  const kleinLimit = (s) => {
+    const q = liqWt(s, "CaO") / OX.CaO.mw / (liqWt(s, "P2O5") / OX.P2O5.mw);
+    if (q < 5.6) return `melt has too little Ca for its P (molar CaO/P₂O₅ ${q.toFixed(1)}; calibration data above 5.6): the temperature can be wrong by 100–300 °C`;
+    if (liqDry(s, "SiO2") < 45) return `melt SiO₂ ${liqDry(s, "SiO2").toFixed(1)} wt% (anhydrous): below 45, outside the calibration data`;
+    if (Math.max(liqDry(s, "Na2O"), liqDry(s, "K2O")) > 10) return "melt Na₂O or K₂O above 10 wt%: outside the calibration data";
+    return liqWt(s, "P2O5") > 3 ? "melt P₂O₅ above 3 wt%: the authors advise caution" : null;
+  };
   /**
    * Brey & Köhler (1990) Table 3 site occupancies for orthopyroxene (6 O) and garnet.
    * Fe3+ in orthopyroxene is taken as zero (all Fe as Fe2+).
@@ -234,26 +423,71 @@
   const EQUATIONS = [
     // ---- Metamorphic exchange and net-transfer ---------------------------------------------
     { id: "T_FerrySpear1978", system: "grt_bt", kind: "T", src: PUB, name: "Ferry & Spear (1978)", doi: "10.1007/BF00372150", see: "±50 °C",
-      range: "Grt with X(Ca+Mn) < 0.2; 550–800 °C",
+      range: "Grt with X(Ca+Mn) up to about 0.2, Bt with (Al(VI) + Ti)/(Al(VI) + Ti + Fe + Mg) up to about 0.15; 550–800 °C",
+      limit: (s) => { const x = s.Grt.XGrs + s.Grt.XSps; return x > 0.205 ? `garnet X(Ca+Mn) ${x.toFixed(2)}: above the 0.2 up to which the authors use it without a correction` : btAlTi(s); },
       // 12,454 − 4.662 T + 0.057 P(bar) + 3RT ln K = 0, K = (Mg/Fe)Grt/(Mg/Fe)Bt
       fn: (s, P) => { const K = (s.Grt.XPrp / s.Grt.XAlm) / (s.Bt.XMg / (1 - s.Bt.XMg)); return (2089 + 9.56 * P) / (0.782 - ln(K)); } },
-    { id: "T_EllisGreen1979", system: "grt_cpx", kind: "T", src: PUB, name: "Ellis & Green (1979)", doi: "10.1007/BF00371878", see: "±50 °C",
-      range: "750–1300 °C, 24–30 kbar experiments", fn: (s, P) => (3104 * s.Grt.XCa_FMC + 3030 + 10.86 * P) / (ln(kdGrtCpx(s)) + 1.9034) },
-    { id: "T_Powell1985", system: "grt_cpx", kind: "T", src: PUB, name: "Powell (1985)", doi: "10.1111/j.1525-1314.1985.tb00319.x", see: "±50 °C",
-      range: "Recalibration of Ellis & Green (1979)", fn: (s, P) => (2790 + 10 * P + 3140 * s.Grt.XCa_FMC) / (ln(kdGrtCpx(s)) + 1.735) },
-    { id: "T_Krogh1988", system: "grt_cpx", kind: "T", src: PUB, name: "Krogh (1988)", doi: "10.1007/BF00399364", see: "±50 °C",
-      range: "Eclogites, X_Grs < 0.5",
+    // T = [A + 0.0193 P(bar) − {…garnet mixing…} + W(2 X_Mg^Bt − 1)] / [B + 8.3143 ln K_D + 6.276 X_Ca(1 − X_Mn)]; K_D = (Fe/Mg)Grt/(Fe/Mg)Bt is the only
+    // reading that reproduces the experiments of Ferry & Spear (1978)
+    ...[["HW", 51, 20286, 2080, 6350, 8540, 4215, 4441, 13.138, "Hackler & Wood"], ["GS", 48, 13538, 837, 10460, 19246, 5649, 7972, 6.778, "Ganguly & Saxena"]].map(([k, err, A, a, b, c, d, W, B, mix]) => (
+      { id: "T_Bhattacharya1992_" + k, system: "grt_bt", kind: "T", src: PUB, name: `Bhattacharya et al. (1992) ${k}`, doi: "10.1007/BF00296580", see: `±${err} °C`,
+        range: `550–950 °C; corrects for Ca and Mn in garnet (garnet mixing after ${mix}, 1984) but not for Al(VI) and Ti in biotite; ±${err} °C is the misfit (68 %) to the experiments of Ferry & Spear (1978)`,
+        limit: (s) => btAlTi(s),
+        fn: (s, P) => {
+          const { XPrp: m, XAlm: f, XGrs: x, XSps: n } = s.Grt, y = s.Bt.XMg, lnKD = ln((f / m) / ((1 - y) / y));
+          return (A + 19.3 * P - (a * m * m - b * f * f - 13807 * x * (1 - n) + c * f * m * (1 - n) + d * x * (m - f)) + W * (2 * y - 1)) / (B + 8.3143 * lnKD + 6.276 * x * (1 - n));
+        } })),
+    // Model 5AV: T = [40198 + 0.295 P(bar) + G + B] / (7.802 − 3R ln K_D), J per 3 cations; Fe3+ = 3 % (garnet) and 11.6 % (biotite) of total Fe. W(FeMn), W(CaMn) and the volume terms, which he calls
+    // nearly ideal or trivial and does not print, are left out: on 660 metapelites the result does not depend on garnet Mn. Gex = Σ XiXj[Wij(Xj + Xk/2) + Wji(Xi + Xk/2)], Xk = 1 − Xi − Xj
+    { id: "T_Holdaway2000", system: "grt_bt", kind: "T", src: PUB, name: "Holdaway (2000), average garnet model", doi: "10.2138/am-2000-0701", see: "±25 °C",
+      range: "Metapelites with ilmenite and graphite, without hematite or magnetite; 550–950 °C experiments; corrects for Ca and Mn in garnet and for Al(VI) and Ti in biotite; with GASP it places most andalusite rocks slightly inside the sillimanite field",
+      trange: [550, 950], tnote: "the temperatures of its calibration data",
+      fn: (s, P) => {
+        const c = s.Grt.cat, b = s.Bt.cat, gF = 0.97 * c.Fe, z = gF + c.Mg + c.Ca + c.Mn, x = [gF / z, c.Mg / z, c.Ca / z, c.Mn / z];
+        const bF = 0.884 * b.Fe, al = Math.max(0, b.Al - Math.max(0, 8 - b.Si)), q = bF + b.Mg + al + b.Ti, lnKD = ln(x[1] / x[0] / (b.Mg / bF));
+        const W = [[0, 1, -5672, -5.99, 11622, 5.5], [0, 2, 19932, 9.67, -1304, -0.34], [2, 1, 66114, 18.98, 25759, 12.87], [3, 1, 41249, 23.01, 41249, 23.01]];
+        // Everything is linear in T at fixed composition, so T = numerator(H terms) / denominator(S terms). d = ∂(nGex)/∂Mg − ∂(nGex)/∂Fe for the H (k = 2, 4) or S (k = 3, 5) parameters
+        const d = (k) => W.reduce((sum, w) => {
+          const [i, j] = w, X = x[i], Y = x[j], a = w[k], e = w[k + 2], u = (1 + Y - X) / 2, v = (1 + X - Y) / 2, m = a * u + e * v; // u = Yj + Xk/2, v = Xi + Xk/2
+          const dX = Y * m + X * Y * (e - a) / 2, dY = X * m + X * Y * (a - e) / 2; // ∂/∂Xi and ∂/∂Xj; the terms common to Mg and Fe cancel in the difference
+          return sum + (i === 1 ? dX : j === 1 ? dY : 0) - (i === 0 ? dX : 0);
+        }, 0);
+        const bt = (fm, a, t) => (fm * (b.Mg - bF) + a * al + t * b.Ti) / q;
+        return (40198 + 295 * P + d(2) + bt(22998, 245559, 310990)) / (7.802 - 3 * R * lnKD + d(3) + bt(17.396, 280.306, 370.39));
+      } },
+    { id: "T_EllisGreen1979", system: "grt_cpx", kind: "T", src: PUB, name: "Ellis & Green (1979)", doi: "10.1007/BF00371878", see: "±50–99 °C",
+      range: "750–1300 °C, 24–30 kbar experiments. Error: the authors' value, then RMSE on about 200 eclogite experiments compiled by Sudholz et al. (2022)", fn: (s, P) => (3104 * s.Grt.XCa_FMC + 3030 + 10.86 * P) / (ln(kdGrtCpx(s)) + 1.9034) },
+    { id: "T_Powell1985", system: "grt_cpx", kind: "T", src: PUB, name: "Powell (1985)", doi: "10.1111/j.1525-1314.1985.tb00319.x", see: "±50–101 °C",
+      range: "Recalibration of Ellis & Green (1979). Error: the authors' value, then RMSE on about 200 eclogite experiments compiled by Sudholz et al. (2022)", fn: (s, P) => (2790 + 10 * P + 3140 * s.Grt.XCa_FMC) / (ln(kdGrtCpx(s)) + 1.735) },
+    { id: "T_Krogh1988", system: "grt_cpx", kind: "T", src: PUB, name: "Krogh (1988)", doi: "10.1007/BF00399364", see: "±50–121 °C",
+      range: "Eclogites, X_Grs < 0.5. Error: the authors' value, then RMSE on about 200 eclogite experiments compiled by Sudholz et al. (2022)",
       fn: (s, P) => { const x = s.Grt.XGrs; return (-6173 * x * x + 6731 * x + 1879 + 10 * P) / (ln(kdGrtCpx(s)) + 1.393) + 0.15; } },
-    { id: "T_Ravna2000", system: "grt_cpx", kind: "T", src: PUB, name: "Ravna (2000)", doi: "10.1046/j.1525-1314.2000.00247.x", see: "±65 °C",
-      range: "600–1400 °C, 0–60 kbar",
+    { id: "T_Ravna2000", system: "grt_cpx", kind: "T", src: PUB, name: "Ravna (2000)", doi: "10.1046/j.1525-1314.2000.00247.x", see: "±65–138 °C",
+      range: "600–1400 °C, 0–60 kbar. Error: the authors' value, then RMSE on about 200 eclogite experiments compiled by Sudholz et al. (2022)",
       fn: (s, P) => {
         const g = s.Grt, m = g.MgNo;
         return (1939.9 + 3270 * g.XGrs - 1396 * g.XGrs ** 2 + 3319 * g.XSps - 3535 * g.XSps ** 2 + 1105 * m - 3561 * m ** 2 + 2324 * m ** 3 + 169.4 * P / 10)
           / (ln(kdGrtCpx(s)) + 1.223) + 0.15;
       } },
-    { id: "T_Harley1984", system: "grt_opx", kind: "T", src: PUB, name: "Harley (1984)", doi: "10.1007/BF01187140", see: "±60 °C",
-      range: "800–1200 °C, 5–30 kbar (FMAS–CFMAS)",
+    // Eqs 1 and 2. The constant is added to ln(Kd), not to Kd (checked on experiments). The Kd of eq. 2 is printed "grt-cpx" but defined for grt-opx. Fe2+ = total Fe.
+    { id: "T_Sudholz2022_GrtCpx", system: "grt_cpx", kind: "T", src: PUB, name: "Sudholz et al. (2022) Grt–Cpx", doi: "10.1007/s00410-022-01944-3", see: "±75–109 °C",
+      range: "Eclogite, pyroxenite and peridotite, 850–1750 °C, 15–70 kbar; all Fe as Fe2+. Error: the authors' value, then RMSE on their independent eclogite experiments (93 °C for peridotites)",
+      limit: (s) => outOf([["garnet X(Ca)", s.Grt.XCa_FMC, 0.08, 0.37], ["garnet X(Mg)", s.Grt.cat.Mg / (s.Grt.cat.Ca + s.Grt.cat.Fe + s.Grt.cat.Mg), 0.25, 0.82], ["ln Kd", ln(s.Grt.cat.Fe * s.Cpx.cat.Mg / s.Grt.cat.Mg / s.Cpx.cat.Fe), 0.24, 1.84], ["Cpx Fe per 6 O", s.Cpx.cat.Fe, 0, 0.35]]),
+      fn: (s, P) => {
+        const g = s.Grt.cat, c = s.Cpx.cat, m = g.Ca + g.Fe + g.Mg;
+        return 3356.34 / (-0.008 * P + 0.259 * g.Ca / m + 0.914 * g.Mg / m - 0.159 * (c.Na - c.Cr - 2 * c.Ti) + ln(g.Fe * c.Mg / (c.Fe * g.Mg)) + 1.265) + 0.15;
+      } },
+    { id: "T_Sudholz2022_GrtOpx", system: "grt_opx", kind: "T", src: PUB, name: "Sudholz et al. (2022) Grt–Opx", doi: "10.1007/s00410-022-01944-3", see: "±100 °C",
+      range: "Garnet peridotite and pyroxenite, 850–1525 °C, 16–70 kbar; all Fe as Fe2+",
+      limit: (s) => outOf([["ln Kd", ln(s.Grt.cat.Fe * s.Opx.cat.Mg / s.Grt.cat.Mg / s.Opx.cat.Fe), 0.52, 1.29]]),
+      fn: (s, P) => 1851.85 / (-0.007 * P - 1.83 * s.Grt.XCa_FMC + ln(s.Grt.cat.Fe * s.Opx.cat.Mg / (s.Grt.cat.Mg * s.Opx.cat.Fe)) + 1.08) + 0.15 },
+    { id: "T_Harley1984", system: "grt_opx", kind: "T", src: PUB, name: "Harley (1984)", doi: "10.1007/BF01187140", see: "±60–93 °C",
+      range: "800–1200 °C, 5–30 kbar (FMAS–CFMAS). Error: the author's value, then RMSE on 137 peridotite experiments compiled by Sudholz et al. (2022)",
       fn: (s, P) => { const K = (s.Grt.XAlm / s.Grt.XPrp) / (s.Opx.cat.Fe / s.Opx.cat.Mg); return (3740 + 1400 * s.Grt.XCa_FMC + 22.86 * P) / (1.987 * ln(K) + 1.96) + 0.15; } },
+    { id: "T_Nimis2010_GrtOpx", system: "grt_opx", kind: "T", src: PUB, name: "Nimis & Grütter (2010) (T_NG09)", doi: "10.1007/s00410-009-0455-9", see: "±35 °C",
+      range: "Garnet peridotites and pyroxenites, 700–1400 °C; fitted to natural xenoliths to agree with the two-pyroxene thermometer of Taylor (1998); total Fe",
+      limit: (s) => { const g = s.Grt.cat; return outOf([["garnet X(Ca) + X(Mn)", (g.Ca + g.Mn) / (g.Ca + g.Fe + g.Mg + g.Mn), 0.08, 0.21]]); },
+      fn: (s, P) => { const g = s.Grt.cat, o = s.Opx.cat; return (1215 + 17.4 * P + 1495 * (g.Ca + g.Mn) / (g.Ca + g.Fe + g.Mg + g.Mn)) / (ln(g.Fe * o.Mg / (g.Mg * o.Fe)) + 0.732); } },
     { id: "P_Brey1990", system: "grt_opx", kind: "P", src: PUB, name: "Brey & Köhler (1990) Al-in-Opx (P_BKN)", doi: "10.1093/petrology/31.6.1353", see: "±2.2 kbar",
       range: "Garnet peridotites, 900–1400 °C, 10–60 kbar; Opx Fe3+ taken as 0",
       // Table 3: P = [−C2 − √(C2² + 4·C3·C1/1000)] / (2·C3), R = 8.3143 J/(K mol)
@@ -268,11 +502,11 @@
         return (-C2 - Math.sqrt(C2 * C2 + (4 * C3 * C1) / 1000)) / (2 * C3);
       } },
     { id: "P_Koziol1988_GASP", system: "gasp", kind: "P", src: PUB, name: "Koziol & Newton (1988) GASP, kyanite", doi: null, ref: "Am. Mineral. 73, 216–223",
-      see: "±1–2 kbar (activity-model dependent)", range: "Kyanite + quartz present; a_Grs = (γ·X_Grs)³, a_An = γ·X_An", needs: ["gammaGrs", "gammaAn"],
+      see: "±1–2 kbar (activity-model dependent)", range: "Kyanite + quartz present; a_Grs = (γ·X_Grs)³, a_An = γ·X_An; γ An after Fuhrman & Lindsley (1988) unless entered, γ Grs = 1 unless entered", needs: ["gammaGrs", "gammaAn"], limit: gaspLimit,
       // ΔG°(J; T in °C) = 141.59 T − 6788, ΔV = −6.210 J/bar (their Appendix B)
       fn: (s, T, opt = {}) => gaspP(s, T, opt, (t) => 141.59 * t - 6788, 6.210) },
     { id: "P_Koziol1988_GASP_sil", system: "gasp", kind: "P", src: PUB, name: "Koziol & Newton (1988) GASP, sillimanite", doi: null, ref: "Am. Mineral. 73, 216–223",
-      see: "±1–2 kbar (activity-model dependent)", range: "Sillimanite + quartz present; Ky–Sil after Holdaway (1971)", needs: ["gammaGrs", "gammaAn"],
+      see: "±1–2 kbar (activity-model dependent)", range: "Sillimanite + quartz present; Ky–Sil after Holdaway (1971)", needs: ["gammaGrs", "gammaAn"], limit: gaspLimit,
       // ΔG°(J; T in °C) = −0.0009648 T² + 120.67 T − 130, ΔV = −5.154 J/bar (their eqs B5, 5b)
       fn: (s, T, opt = {}) => gaspP(s, T, opt, (t) => -0.0009648 * t * t + 120.67 * t - 130, 5.154) },
 
@@ -288,6 +522,8 @@
       } },
     { id: "T_Brey1990_CaOpx", system: "two_px", kind: "T", src: PUB, name: "Brey & Köhler (1990) Ca-in-Opx", doi: "10.1093/petrology/31.6.1353", see: "±19 °C",
       range: "Opx coexisting with Cpx; 900–1400 °C", fn: (s, P) => (6425 + 26.4 * P) / (-ln(s.Opx.cat.Ca) + 1.843) },
+    { id: "T_Nimis2010_CaOpx", system: "two_px", kind: "T", src: PUB, name: "Ca-in-Opx, corrected by Nimis & Grütter (2010)", doi: "10.1007/s00410-009-0455-9", see: "±25–45 °C",
+      range: "Opx coexisting with Cpx in mantle rocks, 700–1400 °C; Brey & Köhler (1990) adjusted to the two-pyroxene thermometer of Taylor (1998)", fn: (s, P) => { const t = (6425 + 26.4 * P) / (1.843 - ln(s.Opx.cat.Ca)) - 273.15; return -628.7 + 2.069 * t - 4.53e-4 * t * t + 273.15; } },
     { id: "T_Brey1990_Na", system: "two_px", kind: "T", src: PUB, name: "Brey & Köhler (1990) Na partitioning", doi: "10.1093/petrology/31.6.1353", see: "±56 °C",
       range: "Natural lherzolites; D_Na = Na(opx)/Na(cpx); ±56 °C is the agreement with T_BKN (eq. 11)", fn: (s, P) => (35000 + 61.5 * P) / (ln(s.Opx.cat.Na / s.Cpx.cat.Na) ** 2 + 19.8) },
 
@@ -301,43 +537,69 @@
       } },
 
     // ---- Trace-element thermometers (ppm and activities) --------------------------------------
-    { id: "T_Watson2006_TiZrc", system: "trace", kind: "T", src: PUB, name: "Ti-in-zircon, Watson et al. (2006)", doi: "10.1007/s00410-006-0068-5", see: "±10 °C",
-      range: "a_TiO2 ≈ 1, a_SiO2 = 1", inputs: ["Ti_zrc"], fn: (s) => 5080 / (6.01 - log10(s.Trace.Ti_zrc)) },
-    { id: "T_FerryWatson2007_TiZrc", system: "trace", kind: "T", src: PUB, name: "Ti-in-zircon, Ferry & Watson (2007)", doi: "10.1007/s00410-007-0201-0", see: "±10 °C",
-      range: "Activity-corrected", inputs: ["Ti_zrc", "aTiO2", "aSiO2"],
+    { id: "T_Watson2006_TiZrc", system: "trace", kind: "T", src: PUB, name: "Ti-in-zircon, Watson et al. (2006)", doi: "10.1007/s00410-006-0068-5", see: "±10–43 °C", prange: [5, 20], pnote: "has no pressure term",
+      range: "a_TiO2 ≈ 1, a_SiO2 = 1; about 10 kbar", inputs: ["Ti_zrc"], limit: (s) => noActivity("aTiO2")(s) || noActivity("aSiO2")(s), fn: (s) => 5080 / (6.01 - log10(s.Trace.Ti_zrc)) },
+    { id: "T_FerryWatson2007_TiZrc", system: "trace", kind: "T", src: PUB, name: "Ti-in-zircon, Ferry & Watson (2007)", doi: "10.1007/s00410-007-0201-0", see: "±10–43 °C", prange: [5, 20], pnote: "has no pressure term",
+      range: "Activity-corrected; about 10 kbar", inputs: ["Ti_zrc", "aTiO2", "aSiO2"],
       fn: (s) => { const t = s.Trace; return 4800 / (5.711 - log10(t.Ti_zrc) - log10(t.aSiO2) + log10(t.aTiO2)); } },
-    { id: "T_Watson2006_ZrRt", system: "trace", kind: "T", src: PUB, name: "Zr-in-rutile, Watson et al. (2006)", doi: "10.1007/s00410-006-0068-5", see: "±10 °C",
-      range: "Rutile + zircon + quartz", inputs: ["Zr_rt"], fn: (s) => 4470 / (7.36 - log10(s.Trace.Zr_rt)) },
-    { id: "T_FerryWatson2007_ZrRt", system: "trace", kind: "T", src: PUB, name: "Zr-in-rutile, Ferry & Watson (2007)", doi: "10.1007/s00410-007-0201-0", see: "±10 °C",
-      range: "Activity-corrected", inputs: ["Zr_rt", "aSiO2"], fn: (s) => 4530 / (7.420 - log10(s.Trace.aSiO2) - log10(s.Trace.Zr_rt)) },
+    // f = share of Ti on the Si site; only that share follows TiO2 + SiO2 = TiSiO4. Eq. as in the paper, checked against the full text
+    { id: "T_Crisp2023_TiZrc", system: "trace", kind: "T", src: PUB, name: "Ti-in-zircon, Crisp et al. (2023)", doi: "10.1016/j.gca.2023.04.031", see: "±40 °C", prange: [0, 65],
+      range: "Activity-corrected and pressure-dependent; 0.001–65 kbar", inputs: ["Ti_zrc", "aTiO2", "aSiO2"],
+      fn: (s, P) => { const t = s.Trace, p = P / 10, f = 1 / (1 + 10 ** -(3.37 - 0.77 * p)); return 4800 / (5.84 - 0.12 * p - 0.0056 * p ** 3 - log10(t.aSiO2) + log10(t.aTiO2) - log10(t.Ti_zrc * f)); } },
+    { id: "T_Watson2006_ZrRt", system: "trace", kind: "T", src: PUB, name: "Zr-in-rutile, Watson et al. (2006)", doi: "10.1007/s00410-006-0068-5", see: "±10–25 °C", prange: [5, 15], pnote: "has no pressure term",
+      range: "Rutile + zircon + quartz; about 10 kbar", inputs: ["Zr_rt"], limit: noActivity("aSiO2"), fn: (s) => 4470 / (7.36 - log10(s.Trace.Zr_rt)) },
+    { id: "T_FerryWatson2007_ZrRt", system: "trace", kind: "T", src: PUB, name: "Zr-in-rutile, Ferry & Watson (2007)", doi: "10.1007/s00410-007-0201-0", see: "±10–25 °C", prange: [5, 15], pnote: "has no pressure term",
+      range: "Activity-corrected; about 10 kbar", inputs: ["Zr_rt", "aSiO2"], fn: (s) => 4530 / (7.420 - log10(s.Trace.aSiO2) - log10(s.Trace.Zr_rt)) },
     ...[["alpha", "α-quartz", 83.9, 0.410, 0.1428], ["beta", "β-quartz", 85.7, 0.473, 0.1453], ["coe", "coesite", 88.1, 0.206, 0.1412]].map(([k, lbl, a, b, c]) => ({
-      id: "T_Tomkins2007_" + k, system: "trace", kind: "T", src: PUB, name: `Zr-in-rutile, Tomkins et al. (2007), ${lbl} field`, doi: "10.1111/j.1525-1314.2007.00724.x", see: "±20 °C",
-      range: `Rutile + zircon + ${lbl}; α/β-quartz boundary ≈ T(°C) = 430 + 25P(kbar)`, inputs: ["Zr_rt"],
+      id: "T_Tomkins2007_" + k, system: "trace", kind: "T", src: PUB, name: `Zr-in-rutile, Tomkins et al. (2007), ${lbl} field`, doi: "10.1111/j.1525-1314.2007.00724.x", see: "±20 °C", field: k,
+      range: `Rutile + zircon + ${lbl}; α/β-quartz boundary ≈ T(°C) = 430 + 25P(kbar)`, inputs: ["Zr_rt"], limit: noActivity("aSiO2"),
       fn: (s, P) => (a + b * P) / (c - 0.0083144 * ln(s.Trace.Zr_rt)) + 0.15 })),
-    { id: "T_Hayden2008_ZrTtn", system: "trace", kind: "T", src: PUB, name: "Zr-in-titanite, Hayden et al. (2008)", doi: "10.1007/s00410-007-0256-y", see: "±20 °C",
-      range: "Titanite + rutile/zircon/quartz buffered", inputs: ["Zr_ttn", "aTiO2", "aSiO2"],
+    // Kohn (2020), calibrations on experiments + natural rocks, his "combined model", eqs 9 and 11 (P in bar, ppm Zr, R in J/mol/K)
+    ...[["qtz", "quartz", 71360, 0.378, 130.66], ["coe", "coesite", 73910, 0.247, 129.65]].map(([k, lbl, a, b, c]) => ({
+      id: "T_Kohn2020_" + k, system: "trace", kind: "T", src: PUB, name: `Zr-in-rutile, Kohn (2020), ${lbl} field`, doi: "10.2138/am-2020-7091", see: "±15–24 °C", field: k,
+      range: `Rutile + zircon + ${lbl}; fitted to experiments and natural rocks; reads higher than the others above about 1000 °C`, inputs: ["Zr_rt"], limit: noActivity("aSiO2"),
+      fn: (s, P) => { const x = s.Trace.Zr_rt; return (a + b * 1000 * P - 0.130 * x) / (c - 8.314462618 * ln(x)); } })),
+    { id: "T_Hayden2008_ZrTtn", system: "trace", kind: "T", src: PUB, name: "Zr-in-titanite, Hayden et al. (2008)", doi: "10.1007/s00410-007-0256-y", see: "±20 °C", prange: [2, 24],
+      range: "Titanite + rutile/zircon/quartz buffered; 2–24 kbar", inputs: ["Zr_ttn", "aTiO2", "aSiO2"],
       fn: (s, P) => { const t = s.Trace; return (7708 + 960 * P / 10) / (10.52 - log10(t.Zr_ttn) - log10(t.aTiO2) - log10(t.aSiO2)) + 0.15; } },
-    { id: "T_Henry2005_TiBt", system: "trace", kind: "T", src: PUB, name: "Ti-in-biotite, Henry et al. (2005)", doi: "10.2138/am.2005.1498", see: "±24 °C",
-      range: "Graphitic peraluminous metapelites with ilmenite/rutile, 4–6 kbar; Ti 0.04–0.6 apfu, X_Mg 0.275–1 (22 O)", inputs: ["Ti_bt_apfu", "XMg_bt"],
+    { id: "T_Henry2005_TiBt", system: "trace", kind: "T", src: PUB, name: "Ti-in-biotite, Henry et al. (2005)", doi: "10.2138/am.2005.1498", see: "±24 °C", prange: [3, 6], pnote: "has no pressure term", limit: (s) => outOf([["biotite Ti (22 O)", s.Trace.Ti_bt_apfu, 0.04, 0.6], ["biotite X(Mg)", s.Trace.XMg_bt, 0.275, 1]]),
+      range: "Graphitic peraluminous metapelites with ilmenite/rutile, 3–6 kbar, 480–800 °C; Ti 0.04–0.6 apfu, X_Mg 0.275–1 (22 O)", inputs: ["Ti_bt_apfu", "XMg_bt"],
       fn: (s) => { const t = s.Trace; return Math.pow((ln(t.Ti_bt_apfu) + 2.3594 + 1.7283 * t.XMg_bt ** 3) / 4.6482e-9, 0.333) + 273.15; } },
-    { id: "T_Thomas2010_TiQz", system: "trace", kind: "T", src: PUB, name: "Ti-in-quartz, Thomas et al. (2010)", doi: "10.1007/s00410-010-0505-3", see: "±20 °C",
+    { id: "T_Thomas2010_TiQz", system: "trace", kind: "T", src: PUB, name: "Ti-in-quartz, Thomas et al. (2010)", doi: "10.1007/s00410-010-0505-3", see: "±20–140 °C", prange: [5, 20],
       range: "5–20 kbar, 700–940 °C experiments", inputs: ["Ti_qz", "aTiO2"],
       fn: (s, P) => {
-        const t = s.Trace, mTi = t.Ti_qz / ATOMIC_WEIGHT.Ti;
-        const X = mTi / (mTi + (1e6 - t.Ti_qz * OX.TiO2.mw / ATOMIC_WEIGHT.Ti) / OX.SiO2.mw); // mole fraction TiO2 in quartz
-        return (60952 + 1741 * P) / (1.520 - R * ln(X) + R * ln(t.aTiO2));
-      } },
-    { id: "T_Huang2012_TiQz", system: "trace", kind: "T", src: PUB, name: "Ti-in-quartz, Huang & Audétat (2012)", doi: "10.1016/j.gca.2012.01.009", see: "±30 °C",
-      range: "Rutile-saturated; 1–10 kbar", inputs: ["Ti_qz"], fn: (s, P) => (2794.3 + 660.53 * Math.pow(P, 0.35)) / (5.6459 - log10(s.Trace.Ti_qz)) },
+        const t = s.Trace; return (60952 + 1741 * P) / (1.520 - R * ln(xTiO2qz(t.Ti_qz)) + R * ln(t.aTiO2)); } },
+    // The abstract and eq. 7 print −[P(−2.625 + 0.0403P)], with which Ti would increase with P; the sign used here fits the 67 runs of their Table 1 to 18 °C (as printed: hundreds of °C)
+    { id: "T_Osborne2022_TiQz", system: "trace", kind: "T", src: PUB, name: "Ti-in-quartz, Osborne et al. (2022)", doi: "10.1007/s00410-022-01896-8", see: "±22–175 °C", prange: [2, 30],
+      range: "2–30 kbar, 550–1050 °C experiments", inputs: ["Ti_qz", "aTiO2"],
+      fn: (s, P) => { const t = s.Trace; return 1000 * (55.287 + P * (2.625 - 0.0403 * P)) / (R * (ln(t.aTiO2) - ln(xTiO2qz(t.Ti_qz)))); } },
+    { id: "T_Zhang2020_TiQz", system: "trace", kind: "T", src: PUB, name: "Ti-in-quartz, Zhang et al. (2020)", doi: "10.1016/j.epsl.2020.116213", see: "±70–80 °C", prange: [0.5, 4],
+      range: "Quartz grown from silicic melt; 0.5–4 kbar, 700–900 °C experiments", inputs: ["Ti_qz", "aTiO2"],
+      fn: (s, P) => { const t = s.Trace; return (1948.4 + 981.4 * P ** 0.2) / (5.3226 - log10(t.Ti_qz) + log10(t.aTiO2)); } },
+    { id: "T_Huang2012_TiQz", system: "trace", kind: "T", src: PUB, name: "Ti-in-quartz, Huang & Audétat (2012)", doi: "10.1016/j.gca.2012.01.009", see: "±30–116 °C", prange: [1, 10],
+      range: "Rutile-saturated; 1–10 kbar, 600–850 °C experiments", inputs: ["Ti_qz"], limit: noActivity("aTiO2"), fn: (s, P) => (2794.3 + 660.53 * Math.pow(P, 0.35)) / (5.6459 - log10(s.Trace.Ti_qz)) },
 
     // ---- Accessory-mineral saturation; D_Zr = 497,644 ppm (stoichiometric Zr in zircon) / Zr_melt; apatite 42 wt% P2O5 ----
-    { id: "T_Watson1983_Zrc", system: "liq_only", kind: "T", src: PUB, name: "Zircon saturation, Watson & Harrison (1983)", doi: "10.1016/0012-821X(83)90211-X", see: "±30 °C",
-      range: "Zircon-saturated crustal melts; requires Zr (ppm) in melt", fn: (s) => 12900 / (ln(497644 / pos(liqWt(s, "Zr_ppm"))) + 3.80 + 0.85 * (zirconM(s.Liq.cf) - 1)) },
-    { id: "T_Boehnke2013_Zrc", system: "liq_only", kind: "T", src: PUB, name: "Zircon saturation, Boehnke et al. (2013)", doi: "10.1016/j.chemgeo.2013.05.028", see: "±30 °C",
-      range: "Zircon-saturated crustal melts; requires Zr (ppm) in melt", fn: (s) => 10108 / (ln(497644 / pos(liqWt(s, "Zr_ppm"))) + 1.48 + 1.16 * (zirconM(s.Liq.cf) - 1)) },
-    { id: "T_Harrison1984_Ap", system: "liq_only", kind: "T", src: PUB, name: "Apatite saturation, Harrison & Watson (1984)", doi: "10.1016/0016-7037(84)90403-4", see: "±50 °C",
-      range: "Apatite-saturated metaluminous melts, 45–75 wt% SiO2",
-      fn: (s) => { const x = liqWt(s, "SiO2") / 100 - 0.5; return (8400 + x * 2.64e4) / (ln(42 / pos(liqWt(s, "P2O5"))) + 3.1 + 12.4 * x); } }
+    { id: "T_Watson1983_Zrc", system: "liq_only", kind: "T", src: PUB, name: "Zircon saturation, Watson & Harrison (1983)", doi: "10.1016/0012-821X(83)90211-X", see: "±30–52 °C",
+      range: "Zircon-saturated crustal melts, 750–1020 °C, M = (Na + K + 2Ca)/(Al·Si) 0.9–1.7; requires Zr (ppm) in melt", limit: (s) => outOf([["melt M", zirconM(s.Liq.cf), 0.9, 1.7]]),
+      fn: (s) => 12900 / (ln(497644 / pos(liqWt(s, "Zr_ppm"))) + 3.80 + 0.85 * (zirconM(s.Liq.cf) - 1)) },
+    { id: "T_Boehnke2013_Zrc", system: "liq_only", kind: "T", src: PUB, name: "Zircon saturation, Boehnke et al. (2013)", doi: "10.1016/j.chemgeo.2013.05.028", see: "±30–73 °C",
+      range: "Zircon-saturated crustal melts, 700–1020 °C, M = (Na + K + 2Ca)/(Al·Si) 0.9–2.1; requires Zr (ppm) in melt", limit: (s) => outOf([["melt M", zirconM(s.Liq.cf), 0.88, 2.1]]),
+      fn: (s) => 10108 / (ln(497644 / pos(liqWt(s, "Zr_ppm"))) + 1.48 + 1.16 * (zirconM(s.Liq.cf) - 1)) },
+    // log Zr = 0.96 − 5790/T − 1.28P + 12.39Λ + 0.83x(H2O) + 2.06PΛ, P in GPa. Λ: water-free optical basicity weighted by oxygen; x(H2O): mole fraction among the oxides. Their worked example implies a slightly
+    // smaller x (0.12 instead of 0.17 for 5.5 wt%), a difference of about 5 °C
+    { id: "T_Crisp2022_Zrc", system: "liq_only", kind: "T", src: PUB, name: "Zircon saturation, Crisp & Berry (2022)", doi: "10.1007/s00410-022-01925-6", see: "±57 °C", prange: [0, 20], pnote: "reads about 120 °C too high on ten experiments at 24–25 kbar",
+      trange: [750, 1620], tnote: "the temperatures of its calibration data",
+      range: "Zircon-saturated melts from basalt to rhyolite, 40–80 wt% SiO2, 0–17 wt% H2O, 750–1620 °C; requires Zr (ppm) and H2O in melt (without H2O a wet granite reads about 25 °C too high)",
+      limit: (s) => outOf([["melt SiO2 (wt%, water-free)", liqDry(s, "SiO2"), 40, 80], ["melt optical basicity", meltBasicity(s).L, 0.513, 0.611], ["melt H2O (wt%)", liqWt(s, "H2O"), 0, 17]]),
+      fn: (s, P) => { const { L, xH2O } = meltBasicity(s), p = P / 10; return 5790 / (0.96 - 1.28 * p + 12.39 * L + 0.83 * xH2O + 2.06 * p * L - log10(pos(liqWt(s, "Zr_ppm")))); } },
+    { id: "T_Harrison1984_Ap", system: "liq_only", kind: "T", src: PUB, name: "Apatite saturation, Harrison & Watson (1984)", doi: "10.1016/0016-7037(84)90403-4", see: "±50–75 °C",
+      range: "Apatite-saturated melts that are not peraluminous, 850–1500 °C, 45–75 wt% SiO2, 0–10 wt% H2O",
+      limit: (s) => { const a = meltASI(s.Liq.cf); return a > 1.1 ? `peraluminous melt, Al/(2Ca + Na + K) = ${a.toFixed(2)}: this equation gives too high temperatures above about 1.1` : null; },
+      fn: (s) => { const x = liqWt(s, "SiO2") / 100 - 0.5; return (8400 + x * 2.64e4) / (ln(42 / pos(liqWt(s, "P2O5"))) + 3.1 + 12.4 * x); } },
+    { id: "T_Klein2026_Ap", system: "liq_only", kind: "T", src: PUB, name: "Apatite saturation, Klein et al. (2026)", doi: "10.1007/s00410-026-02300-5", see: "±32 °C", prange: [0, 20],
+      range: "Apatite-saturated melts, 680–1150 °C, up to 20 kbar, SiO2 ≥ 45 wt% (anhydrous); not for whitlockite or merrillite", limit: kleinLimit,
+      fn: (s) => { const w = liqDry(s, "SiO2") / 100; return 1e4 * (6.71 - 7.15 * w) / (50.15 - 55.6 * w + 2.50 * meltASI(s.Liq.cf) - log10(pos(liqWt(s, "P2O5")))); } }
   ];
 
   // ---- Putirka (2008), Rev. Mineral. Geochem. 69, 61–120; equation numbers are the paper's ----------------------
@@ -394,6 +656,12 @@
       (s, T, P) => { const l = s.Liq.p; return 25.95 - 0.0032 * (T - K) * anCaAlSi(s) - 18.9 * l.K + 14.5 * l.Mg - 40.3 * l.Ca + 5.7 * s.Pl.An ** 2 + 0.108 * P; }),
     p08("T_Put2008_eq24b", "kfs_liq", "T", "eq. 24b", "±23 °C", "Alkali feldspar–liquid, natural compositions, T < 1050 °C",
       (s, P) => { const l = s.Liq.p; return 1e4 / (17.3 - 1.03 * ln(s.Kfs.Ab / (l.Na * l.Al * l.Si ** 3)) - 200 * l.Ca - 2.42 * l.Na - 29.8 * l.K + 13500 * (l.Ca - 0.0037) ** 2 - 550 * (l.K - 0.056) * (l.Na - 0.089) - 0.078 * P); }),
+    { id: "T_FL1988_Ab", system: "two_fsp", kind: "T", src: PUB, name: "Fuhrman & Lindsley (1988) T(Ab)", doi: null, ref: "Am. Mineral. 73, 201–215", see: "±40–59 °C",
+      range: "Ternary feldspars; calibrated at 750–900 °C and 0.5–1 kbar. Compositions may move by up to 2 mol% to the most concordant T(Ab), T(Or) and T(An), as in the authors' program; see the equilibrium test for their spread. ±40 °C after the authors; RMSE 59 °C, mean −31 °C on the 20 experiments of Elkins & Grove (1990), 650–900 °C, 1–3 kbar",
+      fn: (s, P) => { const t = feldsparT(s, P); return t ? t.Ab : NaN; } },
+    { id: "T_EG1990_Ab", system: "two_fsp", kind: "T", src: PUB, name: "Elkins & Grove (1990) T(Ab)", doi: null, ref: "Am. Mineral. 75, 544–559", see: "±20–41 °C",
+      range: "Ternary feldspars; calibrated at 650–900 °C and 1–3 kbar, same search as Fuhrman & Lindsley (1988). ±20 °C for most calibration data with adjusted compositions, RMSE 41 °C with the compositions as analysed",
+      fn: (s, P) => { const t = feldsparT(s, P, FSP_EG); return t ? t.Ab : NaN; } },
     p08("T_Put2008_eq27a", "two_fsp", "T", "eq. 27a", "±23–44 °C", "Plagioclase + alkali feldspar; ±23 °C calibration, ±44 °C test data",
       (s, P) => { const a = s.Kfs, pl = s.Pl; return 1e4 / (9.8 - 0.098 * P - 2.46 * ln(a.Ab / pl.Ab) - 14.2 * a.cf.Si + 423 * a.cf.Ca - 2.42 * ln(a.An) - 11.4 * pl.An * pl.Ab) + K; }),
     p08("T_Put2008_eq27b", "two_fsp", "T", "eq. 27b", "±30 °C", "Plagioclase + alkali feldspar, global calibration",
@@ -500,9 +768,16 @@
   };
   for (const [k, [isLn, see, prange, a]] of Object.entries(RR_P)) EQUATIONS.push({
     id: `P_Ridolfi2012_${k}`, system: "amp_only", kind: "P", src: PUB, name: `Ridolfi & Renzulli (2012) eq. ${k}`, doi: RR12, see,
-    limit: rrLimit, range: `${RR_RANGE}; calibrated for ${prange}; T-independent. The paper's combined procedure for choosing among eqs 1b–1e is not yet implemented.`,
+    limit: rrLimit, range: `${RR_RANGE}; calibrated for ${prange}; T-independent. For a single pressure use Ridolfi (2021), which chooses among eqs 1a–1e.`,
     fn: (s) => { const v = rr(a, s.Amp.c13); return (isLn ? Math.exp(v) : v) / 100; }
   });
+  // Ridolfi (2021), Minerals 11, 324, conditions (i)–(xi), first match wins; P in MPa. XPae is printed "P1a − P1e/P1a", read as (P1a − P1e)/P1a
+  EQUATIONS.push({ id: "P_Ridolfi2021", system: "amp_only", kind: "P", src: PUB, name: "Ridolfi (2021) Amp-TB2", doi: "10.3390/min11030324", see: "±12 %",
+    limit: rrLimit, range: `${RR_RANGE}; T-independent. Chooses among or averages the five equations of Ridolfi & Renzulli (2012)`,
+    fn: (s) => {
+      const [a, b, c, d, e] = Object.values(RR_P).map(([isLn, , , k]) => { const v = rr(k, s.Amp.c13); return isLn ? Math.exp(v) : v; }), X = (a - e) / a, db = d - b;
+      return (b < 335 ? b : b < 399 ? (b + c) / 2 : c < 415 ? c : d < 470 ? c : X > 0.22 ? (c + d) / 2 : db > 350 ? e : db > 210 ? d : db < 75 ? c : X > -0.2 ? (b + c) / 2 : a) / 100; // (x) can never apply: X > 0.05 implies (ix)
+    } });
   EQUATIONS.push({ id: "T_Ridolfi2012", system: "amp_only", kind: "T", src: PUB, name: "Ridolfi & Renzulli (2012) eq. 2", doi: RR12, see: "±23.5 °C", range: RR_RANGE, limit: rrLimit,
     // T(°C) = Table 3 sum + 24.410·ln P(MPa)
     fn: (s, P) => rr([17098, -1322.3, -1035.1, -1208.2, -1230.4, -1152.9, -130.40, 200.54, 29.408], s.Amp.c13) + 24.410 * ln(P * 100) + K });
@@ -526,6 +801,11 @@
   // ---- Ridolfi et al. (2010) eq. 4: P(MPa) = 19.209·exp(1.438·Al_T), Al_T on 13 cations
   add("P_Ridolfi2010", "amp_only", "P", "Ridolfi et al. (2010) eq. 4", "10.1007/s00410-009-0465-7", "±14 %", "Calc-alkaline volcanic amphibole, Al# ≤ 0.21, 130–1000 MPa; ±14 % below 450 MPa, up to 33 % at 1 GPa",
     (s) => 19.209 * Math.exp(1.438 * s.Amp.c13.Al) / 100);
+  const last = (o) => Object.assign(EQUATIONS[EQUATIONS.length - 1], o);
+  last({ limit: (s) => { const c = s.Amp.c13; return outOf([["amphibole Al#, Al(VI)/Al", (c.Al + c.Si - 8) / c.Al, -Infinity, 0.21]]); } });
+  // On the ArcPL experiments these barometers miss by about 1.7–2.1 kbar (68 %) at 800–900 °C and 2.8–3.9 kbar above 900 °C; Anderson & Smith is 5 kbar too low above 800 °C
+  for (const id of ["P_Hammarstrom1986_eq1", "P_Hollister1987", "P_Johnson1989", "P_Schmidt1992", "P_Mutch2016"]) Object.assign(EQUATIONS.find((e) => e.id === id), { trange: [600, 900], tnote: "made for granitoids near their solidus" });
+  Object.assign(EQUATIONS.find((e) => e.id === "P_Anderson1995"), { trange: [600, 800], tnote: "its temperature correction fails far from the granite solidus", limit: (s) => outOf([["amphibole Fe/(Fe + Mg)", 1 - s.Amp.MgNo, 0.4, 0.65]]) });
   // ---- Putirka (2016): amphibole cations per 23 O, total Fe as FeO
   const P16 = "10.2138/am-2016-5506";
   add("T_Put2016_eq5", "amp_only", "T", "Putirka (2016) eq. 5", P16, "±30 °C", "Igneous amphibole; P-independent; cations per 23 O",
@@ -570,6 +850,90 @@
     "Quartz-free or quartz-bearing; 500–900 °C; X_An 0.1–0.9, Na(M4) > 0.03, Al(VI) < 1.8, Si 6.0–7.7 apfu",
     (s, P) => { const h = hbSites(s), x = s.Pl.Ab; if (!h) return NaN;
       return (78.44 + yAn(x) - yAb(x) + 9.4 * h.NaA - 33.6 * h.NaM4 + (2.92 * P - 66.8) * h.AlM2 + 78.5 * h.AlT1) / (0.0721 - RkJ * ln((27 / 64) * h.NaM4 * h.SiT1 * s.Pl.An / (h.CaM4 * h.AlT1 * x))); });
+  const hbLimit = (A) => (s) => { const h = hbSites(s); return h && outOf([["amphibole Si", 4 + 4 * h.SiT1, 6, 7.7], ["amphibole Al(VI)", 2 * h.AlM2, -Infinity, 1.8], ...(A ? [["amphibole Na(A)", h.NaA, 0.02, Infinity], ["plagioclase X(An)", s.Pl.An, 0, 0.9]] : [["amphibole Na(M4)", 2 * h.NaM4, 0.03, Infinity], ["plagioclase X(An)", s.Pl.An, 0.1, 0.9]])]); };
+  EQUATIONS.find((e) => e.id === "T_HB1994_A").limit = hbLimit(true); last({ limit: hbLimit(false) });
+
+  // ---- Médard & Le Pennec (2022): octahedral Al on 23 O with Fe3+/ΣFe = 0.2, raised where the cations without Na and K exceed 15
+  add("P_Medard2022", "amp_only", "P", "Médard & Le Pennec (2022) Al(VI)", "10.1016/j.lithos.2022.106812", "±0.86 kbar", "Amphibole with plagioclase and biotite in dacite, rhyolite or granitoid; 0.8–13 kbar; T-independent. Without biotite it reads about 1.5 kbar too high, so its authors advise against it there",
+    (s) => { const c = s.Amp.c23, k = Math.min(46 / (46 + 0.2 * c.Fe), 15 / (c.sum - c.Na - c.K)); return (892 * ((c.Al + c.Si) * k - 8) + 101) / 100; });
+  last({ trange: [650, 950], tnote: "the temperatures at which its authors tested it" });
+  // ---- Liao et al. (2021), eq. 6; Ti on 23 O, all Fe as FeO (Fe3+ would change T by a few °C)
+  add("T_Liao2021", "amp_only", "T", "Ti-in-amphibole, Liao et al. (2021)", "10.2138/am-2020-7409", "±35 °C", "Calcic amphibole with ilmenite, titanite or rutile in subalkaline metamorphic and igneous rocks below ΔNNO+2; 700–1000 °C. Much too low without a Ti mineral, and too low with rutile above 850 °C in water-rich rocks",
+    (s) => 2400 / (1.52 - Math.log10(s.Amp.c23.Ti)));
+  last({ prange: [2, 20], limit: (s) => outOf([["amphibole Ti", s.Amp.c23.Ti, 0.1, 0.5]]) });
+
+  // ---- Molina et al. (2015), Lithos 232, 286–305; amphibole on 13 cations without Ca, Na, K, plagioclase as X_Ab, X_An
+  const MOL15 = "10.1016/j.lithos.2015.06.027";
+  add("P_Molina2015", "amp_plag", "P", "Molina et al. (2015) Al–Si partitioning", MOL15, "±1.5–2.3 kbar", "Igneous and high-grade metamorphic rocks, 650–1050 °C; amphibole with Ti > 0.02 and Al(VI) > 0.05 apfu; experiments at 1–15 kbar",
+    // Al/Si of plagioclase = (1 + X_An)/(3 − X_An), which gives the RT ln D values of the paper's Appendix A; the authors' spreadsheet uses the analysed Al/Si and reads about 1.5 kbar higher
+    (s, T) => { const c = s.Amp.c13, n = s.Pl.An; return (8.3144 * T * ln(((1 + n) / (3 - n)) / (c.Al / c.Si)) - 8.7 * T + 23377 * (8 - c.Si) / 4 + 7579 * s.Pl.Ab - 11302) / -274; });
+  last({ trange: [650, 1050], tnote: "the temperatures of its calibration data", limit: (s) => { const c = s.Amp.c13; return outOf([["amphibole Ti", c.Ti, 0.02, Infinity], ["amphibole Al(VI)", c.Al + c.Si - 8, 0.05, Infinity], ["amphibole Al(IV)", 8 - c.Si, 0.94, 2.21], ["plagioclase X(Ab)", s.Pl.Ab, 0.1, 0.84]]); } }); // Table 2
+  add("T_Molina2015", "amp_liq", "T", "Molina et al. (2015) Mg partitioning", MOL15, "±35–45 °C", "Calcic amphibole + melt, 800–1100 °C, Ca/(Ca + Na) on M4 > 0.75; P-independent, needs no melt H2O",
+    (s) => { const c = s.Amp.c13, l = s.Liq.cf; return (71975 - 11896 * ln(l.Ca / (l.Ca + l.Al))) / (8.3144 * ln(c.Mg / c.sum / l.Mg) + 58) + 0.15; });
+  last({ limit: (s) => { const c = s.Amp.c13; return outOf([["amphibole Ca/2 (M4)", c.Ca / 2, 0.75, Infinity]]); } });
+
+  // ---- Molina et al. (2021), eqs 11c–11d, Tables 1 and 4. Fe3+ after Dale et al. (2005), Appendix A, whose limit f8 differs from the one printed by
+  //      Holland & Blundy (1994): with the 1994 form both equations read about 80 °C too high on the authors' own data
+  function molina21(s, w, gPl) {
+    const c = s.Amp.c23, S = c.sum, { An: an, Ab: ab, Or: or } = s.Pl;
+    const fA = Math.min(16 / S, 8 / c.Si, 15 / (S - c.Na - c.K), 2 / c.Ca, 1);
+    const fB = Math.max(8 / (c.Si + c.Al), 15 / (S - c.K), 13 / (S - c.Ca - c.Mn - c.Na - c.K), 36 / (46 - c.Si - c.Al - c.Ti), 46 / (c.Fe + 46));
+    if (fB > 1 || fB > fA) return null;
+    const f = (fA + fB) / 2, k = {}; for (const e in c) k[e] = c[e] * f; // k.sum included
+    const f3 = 46 * (1 - f), r = Math.max(0, k.Fe - f3) / (Math.max(0, k.Fe - f3) + k.Mg), NaA = k.sum - k.K - 15, NaM4 = (k.Na + k.K + 15 - k.sum) / 2, m2 = (10 - k.Si - k.Ti - k.Al - k.Cr - f3) / 2;
+    const p2 = (k.Si + k.Al - 8) / 2 - NaM4 - (NaA + k.K) / 2, p7 = (1 - r) * (k.sum - 13 - k.Ca - k.Mn - k.Na - k.K) / 2, p8 = r * m2;
+    const den = 8.3144 * 2 * ln((k.Si - 4) * NaM4 * an / (4 * (8 - k.Si) * k.Ca / 2 * ab)) + w[3] * p7 + w[4] * p8 + w[5];
+    const p9 = 1 - (NaM4 + p2 + k.Ti / 2 + f3 / 2 + NaA + k.K + p7 + p8 + k.Cr / 2 + k.Mn / 2);
+    let T = 1100; for (let i = 0; i < 60; i++) T = (T - (gPl(an, ab, or, T) + w[0] * p2 + w[1] * NaA + w[2]) / den) / 2;
+    return { T, den, p9, NaM4: 2 * NaM4, Ca: k.Ca, Ti: k.Ti, K: k.K };
+  }
+  // ternary feldspar of Elkins & Grove (1990), P in bar, and the plagioclase model of Holland & Powell (1992)
+  const gEG90 = (P) => (an, ab, or, T) => { const b = 1000 * P, ba = 7924, oa = 40317, ao = 38974 - 0.1037 * b, bo = 18810 - 10.3 * T + 0.4602 * b, ob = 27320 - 10.3 * T + 0.3264 * b, t = 12545 - 1.095 * b;
+    return -2 * ba * an * an + 2 * (ao - bo) * or * or + 4 * ba * an * ab + (3 * oa - ba - bo - ao - ob - 2 * t) * an * or + (ba + bo + ao + oa - 3 * ob + 2 * t) * or * ab; };
+  const gHP92 = (an, ab, or, T) => { const x = 0.12 + 0.00038 * T, d = (1 - an) ** 2 - (1 - ab) ** 2; return an > x ? 20000 * d + 18000 * x * x : 2000 * d + 18000 * (1 - x) ** 2; };
+  for (const [id, name, w, g, anMax] of [["A2", "Elkins & Grove feldspar", [-3.77e4, 6.96e4, 1.477e5, -132, -96, -94], gEG90, 1], ["B2", "Holland & Powell feldspar", [-4.01e4, 7.04e4, 1.48e5, -149, -93, -94], () => gHP92, 0.8]]) {
+    add("T_Molina2021_" + id, "amp_plag", "T", `Molina et al. (2021) ${id}, ${name}`, "10.2138/am-2021-7400", "±36–56 °C", `Igneous and high-grade metamorphic rocks, with or without quartz; 640–1000 °C, 1–15 kbar; ${id === "A2" ? "P has little effect" : "P-independent"}; best for Na(M4) < 0.30 apfu`,
+      (s, P) => { const q = molina21(s, w, g(P)); return q ? q.T : NaN; });
+    last({ limit: (s) => { const q = molina21(s, w, g(5)); return q && outOf([["amphibole Na(M4)", q.NaM4, 0.06, 0.5], ["amphibole Ca", q.Ca, 1.2, Infinity], ["amphibole Ti", q.Ti, -Infinity, 0.4], ["amphibole K", q.K, -Infinity, 0.25], ["tremolite component", q.p9, -Infinity, 0.34], ["plagioclase X(An)", s.Pl.An, 0.18, anMax], ["plagioclase X(Or)", s.Pl.Or, -Infinity, 0.11], ["denominator of the equation", q.den, -195, -130]]); } });
+  }
+
+  // ---- Beyer et al. (2015), garnet–clinopyroxene barometer for eclogite: CaTs + Di = 2/3 Grs + 1/3 Prp, kJ and K, all Fe as Fe2+. In their eq. 15 the 2nd and 4th terms are
+  //      printed with X(Mg) in front; by symmetry with eq. 14 they are X(Ca) and X(Fe), which also fits nine of their runs better (RMSE 2.0 against 2.7 kbar) ----
+  add("P_Beyer2015", "grt_cpx", "P", "Beyer et al. (2015)", "10.1007/s00410-015-1113-z", "±2–8 kbar", "Eclogite without orthopyroxene, 900–1550 °C, 20–70 kbar; needs a good SiO₂ analysis of clinopyroxene. Error: the authors' value, then RMSE on five eclogite experiments of Shatskiy et al. (2023)",
+    (s, T) => {
+      const g = s.Grt.cat, sum = g.Ca + g.Mg + g.Fe, C = g.Ca / sum, M = g.Mg / sum, F = g.Fe / sum, c = s.Cpx.cat;
+      const CM = 21.6 - 0.00578 * T, MC = 9.8 - 0.00578 * T, CF = 0.87 - 0.00169 * T, FC = 0.68 - 0.00169 * T, MF = 2.1, FM = 0.7, W3 = (MC - CM + CF - FC + FM - MF) / 2;
+      // one site: component i with neighbours j and k (asymmetric Margules, Ganguly et al., 1996)
+      const pair = (i, j, Wij, Wji) => 0.5 * Wij * j * (1 - i + j + 2 * i * (i - j - 1)) + 0.5 * Wji * j * (1 - i - j - 2 * i * (i - j - 1));
+      const cross = (j, k, Wjk, Wkj) => Wjk * j * k * (j - k - 0.5) + Wkj * j * k * (k - j - 0.5);
+      const grs = pair(C, M, CM, MC) + pair(C, F, CF, FC) + cross(M, F, MF, FM) + W3 * M * F * (1 - 2 * C), prp = pair(M, C, MC, CM) + pair(M, F, MF, FM) + cross(C, F, CF, FC) + W3 * C * F * (1 - 2 * M);
+      // Cpx: Al(IV) = 2 − Si; M1 filled with Al, Ti, then Mg + Fe; the rest of Mg + Fe on M2 with the same Mg/Fe
+      const a4 = 2 - c.Si, al = c.Al - a4, mf = c.Mg + c.Fe, m1 = Math.min(mf, 1 - al - c.Ti), x = c.Mg / mf, mg = m1 * x, fe = m1 - mg, mg2 = (mf - m1) * x, fe2 = mf - m1 - mg2, na = c.Na, S = c.Si / 2, A = a4 / 2;
+      const m2 = 24.9 * mg2 ** 2 + 11.6 * na ** 2 - 49.3 * fe2 ** 2 + mg2 * fe2 * (24.9 - 49.3) + mg2 * na * (24.9 + 11.6 + 35.9) + na * fe2 * (11.6 - 49.3 - 59.3);
+      const di = 4.9 * al ** 2 + fe * al * (4.9 - 3.6) + m2 + 7 * A ** 2, cats = 4.9 * mg ** 2 + 3.6 * fe ** 2 + mg * fe * (4.9 + 3.6) + m2 + 7 * S ** 2;
+      const lnK = ln(pos(c.Ca * mg * S * S)) + ln(pos(4 * c.Ca * al * A * S)) - 2 * ln(C) - ln(M);
+      return -(16.5 - 0.0235 * T + RkJ * T * lnK + di + cats - 2 * grs - prp) / 0.719;
+    });
+  last({ trange: [900, 1550], tnote: "the temperatures of its calibration data", prange: [20, 70], limit: (s) => {
+    if (s.Opx) return "orthopyroxene is present: this barometer is for eclogite and reads about 12 kbar too high for lherzolite";
+    return outOf([["clinopyroxene Si", s.Cpx.cat.Si, -Infinity, 1.985], ["clinopyroxene Na", s.Cpx.cat.Na, 0.17, 0.4]]); } });
+
+  // ---- Lessel & Putirka (2015), Martian magmas; P in kbar here. Eq. 4 (opx–liquid T) is left out: as printed it reads 40–110 °C too low on Yamato-980459 runs; eqs 6 and 7 (two pyroxenes) could not be tested ----
+  {
+    const LP = "10.2138/am-2015-4732", MARS = "Martian magmas (FeO-rich, Al-poor); too uncertain for terrestrial melts with less FeO. ";
+    const lp = (id, system, kind, n, see, extra, fn) => { add(id, system, kind, `Lessel & Putirka (2015) eq. ${n}, Martian`, LP, see, MARS + extra, fn);
+      last({ restricted: true, limit: (s) => outOf([["melt FeO (wt%)", liqWt(s, "FeOt"), 12, 30.2], ["melt MgO (wt%)", liqWt(s, "MgO"), 0.62, 24.52], ["melt Al2O3 (wt%)", liqWt(s, "Al2O3"), 2.97, 20.5]]) }); };
+    lp("P_Lessel2015_eq1", "cpx_liq", "P", 1, "±1.7–2.2 kbar", "1 bar–23 kbar", (s, T) => { const l = s.Liq.p; return 10 * (-412.7 + 9.667e-6 * T * ln(s.Cpx.P.Jd / (l.Al * l.Na * l.Si ** 2)) + 722.1 * l.Si + 5.496 * l.Mg - 195 * ln(l.Si) - 334.7 * l.Si ** 2 + 686.3 * l.Ti ** 2 + 30.77 * l.Al ** 2 - 57.14 * l.Ca ** 2); });
+    lp("T_Lessel2015_eq2", "cpx_liq", "T", 2, "±22–41 °C", "P-independent", (s) => { const l = s.Liq.p, c = s.Cpx.P; return 1 / (7.463e-4 - 1.855e-5 * ln(c.Jd * l.Ca * (l.Fe + l.Mg) / (c.DiHd * l.Na * l.Al)) - 7.417e-4 * l.Ti + 1.981e-4 * l.Al - 9.346e-4 * l.Mg - 6.891e-4 * l.Na + 1.605e-3 * c.CrCaTs); });
+    lp("P_Lessel2015_eq3", "opx_liq", "P", 3, "±2.0–2.1 kbar", "1 bar–23 kbar; T-independent", (s) => { const l = s.Liq.p, o = s.Opx.cat; return 10 * (-5.05 + 35.05 * l.Ti + 6.458 * l.Al - 10.67 * l.Ca + 1.438 * s.Liq.MgNo - 20.74 * o.Ti - 6.188 * o.Al + 0.01915 * o.Mg / l.Mg + 1.111 * (o.Al / l.Al + o.Na / l.Na + o.Si / l.Si)); });
+    lp("T_Lessel2015_eq5", "ol_liq", "T", 5, "±38–48 °C", "P-independent", (s) => { const l = s.Liq.p, o = s.Ol.cf; return 1 / (6.529e-4 - 6.425e-4 * l.Ti - 1.049e-3 * l.Mg - 4.206e-5 * ln(l.Fe) - 4.121e-5 * ln(l.Na) + 2.047e-3 * l.Na ** 2 - 8.807e-4 * o.Si ** 2 + 2.299e-6 * o.Mg / l.Mg); });
+  }
+
+  // ---- Limits of the two-pyroxene equations: Mg# as stated by Putirka (2008), P of the experiments of Brey & Köhler (1990) ----
+  for (const e of EQUATIONS) {
+    if (/^[TP]_Put2008_eq3[789]$/.test(e.id)) e.limit = (s) => outOf([["clinopyroxene Mg#", s.Cpx.cat.Mg / (s.Cpx.cat.Mg + s.Cpx.cat.Fe), 0.75, Infinity]]);
+    if (e.system === "two_px" && /^T_(Brey1990|Nimis2010)/.test(e.id)) e.prange = [10, 60];
+  }
 
   // ---- Clinopyroxene–liquid and clinopyroxene-only ----
   add("P_Put2003", "cpx_liq", "P", "Putirka et al. (2003) model A", "10.2138/am-2003-1017", "±1.7 kbar", "Mafic to evolved, hydrous and anhydrous melts; 1 bar–40 kbar (±4 kbar over the full range)",
@@ -692,6 +1056,11 @@
   add("T_Coogan2014", "ol_sp", "T", "Coogan et al. (2014) eq. 6, Al-in-olivine", "10.1016/j.chemgeo.2014.01.004", "±25 °C", "Spinel Cr# 0–0.69; needs precise Al2O3 in olivine; extrapolate Al to zero P if olivine is P-rich",
     (s) => 1e4 / (0.575 + 0.884 * s.Sp.CrNo - 0.897 * ln(kdAl(s))));
 
+  // Wlotzka (2005): isotherms of Fabriès (1979) refitted to chondritic Cr spinel. Coefficients as quoted for the Escalon H4 chondrite; they reproduce his temperatures (test/evidence.test.js). Total Fe, as in his tables
+  add("T_Wlotzka2005", "ol_sp", "T", "Wlotzka (2005), olivine–chromite Fe–Mg", "10.1111/j.1945-5100.2005.tb00138.x", "not stated", "Equilibrated chondrites, 625–970 °C; P-independent; for spinel almost free of Fe3+. Chromite gives a closure temperature, usually 20–70 °C below Al-rich Cr spinel",
+    (s) => { const c = s.Sp.cat, y = s.Sp.CrNo, kd = s.Ol.Fo / (1 - s.Ol.Fo) * (c.Fe2 + c.Fe3) / c.Mg; return (5099 * y + 917) / (ln(kd) + 2.402 * y + 0.282); });
+  last({ limit: (s) => outOf([["spinel Fe3+/(Fe3+ + Cr + Al)", s.Sp.XFe3, -Infinity, 0.05]]) });
+
   // ---- Liquid-only thermometers ----
   add("T_Helz1987_MgO", "liq_only", "T", "Helz & Thornber (1987) MgO", "10.1007/BF01080357", "not stated", "Kilauea Iki tholeiitic glass saturated in olivine; MgO in wt%", (s) => 20.1 * liqWt(s, "MgO") + 1014 + K);
   add("T_Helz1987_CaO", "liq_only", "T", "Helz & Thornber (1987) CaO", "10.1007/BF01080357", "not stated", "Kilauea Iki glass saturated in olivine + augite + plagioclase; CaO in wt%", (s) => 16.6 * liqWt(s, "CaO") + 968 + K);
@@ -703,7 +1072,7 @@
   add("T_Molina2015_amp_sat", "liq_only", "T", "Molina et al. (2015) amphibole saturation", "10.1016/j.lithos.2015.06.027", "±37–42 °C", "Amphibole-saturated liquids; anhydrous cation fractions",
     (s) => { const l = s.Liq.p; return 107 * ln(l.Mg) - 108 * ln(l.Ca / (l.Ca + l.Al)) + 1184 + K; });
   // ---- Kress & Carmichael (1991) eq. 7 with Table 7: melt fO2 from Fe3+/ΣFe; reported relative to FMQ of Frost (1991) ----
-  add("fO2_Kress1991", "liq_only", "fO2", "Kress & Carmichael (1991) melt fO2 from Fe3+/ΣFe", "10.1007/BF00307328", "not stated", "Natural silicate melts, 1200–1630 °C; requires measured Fe3+/ΣFe; ΔFMQ uses the FMQ buffer of Frost (1991)",
+  add("fO2_Kress1991", "liq_only", "fO2", "Kress & Carmichael (1991) melt fO2 from Fe3+/ΣFe", "10.1007/BF00307328", "not stated", "Natural silicate melts, 1200–1630 °C; requires measured Fe3+/ΣFe; on 13 basalt runs in the paper ΔFMQ is 0.4 too high on average (RMSE 0.6); ΔFMQ uses the FMQ buffer of Frost (1991)",
     (s, T, P) => {
       const f = num(s.raw.Liq.Fe3Fet), x = s.Liq.mfAll, Pa = (P ?? 0) * 1e8, T0 = 1673;
       if (!(f > 0 && f < 1)) return NaN;
@@ -712,6 +1081,32 @@
       const logfO2 = (ln(f / (2 * (1 - f))) - rest) / 0.196 / Math.LN10; // X_Fe2O3/X_FeO = f/[2(1 − f)]
       return logfO2 - (-25096.3 / T + 8.735 + 0.110 * ((P ?? 0) * 1000 - 1) / T);
     });
+
+  // ---- Fe–Ti oxides ----
+  {
+    const lim = (s) => !(s.Sp.Fe3 > 0.02 && s.Ilm.Fe3 > 0) ? "no Fe³⁺ from stoichiometry in one of the oxides: total iron must be entered as FeOt, and the pair cannot be calculated without it" : null;
+    const dis = (s) => lim(s) || (s.Ilm.XIlm < 0.7 ? `ilmenite share of the rhombohedral oxide ${s.Ilm.XIlm.toFixed(2)}: below about 0.7 (oxidised magmas, more than about 1.5 log units above NNO) temperatures are uncertain by 50–200 °C` : null);
+    const ok = (s) => s.Sp.Fe3 > 0 && s.Ilm.Fe3 > 0;
+    add("T_GhiorsoEvans2008", "fe_ti", "T", "Ghiorso & Evans (2008), Fe–Ti exchange", "10.2475/09.2008.01", "not stated", "Titanomagnetite + ilmenite of volcanic rocks, unexsolved; model fitted to experiments from 800 to 1300 °C, commonly used down to 650 °C; P-independent. The authors warn of at least 50 °C from analytical error alone in oxidised pairs", (s) => (ok(s) ? feti.temperature(s) : NaN));
+    last({ limit: dis });
+    // log fO2 at 1 bar for solids and buffer alike: their volume terms nearly cancel. FMQ of Frost (1991), as in fO2_Kress1991
+    add("fO2_GhiorsoEvans2008", "fe_ti", "fO2", "Ghiorso & Evans (2008) ΔFMQ from the oxide pair", "10.2475/09.2008.01", "not stated", "Titanomagnetite + ilmenite of volcanic rocks, unexsolved, at the temperature entered (use that of the oxide pair); ΔFMQ uses the FMQ buffer of Frost (1991)",
+      (s, T) => { const r = ok(s) && T > 700 && feti.at(s, T); return r ? r.lf + 25096.3 / T - 8.735 : NaN; });
+    last({ limit: (s, T) => { const t = lim(s) || !(T > 0) || dis(s) ? NaN : feti.temperature(s); return lim(s) || (Math.abs(T - t) > 80 ? `the entered T differs by ${Math.abs(T - t).toFixed(0)} °C from that of the oxide pair (${(t - 273.15).toFixed(0)} °C): use the T of the pair` : null); } }); // 80 °C: measured error of the thermometer
+  }
+
+  // ---- FeTiMM, Arató & Audétat (2017) eq. 1: Fe–Ti exchange between magnetite and melt, wt%, dry melt; AMCNK molar ----
+  add("fO2_Arato2017", "mt_liq", "fO2", "Arató & Audétat (2017) FeTiMM ΔFMQ", "10.7185/geochemlet.1740", "±0.5 log units", "Magnetite + basaltic to rhyolitic melt, 750–1100 °C, 0.001–7 kbar, with or without ilmenite, also for slowly cooled granites (magnetite and melt inclusions); not tested on alkaline melts; needs precise TiO2 and FeO in the melt",
+    (s) => { const m = s.Liq.mf, a = m.Al2O3 / (m.CaO + m.Na2O + m.K2O + m.MgO), d = (o) => pos(num(s.raw.Sp[o])) / pos(liqWt(s, o)); return (log10(d("FeOt") / d("TiO2")) + 0.137 * a + 0.102) / (0.288 * a + 0.054); });
+  last({ limit: (s) => num(s.raw.Sp.Cr2O3) + num(s.raw.Sp.Al2O3) > 20 ? "a Cr- or Al-rich spinel: this equation is for magnetite" : outOf([["melt SiO₂ (wt%, anhydrous)", liqDry(s, "SiO2"), 48, 79], ["TiO₂ in magnetite (wt%)", num(s.raw.Sp.TiO2), 0.01, 28]]) });
+
+  // ---- Zircon, Loucks et al. (2020): eq. for ΔFMQ from Ce, U and Ti, and Ti-in-zircon with the pressure term of Ferriss et al. (2008) ----
+  add("fO2_Loucks2020", "trace", "fO2", "Loucks et al. (2020) zircon ΔFMQ from Ce, U and Ti", "10.1093/petrology/egaa034", "±0.6 log units", "Igneous zircon from metaluminous to mildly peraluminous or peralkaline melts, ΔFMQ −4.9 to +2.9; U corrected for decay since crystallisation; use the mean of about 12 spots; not for S-type or strongly peralkaline granites",
+    (s) => { const t = s.Trace; return 3.998 * log10(pos(num(t.Ce_zrc)) / Math.sqrt(pos(num(t.U_zrc)) * pos(num(t.Ti_zrc)))) + 2.284; });
+  last({ inputs: ["Ce_zrc", "U_zrc", "Ti_zrc"], limit: (s) => outOf([["Ti in zircon (ppm)", num(s.Trace.Ti_zrc), 0.1, 260], ["Ce in zircon (ppm)", num(s.Trace.Ce_zrc), 0.32, 260], ["U in zircon (ppm)", num(s.Trace.U_zrc), 3.3, 9186]]) });
+  add("T_Loucks2020_TiZrc", "trace", "T", "Ti-in-zircon, Loucks et al. (2020)", "10.1093/petrology/egaa034", "not stated", "Ferry & Watson (2007) with a pressure correction; activity-corrected",
+    (s, P) => { const t = s.Trace; return (-4800 + 0.4748 * (100 * P - 1000)) / (log10(pos(num(t.Ti_zrc))) - 5.711 - log10(t.aTiO2) + log10(t.aSiO2)); });
+  last({ inputs: ["Ti_zrc", "aTiO2", "aSiO2"] });
 
   // ---- Ni-in-garnet thermometers for mantle garnet; Ni in coexisting olivine from opt.niOl (default 3000 ppm) ----
   const niGrt = (s) => pos(num(s.raw.Grt.Ni_ppm)), niOl = (opt) => (opt && opt.niOl > 0 ? opt.niOl : 3000);
@@ -728,6 +1123,7 @@
   function validateSample(sample) {
     for (const [ph, comp] of Object.entries(sample)) {
       if (!comp || typeof comp !== "object") continue;
+      if ((num(comp.FeO) > 0 || num(comp.Fe2O3) > 0) && !(num(comp.FeOt) > 0) && ph in PHASE_MODEL) throw new Error(`${ph}: give total iron as FeOt; FeO and Fe2O3 are not read here`);
       for (const [k, v] of Object.entries(comp)) {
         if (v === "" || v === null || v === undefined) continue;
         if (typeof v === "number" && !Number.isFinite(v)) throw new Error(`${ph} ${k}: value is not a finite number`);
@@ -790,7 +1186,13 @@
     } else if (s.Cpx && s.Liq) add("Cpx–liq K_D(Fe–Mg), Putirka (2008)", (s.Cpx.cat.Fe / s.Cpx.cat.Mg) / liqFeMg, 0.20, 0.36);
     if (s.Opx && s.Liq) { const k = 0.4805 - 0.3733 * s.Liq.p.Si; add("Opx–liq K_D(Fe–Mg), Putirka (2008)", (s.Opx.cat.Fe / s.Opx.cat.Mg) / liqFeMg, k - 0.06, k + 0.06); }
     if (s.Amp && s.Liq) add("Amp–liq K_D(Fe–Mg), Putirka (2016) eq. 2", (s.Amp.c23.Fe / s.Amp.c23.Mg) / (s.Liq.p.Fe / s.Liq.p.Mg), 0.17, 0.39); // total Fe, as calibrated
-    if (s.Cpx && s.Opx) add("Cpx–Opx K_D(Fe–Mg), Putirka (2008)", (s.Cpx.cat.Fe / s.Cpx.cat.Mg) / (s.Opx.cat.Fe / s.Opx.cat.Mg), 0.95, 1.23);
+    if (s.Pl && s.Kfs && Number.isFinite(P)) { const t = feldsparT(s, P / 1000); if (t) add("Pl–Kfs spread of T(Ab), T(Or), T(An) in °C, Fuhrman & Lindsley (1988)", t.spread, 0, 40); }
+    if (s.Sp && s.Ilm) { // Bacon & Hirschmann (1988), 213 pairs of volcanic rocks, Table 1 with its error limits
+      const r = (m) => log10(pos(m.Mg) / pos(m.Mn)), x = r(s.Ilm);
+      add("Sp–Ilm log(Mg/Mn) of magnetite, Bacon & Hirschmann (1988), volcanic rocks", r(s.Sp), 0.9213 * x - 0.1696, 0.943 * x + 0.0124);
+    }
+    if (s.Sp && s.Liq) add("Sp–liq (Mn/Mg) exchange, magnetite, Arató & Audétat (2017)", (num(s.raw.Sp.MnO) / pos(num(s.raw.Sp.MgO))) / (pos(num(s.raw.Liq.MnO)) / pos(num(s.raw.Liq.MgO))), 1, 4); // 95 % of 356 pairs
+    if (s.Cpx && s.Opx) add("Cpx–Opx K_D(Fe–Mg), Putirka (2008), magmatic (lower in rocks cooled below about 900 °C)", (s.Cpx.cat.Fe / s.Cpx.cat.Mg) / (s.Opx.cat.Fe / s.Opx.cat.Mg), 0.95, 1.23);
     if (s.Cpx && s.Liq && known) {
       const l = s.Liq.p, c = s.Cpx.P, Fm = l.Fe + l.Mg;
       const comp = (name, obs, lnX, see) => { const x = Math.exp(lnX); add(`Cpx–liq ${name}, Putirka (1999)`, obs, Math.max(0, x - 2 * see), x + 2 * see); };
@@ -873,8 +1275,18 @@
     const q = (f) => { const i = (n - 1) * f, j = Math.floor(i); return a[j] + (a[Math.min(j + 1, n - 1)] - a[j]) * (i - j); };
     return { mean, sd, median: q(0.5), p16: q(0.16), p84: q(0.84), p95: q(0.95) };
   }
-  /** SEE string → {abs} (K, kbar, log units) or {rel} for percentages; upper bound of a range. */
+  // Measured errors: [68th percentile of |calculated − experimental| in °C or kbar, runs, studies] for the magmatic systems, at the known P or T,
+  // on experiments compiled by Wieser et al. (2023, https://doi.org/10.1093/petrology/egad050; 0–20 kbar, 700–1475 °C, mostly hydrous arc magmas).
+  // Runs outside an equation's limits, or used by its authors for calibration (Wang 2021, Neave & Putirka 2017), are left out.
+  // Fe–Ti oxide pairs (no published error, so nine studies are accepted): experiments compiled by Arató & Audétat (2017, Table S-1), none used for the calibration; ΔFMQ of the oxide pair at the temperature of the pair
+  // P_Anderson1995 keeps its error over all temperatures (only 4 runs lie below its 800 °C limit)
+  const TESTED = { P_Ridolfi2021: [2.5,327,34], P_Molina2015: [2.8,90,19], P_Medard2022: [2.4,253,29], T_Liao2021: [113,289,32], T_Molina2015: [30,171,28], T_Put2008_eq19: [92,453,33], T_Put2008_eq21: [41,453,33], T_Put2008_eq22: [29,453,33], T_Put2008_eq23: [32,791,47], T_Put2008_eq24a: [34,791,47], P_Put2008_eq25: [2.9,780,46], T_Put2008_eq28a: [45,411,39], P_Put2008_eq29a: [2.5,342,37], P_Put2008_eq29b: [1.9,368,38], P_Put2008_eq29c: [3.3,171,16], T_Put2008_eq33: [40,841,53], P_Put2008_eq30: [2.7,813,52], P_Put2008_eq31: [2.4,838,53], P_Put2008_eq32c: [2.6,836,53], P_Put2008_eq32a: [3.9,949,54], T_Put2008_eq32d: [173,963,54], P_Put1996_eqP1: [2.7,116,11], P_Put1996_eqP2: [2.8,122,13], T_Put1996_eqT1: [143,842,53], T_Put1996_eqT2: [146,842,53], P_Ridolfi2012_1a: [3.2,327,34], P_Ridolfi2012_1b: [2.2,327,34], P_Ridolfi2012_1c: [2.5,327,34], P_Ridolfi2012_1d: [3.4,291,32], P_Ridolfi2012_1e: [3.8,327,34], T_Ridolfi2012: [56,325,34], P_Hammarstrom1986_eq1: [1.9,184,18], P_Hollister1987: [2.1,183,18], P_Johnson1989: [1.7,184,18], P_Schmidt1992: [2.2,184,18], P_Anderson1995: [4.8,269,29], P_Mutch2016: [1.7,183,18], P_Ridolfi2010: [2.4,303,33], T_Put2016_eq5: [44,352,34], T_Put2016_eq6: [43,352,34], T_Put2016_SiHbl: [53,352,34], T_Put2016_eq9: [27,255,33], P_Put2016_eq7a: [1.9,255,33], P_Put2016_eq7b: [2.2,255,33], T_HB1994_A: [88,86,14], T_HB1994_B: [80,95,17], P_Put2003: [3.9,703,52], T_Put2003: [94,842,53], P_Neave2017: [2.5,506,40], P_Wang2021_eq1: [2.8,472,46], T_Wang2021_eq2: [52,349,43], T_Beattie1993: [92,431,32], T_Beattie1993_opx: [165,411,39], T_Pu2017_Mg: [88,207,26], T_Put2008_eq36: [58,240,33], T_Put2008_eq37: [44,165,24], P_Put2008_eq38: [2.9,165,24], P_Put2008_eq39: [2.8,164,24], T_Molina2021_A2: [39,105,20], T_Molina2021_B2: [43,86,19], T_Wood1973: [89,240,33], T_Wells1977: [89,240,33], T_GhiorsoEvans2008: [79,31,9], fO2_GhiorsoEvans2008: [0.5,31,9] };
+  const testedOf = (e) => { const t = Object.hasOwn(TESTED, e.id) ? TESTED[e.id] : null; return t && { err: t[0], n: t[1], studies: t[2], text: `±${t[0]} ${{ T: "°C", P: "kbar", fO2: "log units" }[e.kind]}` }; };
+  /** Error of an equation as shown to the user: the measured one, which the calculations use, beside the published one. */
+  const errText = (e) => { const t = testedOf(e); return t ? `${t.text} measured; published ${e.see}` : e.see; };
+  /** Error used in every calculation: measured on independent experiments where available, else the published SEE string → {abs} (K, kbar, log units) or {rel} for percentages; upper bound of a range. */
   function seeOf(e) {
+    const t = testedOf(e); if (t) return { abs: t.err };
     const m = String(e.see).match(/±\s*([\d.]+)(?:\s*[–-]\s*([\d.]+))?\s*(%|°C|kbar|wt%|log)?/);
     if (!m) return null;
     const v = parseFloat(m[2] || m[1]);
@@ -914,6 +1326,16 @@
     return { points: pts, failed, below: P.filter((p) => p < 0).length, N, T_C: sT, P_kbar: sP, cov, rho: sT.sd > 1e-9 * Math.abs(sT.mean) && sP.sd > 1e-9 * Math.abs(sP.mean) ? Math.max(-1, Math.min(1, cov / den)) : NaN }; // spread at rounding level is no spread
   }
 
+  /** Effect of analytical error on single equations at a fixed P and T: { id: { half, failed, N } }, half = half the 16–84 % range of the results. */
+  function analyticalErrors(ids, sample, cond, opt = {}) {
+    const N = opt.N ?? 300, rng = mulberry32(opt.seed ?? 42), v = ids.map(() => []);
+    for (let i = 0; i < N; i++) {
+      let s; try { s = prepare(perturbSample(sample, rng, opt.rel ?? 0.02, opt.floor ?? 0.02)); } catch (e) { continue; }
+      ids.forEach((id, j) => { let x; try { x = evaluate(id, s, cond); } catch (e) { x = NaN; } if (plausible(id, x)) v[j].push(x); });
+    }
+    return Object.fromEntries(ids.map((id, j) => { const q = v[j].length > 2 ? stats(v[j]) : null; return [id, { half: q ? (q.p84 - q.p16) / 2 : NaN, failed: N - v[j].length, N }]; }));
+  }
+
   // ---------------------------------------------------------------------------
   // 7. Plausibility, depth, calibration domain
   // ---------------------------------------------------------------------------
@@ -923,10 +1345,13 @@
   /** Pressure (kbar) to depth (km) for a constant density (kg/m³): z = P/(ρg). */
   // P (kbar) → depth (km) by hydrostatic integration, P = ρgz. Two-layer: upper layer of density rho, thickness opt.h1 (km),
   // over a lower layer of density opt.rho2.
-  const zConst = (P, rho) => (P * 1e8) / (rho * 9.81) / 1000;
+  const zConst = (P, rho, g = 9.81) => (P * 1e8) / (rho * g) / 1000;
+  // ponytail: surface gravity held constant with depth, so nothing is given below a tenth of the radius (a quarter for Vesta); integrate a density model if deeper values matter
+  const body = (name, g, zMax) => ({ name, g, fn: (P, rho = 2700) => { const z = zConst(P, rho, g); return z <= zMax ? z : NaN; } });
   const DEPTH_MODELS = {
     constant: { name: "Constant density", fn: (P, rho = 2700) => zConst(P, rho) },
     two_layer: { name: "Two-layer crust", fn: (P, rho = 2700, o = {}) => { const h1 = o.h1 ?? 15, P1 = h1 * 1000 * rho * 9.81 / 1e8; return P <= P1 ? zConst(P, rho) : h1 + zConst(P - P1, o.rho2 ?? 2900); } },
+    mars: body("Mars, g = 3.73 m/s²", 3.73, 339), moon: body("Moon, g = 1.62 m/s²", 1.62, 174), vesta: body("Vesta, g = 0.25 m/s²", 0.25, 65),
   };
   function pressureToDepth(P, model = "constant", rho, opt) { return DEPTH_MODELS[model].fn(P, rho, opt); }
 
@@ -945,8 +1370,34 @@
     const x = e.kind === "T" ? v - 273.15 : v;
     return { inside: x >= +m[1] && x <= +m[2], lo: m[1], hi: m[2] };
   }
-  /** Warning text when a prepared sample breaks a compositional limit stated by the equation's source, else null. */
-  function limitWarning(eqId, s) { const e = EQ[eqId]; try { return e && e.limit ? e.limit(s) : null; } catch (err) { return null; } }
+  // Pyroxene equations made for magmas, tested on the garnet lherzolite experiments of Brey et al. (1990, 28–60 kbar, 900–1400 °C):
+  // the barometers give about 25–35 kbar too little, the thermometers 100 °C or more too much.
+  const NOT_WITH_GARNET = new Set(["P_Put2008_eq29c", "P_Put2008_eq32a", "P_Put2008_eq38", "P_Put2008_eq39", "P_Wang2021_eq1", "T_Put2008_eq32d", "T_Put2008_eq36", "T_Put2008_eq37", "T_Wang2021_eq2"]);
+  /** Warning text when a thermometer is used at a pressure P (kbar), or a barometer at a temperature, outside its calibration, or in the field of another SiO2 polymorph, else null. */
+  function conditionWarning(eqId, P, T_K) {
+    const e = EQ[eqId]; if (!e) return null;
+    const t = +(T_K - 273.15).toFixed(6); if (e.trange && (t < e.trange[0] || t > e.trange[1])) return `T ${t.toFixed(0)} °C: outside ${e.trange[0]}–${e.trange[1]} °C, ${e.tnote}`;
+    if (!Number.isFinite(P)) return null;
+    if (e.prange && (P < e.prange[0] || P > e.prange[1])) return `P ${+P.toFixed(1)} kbar: outside ${e.prange[0]}–${e.prange[1]} kbar, ${e.pnote ? `and this equation ${e.pnote}` : "the pressures of its calibration data"}`;
+    // ponytail: quartz–coesite is taken as 25–30 kbar for all T; use a published line if results near 27 kbar matter
+    if (e.field === "coe") return P < 25 ? `P ${+P.toFixed(1)} kbar: quartz is stable, not coesite` : null;
+    if (e.field && P > 30) return `P ${+P.toFixed(1)} kbar: coesite is stable, not quartz`;
+    const beta = T_K - 273.15 > 430 + 25 * P; // Tomkins et al. (2007), p. 707
+    return e.field === "alpha" && beta ? "the result lies in the β-quartz field" : e.field === "beta" && T_K && !beta ? "the result lies in the α-quartz field" : null;
+  }
+  /** Warning text when a prepared sample breaks a compositional limit stated by the equation's source, or holds garnet + orthopyroxene where the equation is known to fail, or (if P in kbar is given) when P is outside the calibration, else null. */
+  function limitWarning(eqId, s, P, T_K) {
+    const e = EQ[eqId]; if (!e) return null;
+    const c = conditionWarning(eqId, P, T_K); if (c) return c;
+    if (NOT_WITH_GARNET.has(eqId) && s && s.raw && phasesPresent(s.raw, EQ.P_Brey1990)) return `garnet and orthopyroxene present: made for magmas, this equation gives much too ${e.kind === "P" ? "low pressures" : "high temperatures"} for garnet lherzolites`;
+    // Up to 43 experiments below this Ca content (Mars, Moon, asteroids, arcs): most equations have twice their usual error or more; eq. 32c does not
+    if (/^cpx_(liq|only)$/.test(e.system) && /^[TP]$/.test(e.kind) && eqId !== "P_Put2008_eq32c" && s && s.Cpx) {
+      const c = s.Cpx.cat, wo = c.Ca / (c.Ca + c.Mg + c.Fe);
+      if (wo < 0.25) return `pyroxene Ca/(Ca + Mg + Fe) ${wo.toFixed(2)}: pigeonite or very Ca-poor augite (< 0.25), for which this equation is unreliable`;
+    }
+    if (/eq27[ab]$/.test(eqId) && s && s.Pl && s.Pl.Or > 0.25) return `plagioclase X(Or) ${s.Pl.Or.toFixed(2)}: strongly ternary feldspars, for which this equation gave 100–300 °C less than other thermometers`;
+    try { return e.limit ? e.limit(s, T_K) : null; } catch (err) { return null; }
+  }
   /** Squared Mahalanobis distance of a sample from an equation's calibration data, vs. the 95th/99th percentiles of that data. */
   function applicability(eqId, sample) {
     const key = DOMAIN_OF[eqId];
@@ -962,9 +1413,20 @@
     return { main, dataset: d.label, n: d.n, d2, p95: d.d2_p95, p99: d.d2_p99, status: d2 <= d.d2_p95 ? "inside" : d2 <= d.d2_p99 ? "marginal" : "outside" };
   }
 
-  /** Why a result lies outside what the equation's source covers (calibration data, compositional limit, T or P range), else null. `s` is the prepared sample. */
-  function outsideLimits(eqId, sample, s, v) {
-    const lim = limitWarning(eqId, s), a = applicability(eqId, sample), r = a ? null : statedRange(eqId, v);
+  /** What could be checked for an equation without a calibration data set: { ok, text, why }, or null if nothing could. */
+  function limitStatus(eqId, s, v, P, T_K) {
+    const e = EQ[eqId]; if (!e || !Number.isFinite(v)) return null;
+    const p = e.kind === "P" ? v : P, t = e.kind === "T" ? v : T_K, c = conditionWarning(eqId, p, t), w = c || limitWarning(eqId, s, p, t), r = statedRange(eqId, v);
+    if (w) return { ok: false, text: c ? `${e.trange ? "T" : "P"} outside calibration` : "outside limits", why: w };
+    if (r) return { ok: r.inside, text: `${r.inside ? "inside" : "outside"} stated range`, why: `compared with the range stated in the paper (${r.lo}–${r.hi})` };
+    if (e.trange && Number.isFinite(t)) return { ok: true, text: "T inside calibration", why: "the temperature lies within the calibration of this equation" };
+    if ((e.prange || e.field) && Number.isFinite(p)) return { ok: true, text: "P inside calibration", why: "the pressure lies within the calibration of this equation" };
+    return e.limit ? { ok: true, text: "inside limits", why: "the composition is within the limits stated for this equation" } : null;
+  }
+
+  /** Why a result lies outside what the equation's source covers (calibration data, compositional limit, T or P range), else null. `s` is the prepared sample, `other` the P (kbar) at which a thermometer or the T (K) at which a barometer was used. */
+  function outsideLimits(eqId, sample, s, v, other, T_K) { // T_K: only for equations that return neither T nor P
+    const isP = EQ[eqId].kind === "P", lim = limitWarning(eqId, s, isP ? v : other, isP ? other : EQ[eqId].kind === "T" ? v : T_K), a = applicability(eqId, sample), r = a ? null : statedRange(eqId, v);
     if (lim) return lim;
     if (a) return a.status === "outside" ? `composition outside its calibration data (mainly ${a.main.phase} ${a.main.oxide})` : null;
     return r && r.inside === false ? `result outside its stated range, ${r.lo}–${r.hi} ${EQ[eqId].kind === "T" ? "°C" : "kbar"}` : null;
@@ -980,13 +1442,13 @@
     // thermometers (they assume saturation in a phase that may be absent) unless that system is asked for explicitly.
     const ok = (e) => phasesPresent(sample, e) && e.src !== "Pending" && (opt.restricted || !e.restricted) && (opt.systems ? true : e.system !== "liq_only") && (!opt.systems || opt.systems.includes(e.system)) && (!opt.exclude || !opt.exclude.includes(e.id));
     const Ts = EQUATIONS.filter((e) => e.kind === "T" && ok(e)), Ps = EQUATIONS.filter((e) => e.kind === "P" && ok(e));
-    const within = (id, v) => !outsideLimits(id, sample, s, v); // calibration data, compositional limit, T or P range
+    const within = (id, v, other) => !outsideLimits(id, sample, s, v, other); // calibration data, compositional limit, T or P range
     const pairs = [];
     for (const t of Ts) for (const p of Ps) {
       let r;
       try { r = solvePT(t.id, p.id, s, opt); } catch (err) { r = { converged: false }; }
       pairs.push({ T: t.id, P: p.id, converged: !!r.converged, T_C: r.converged ? r.T_K - 273.15 : NaN, P_kbar: r.converged ? r.P_kbar : NaN,
-        inDomain: r.converged && within(t.id, r.T_K) && within(p.id, r.P_kbar) });
+        inDomain: r.converged && within(t.id, r.T_K, r.P_kbar) && within(p.id, r.P_kbar, r.T_K) && !polymorphWarning(p.id, r.T_K, r.P_kbar) });
     }
     for (const q of pairs) q.plausible = q.converged && plausible(q.T, q.T_C + 273.15) && plausible(q.P, q.P_kbar);
     const good = pairs.filter((q) => q.plausible), inD = good.filter((q) => q.inDomain);
@@ -1036,14 +1498,14 @@
     Bt: [11, [[(c) => c.Si, 2.5, 3.1], [(c) => c.K + c.Na, 0.7, 1.1], [(c) => c.Fe + c.Mg, 1.2, 3], [(c) => c.Ca, 0, 0.1]], [92, 98]],
     Ms: [11, [[(c) => c.Si, 2.9, 3.6], [(c) => c.Al, 2.0, 3.1], [(c) => c.K + c.Na, 0.7, 1.1], [(c) => c.Fe + c.Mg, 0, 0.6]], [92, 97]],
     Amp: [23, [[(c) => c.Si, 5.5, 8.0], [(c) => c.sum, 15.0, 16.2], [(c) => c.Ca + c.Na + c.K, 1.5, 3.2], [(c) => c.Fe + c.Mg, 3, 5.5], [(c) => c.Ca, 0, 2.1], [(c) => c.K, 0, 0.6]], [95, 98.8]],
-    Sp: [4, [[(c) => c.Si, 0, 0.15], [(c) => c.sum, 2.9, 3.15], [(c) => c.Ti, 0, 0.6]], [95, 102]],
-    Ilm: [3, [[(c) => c.Ti, 0.8, 1.1], [(c) => c.sum, 1.9, 2.1], [(c) => c.Si, 0, 0.05]], [95, 102]]
+    Sp: [4, [[(c) => c.Si, 0, 0.15], [(c) => c.sum, 2.9, 4], [(c) => c.Ti, 0, 0.95]], [90, 102]], // sums above 3 (spinel) and 2 (ilmenite): Fe3+ counted as FeO
+    Ilm: [3, [[(c) => c.Ti, 0.65, 1.1], [(c) => c.sum, 1.9, 2.33], [(c) => c.Si, 0, 0.05]], [92, 102]]
   };
   const CLASS_NAME = { Grt: "garnet", Cpx: "clinopyroxene", Opx: "orthopyroxene", Ol: "olivine", Pl: "plagioclase", Kfs: "alkali feldspar", Bt: "biotite", Ms: "muscovite", Amp: "amphibole", Sp: "spinel", Ilm: "ilmenite", Liq: "glass / whole rock" };
   /**
    * Guess the mineral from an oxide analysis. Each candidate is scored 0–1 by how well cations on its oxygen basis and the
    * analytical total fit the windows above (1 inside a window, falling linearly to 0 half a window-width outside it, or 1 wt% for the total).
-   * Returns { phase, name, score, supported, ambiguous, candidates }. Falls back to Liq when nothing fits (score < 0.85).
+   * Returns { phase, name, score, supported, ambiguous, candidates }. When nothing fits (score < 0.85): Liq if the analysis can be a melt, else phase null.
    */
   function classifyMineral(comp) {
     const total = MINERAL_OXIDES.reduce((a, o) => a + num(comp[o]), 0);
@@ -1056,12 +1518,12 @@
       cands.push({ phase: ph, score: Math.min(...parts) * 0.5 + (parts.reduce((a, b) => a + b, 0) / parts.length) * 0.5 });
     }
     cands.sort((a, b) => b.score - a.score);
-    const best = cands[0] && cands[0].score >= 0.85 ? cands[0] : { phase: "Liq", score: cands[0] ? 1 - cands[0].score : 0 };
-    return { phase: best.phase, name: CLASS_NAME[best.phase], score: best.score, total, supported: !!PHASE_MODEL[best.phase],
+    const best = cands[0] && cands[0].score >= 0.85 ? cands[0] : { phase: num(comp.SiO2) >= 30 && num(comp.SiO2) <= 82 && num(comp.TiO2) < 20 && num(comp.Al2O3) < 30 ? "Liq" : null, score: cands[0] ? 1 - cands[0].score : 0 }; // quartz, titanite, rutile, chlorite … are no melt
+    return { phase: best.phase, name: CLASS_NAME[best.phase] || "not identified", score: best.score, total, supported: !!PHASE_MODEL[best.phase],
       ambiguous: !!(best.phase !== "Liq" && cands[1] && cands[0].score - cands[1].score < 0.1), candidates: cands.slice(0, 3) };
   }
 
-  const TOTAL_OK = { Bt: [92, 98], Amp: [95, 99.5], Liq: [0, 102] }; // others 98.5–101.5
+  const TOTAL_OK = { Sp: [97, 102], Ilm: [97, 102], Bt: [92, 98], Amp: [95, 99.5], Liq: [0, 102] }; // others 98.5–101.5
   const sampleTotal = (c) => MINERAL_OXIDES.concat(["P2O5", "H2O"]).reduce((a, o) => a + num(c[o]), 0);
   /** Pairs of phases with identical analyses, usually a row or column pasted twice. */
   function copiedPhases(sample) {
@@ -1069,7 +1531,9 @@
     ph.forEach((a, i) => ph.slice(i + 1).forEach((b) => { if (MINERAL_OXIDES.filter((o) => +sample[a][o] > 0).length > 3 && MINERAL_OXIDES.every((o) => (+sample[a][o] || 0) === (+sample[b][o] || 0))) out.push([a, b]); }));
     return out;
   }
-  const totalOk = (ph, c) => { const t = sampleTotal(c) - (ph === "Liq" ? num(c.H2O) : 0), r = TOTAL_OK[ph] || [98.5, 101.5]; return t >= r[0] && t <= r[1]; };
+  /** Oxygen (wt%) missing from a total that lists the Fe3+ of an oxide mineral as FeO. */
+  const ferricOxygen = (ph, c) => { if (ph !== "Sp" && ph !== "Ilm") return 0; try { const m = PHASE_MODEL[ph](c).cat; return 0.1113 * num(c.FeOt) * (m.Fe3 / m.Fe || 0); } catch (e) { return 0; } };
+  const totalOk = (ph, c) => { const t = sampleTotal(c) - (ph === "Liq" ? num(c.H2O) : 0) + ferricOxygen(ph, c), r = TOTAL_OK[ph] || [98.5, 101.5]; return t >= r[0] && t <= r[1]; };
   /**
    * Rank the equations that can be evaluated for a sample. A transparent heuristic, not a substitute for petrography:
    *   phases present and result physically plausible  25
@@ -1078,14 +1542,14 @@
    *     0 for liquid-only saturation thermometers (they assume a phase that may be absent), and
    *     0 if the result is outside the T or P range, or the sample outside the compositional limit, stated by the source
    *   analytical totals of the phases used (10) and Fe–Mg equilibrium tests involving them (10)  20
-   *   published SEE: thermometers 15 at ≤ 25 °C to 0 at ≥ 75 °C; barometers 15 at ≤ 1 kbar to 0 at ≥ 4 kbar  15
+   *   error (measured on independent experiments, else published SEE): thermometers 15 at ≤ 25 °C to 0 at ≥ 75 °C; barometers 15 at ≤ 1 kbar to 0 at ≥ 4 kbar  15
    * Single equations are scaled from 90 to 100. Pairs: mean of the two, plus up to 10 for the intersection angle (≥ 60° full).
    * opt: { P_kbar, T_K (conditions for single equations), eqOpt, Pmin, Pmax, restricted,
    *        topOnly (skip pairs that cannot win: pairs[0] is unchanged, the rest of the list is incomplete) }
    */
   const REF_COND = [[5, 600], [5, 1100], [20, 900], [40, 1200]].map(([P_kbar, t]) => ({ P_kbar, T_K: t + 273.15 }));
   function recommendModels(sample, opt = {}) {
-    const outsideRange = (id, v) => { const q = statedRange(id, v); return q && q.inside === false ? `⚠ ${EQ[id].name}: result outside its stated range, ${q.lo}–${q.hi} ${EQ[id].kind === "T" ? "°C" : "kbar"}` : null; };
+    const outsideRange = (id, v, other) => { const q = statedRange(id, v), c = EQ[id].kind === "P" ? conditionWarning(id, v, other) : conditionWarning(id, other, v); return c ? `⚠ ${EQ[id].name}: ${c}` : q && q.inside === false ? `⚠ ${EQ[id].name}: result outside its stated range, ${q.lo}–${q.hi} ${EQ[id].kind === "T" ? "°C" : "kbar"}` : null; };
     const s = prepare(sample), tests = equilibriumTests(s), cond = { P_kbar: opt.P_kbar ?? 0, T_K: opt.T_K ?? 273.15, opt: opt.eqOpt };
     const lin = (v, best, worst) => Math.max(0, Math.min(1, (worst - v) / (worst - best)));
     const single = [];
@@ -1100,18 +1564,18 @@
       const lw = limitWarning(e.id, s), dom = lw || e.system === "liq_only" ? 0 : !a ? (e.restricted ? 30 : 15) : a.status === "inside" ? 30 : a.status === "marginal" ? 15 : 0;
       why.push(!a ? "· calibration domain not assessed (no calibration data distributed for this equation)" : `${a.status === "inside" ? "✓" : "⚠"} ${a.status} the calibration data (D² = ${a.d2.toFixed(1)}, 95th percentile ${a.p95.toFixed(1)})`);
       if (lw) why.push("⚠ " + lw);
-      const rng = outsideRange(e.id, v), why1 = rng ? [rng] : []; // applies to this value only; pairs are checked at their own solution
+      const rng = outsideRange(e.id, v, here ? (e.kind === "P" ? opt.T_K : opt.P_kbar) : NaN), why1 = rng ? [rng] : []; // applies to this value only; pairs are checked at their own solution
       const badTot = phs.filter((p) => !totalOk(p, sample[p]));
       why.push(badTot.length ? `⚠ analytical total outside the usual range: ${badTot.join(", ")}` : "✓ analytical totals in the usual range");
       const rel = tests.filter((t) => { const [x, y] = t.name.split(" ")[0].toLowerCase().split("–"); const has = (n) => phs.some((p) => p.toLowerCase() === n); return has(x) && has(y); });
       const failed = rel.filter((t) => !t.pass);
-      if (rel.length) why.push(failed.length ? `⚠ fails ${failed.map((t) => t.name).join("; ")}` : "✓ passes the Fe–Mg equilibrium test");
+      if (rel.length) why.push(failed.length ? `⚠ fails ${failed.map((t) => t.name).join("; ")}` : `✓ passes the ${["fe_ti", "mt_liq"].includes(e.system) ? "Mg–Mn" : "Fe–Mg"} equilibrium test`);
       const se = seeOf(e), seAbs = se ? (se.abs ?? se.rel * Math.abs(v)) : NaN;
-      const prec = !Number.isFinite(seAbs) ? 5 : e.kind === "T" ? 15 * lin(seAbs, 25, 75) : e.kind === "P" ? 15 * lin(seAbs, 1, 4) : 10;
-      if (e.system === "liq_only") why.push("⚠ assumes the melt was saturated in the phase concerned");
+      const melt = e.system === "liq_only", prec = melt && lw ? 0 : !Number.isFinite(seAbs) ? 5 : e.kind === "T" ? 15 * lin(seAbs, 25, 75) : e.kind === "P" ? 15 * lin(seAbs, 1, 4) : 10;
+      if (melt) why.push("⚠ assumes the melt was saturated in the phase concerned");
       why.push(`· calibrated for: ${e.range}`);
-      const health = (badTot.length ? 0 : 10) + (failed.length ? 0 : 10), raw = 25 + dom + health + prec;
-      single.push({ here, id: e.id, kind: e.kind, value: v, see: e.see, raw, dom, score: Math.round(((raw - (rng ? dom : 0)) / 90) * 100), parts: { phases: 25, domain: rng ? 0 : dom, health, precision: +prec.toFixed(1) }, why: why1.concat(why), whyPair: why });
+      const health = (badTot.length ? 0 : 10) + (failed.length ? 0 : 10), raw = 25 + dom + health + prec, lost = dom + (melt ? prec : 0); // points lost outside the stated range; melt-only equations have no domain score, so they lose the precision score
+      single.push({ here, id: e.id, kind: e.kind, value: v, see: errText(e), raw, lost, score: Math.round(((raw - (rng ? lost : 0)) / 90) * 100), parts: { phases: 25, domain: rng ? 0 : dom, health, precision: rng && melt ? 0 : +prec.toFixed(1) }, why: why1.concat(why), whyPair: why });
     }
     const by = (k) => single.filter((x) => x.kind === k).sort((a, b) => b.score - a.score);
     const Ts = by("T"), Ps = by("P"), pairs = [], todo = Ts.flatMap((t) => Ps.map((p) => ({ t, p }))).map((q, i) => Object.assign(q, { i }));
@@ -1123,9 +1587,9 @@
       try { r = solvePT(t.id, p.id, s, opt); } catch (err) { continue; }
       if (!r.converged || !plausible(t.id, r.T_K) || !plausible(p.id, r.P_kbar)) continue;
       try { g = intersectionGeometry(t.id, p.id, s, r, opt); } catch (err) { continue; }
-      const oT = outsideRange(t.id, r.T_K), oP = outsideRange(p.id, r.P_kbar);
+      const oT = outsideRange(t.id, r.T_K, r.P_kbar), pw = polymorphWarning(p.id, r.T_K, r.P_kbar), oP = pw ? `⚠ ${EQ[p.id].name}: ${pw}` : outsideRange(p.id, r.P_kbar, r.T_K);
       const geo = Number.isFinite(g.angle) ? 10 * Math.min(1, g.angle / 60) : 0;
-      pairs.push({ i, T: t.id, P: p.id, T_C: r.T_K - 273.15, P_kbar: r.P_kbar, angle: g.angle, condition: g.condition, score: Math.round((t.raw - (oT ? t.dom : 0) + p.raw - (oP ? p.dom : 0)) / 2 + geo),
+      pairs.push({ i, T: t.id, P: p.id, T_C: r.T_K - 273.15, P_kbar: r.P_kbar, angle: g.angle, condition: g.condition, score: Math.round((t.raw - (oT ? t.lost : 0) + p.raw - (oP ? p.lost : 0)) / 2 + geo),
         why: [`${g.condition === "well-conditioned" ? "✓" : "⚠"} ${g.condition} intersection (${fx(g.angle)}° in SEE-scaled P–T space)`].concat([oT, oP].filter(Boolean), [...new Set(t.whyPair.concat(p.whyPair).filter((w) => w[0] !== "·"))]) });
       best = Math.max(best, pairs[pairs.length - 1].score);
     }
@@ -1137,9 +1601,9 @@
   return {
     VERSION, OX, ATOMIC_WEIGHT, MINERAL_OXIDES, LIQUID_OXIDES, SYSTEMS, EQUATIONS, EQ, MINERAL_BASIS,
     cationsPerOxygen, cationFractions, droopRecalc, structuralFormula, fe3Fraction, FE3_PHASES,
-    phases: { garnet, biotite, clinopyroxene, orthopyroxene, feldspar, olivine, spinel, liquid },
-    DEPTH_MODELS, pressureToDepth, applicability, statedRange, limitWarning, outsideLimits, ensemblePT, seeOf, plausible, PLAUSIBLE, DOMAINS: () => DOMAINS,
-    prepare, evaluate, equilibriumTests, solvePT, monteCarloPT, perturbSample, mulberry32, stats,
-    intersectionGeometry, classifyMineral, recommendModels, phasesPresent, copiedPhases, totalOk, sampleTotal
+    phases: { garnet, biotite, clinopyroxene, orthopyroxene, feldspar, olivine, spinel, ilmenite, liquid },
+    DEPTH_MODELS, pressureToDepth, applicability, statedRange, limitWarning, limitStatus, conditionWarning, polymorphWarning, gammaAn, feldsparT, outsideLimits, ensemblePT, seeOf, testedOf, errText, plausible, PLAUSIBLE, DOMAINS: () => DOMAINS,
+    prepare, evaluate, equilibriumTests, solvePT, monteCarloPT, analyticalErrors, perturbSample, mulberry32, stats,
+    intersectionGeometry, classifyMineral, recommendModels, phasesPresent, copiedPhases, totalOk, sampleTotal, ferricOxygen
   };
 });

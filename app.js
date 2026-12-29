@@ -20,11 +20,11 @@
   };
 
   const PHASE_LABEL = { Grt: "Garnet", Bt: "Biotite", Cpx: "Clinopyroxene", Opx: "Orthopyroxene", Liq: "Melt (glass)",
-    Ol: "Olivine", Pl: "Plagioclase", Kfs: "Alkali feldspar", Amp: "Amphibole", Sp: "Spinel", Trace: "Trace-element data" };
+    Ol: "Olivine", Pl: "Plagioclase", Kfs: "Alkali feldspar", Amp: "Amphibole", Sp: "Spinel", Ilm: "Ilmenite", Trace: "Trace-element data" };
   const PHASE_FIELDS = (ph) => ph === "Trace"
-    ? ["Ti_zrc", "Zr_rt", "Zr_ttn", "Ti_qz", "Ti_bt_apfu", "XMg_bt", "aTiO2", "aSiO2"]
+    ? ["Ti_zrc", "Ce_zrc", "U_zrc", "Zr_rt", "Zr_ttn", "Ti_qz", "Ti_bt_apfu", "XMg_bt", "aTiO2", "aSiO2"]
     : ph === "Liq" ? L.LIQUID_OXIDES.concat(["H2O", "Fe3Fet", "Zr_ppm", "Ni_ppm"]) : ph === "Grt" ? L.MINERAL_OXIDES.concat(["Ni_ppm"]) : ph === "Ol" ? L.MINERAL_OXIDES.concat(["NiO"]) : L.MINERAL_OXIDES;
-  const FIELD_LABEL = { Ti_zrc: "Ti in zircon (ppm)", Zr_rt: "Zr in rutile (ppm)", Zr_ttn: "Zr in titanite (ppm)", Ti_qz: "Ti in quartz (ppm)",
+  const FIELD_LABEL = { Ti_zrc: "Ti in zircon (ppm)", Ce_zrc: "Ce in zircon (ppm)", U_zrc: "U in zircon, initial (ppm)", Zr_rt: "Zr in rutile (ppm)", Zr_ttn: "Zr in titanite (ppm)", Ti_qz: "Ti in quartz (ppm)",
     Ti_bt_apfu: "Ti in biotite (apfu, 22 O)", XMg_bt: "X_Mg biotite", aTiO2: "a(TiO2)", aSiO2: "a(SiO2)", Zr_ppm: "Zr (ppm)",
     H2O: "H₂O (wt%)", Fe3Fet: "Fe³⁺/ΣFe", Ni_ppm: "Ni (ppm)" };
   // extra (non-oxide) fields are only shown where an equation of the selected system uses them
@@ -32,13 +32,13 @@
   const TRACE_DEFAULTS = { aTiO2: 1, aSiO2: 1 };
   const SYSTEM_GROUPS = [
     ["Metamorphic rocks", ["grt_bt", "gasp", "grt_cpx", "grt_opx", "amp_plag"]],
-    ["Mantle rocks", ["two_px", "ol_sp", "grt_only"]],
-    ["Magmas: mineral + melt", ["cpx_liq", "opx_liq", "ol_liq", "amp_liq", "plag_liq", "kfs_liq"]],
-    ["Magmas: minerals only", ["cpx_only", "opx_only", "amp_only", "two_fsp"]],
+    ["Mantle rocks and meteorites", ["two_px", "ol_sp", "grt_only"]],
+    ["Magmas: mineral + melt", ["mt_liq", "cpx_liq", "opx_liq", "ol_liq", "amp_liq", "plag_liq", "kfs_liq"]],
+    ["Magmas: minerals only", ["cpx_only", "opx_only", "amp_only", "two_fsp", "fe_ti"]],
     ["Melt and accessory minerals", ["liq_only", "trace"]]];
 
   // ------------------------------------------------------------------ state
-  const state = { system: "grt_bt", P: 5, T: 800, sample: {}, opt: { gammaGrs: 1, gammaAn: 1, cpxFe2: "total" } };
+  const state = { system: "grt_bt", P: 5, T: 800, sample: {}, opt: { gammaGrs: 1, cpxFe2: "total" } };
 
   const PRESETS = {
     pelite: { label: "Metapelite: Grt–Bt–Pl–Ky–Qz", system: "grt_bt", P: 6, T: 650, sample: {
@@ -56,6 +56,9 @@
     spinel: { label: "Spinel peridotite: Ol–Sp oxybarometry (illustrative)", system: "ol_sp", P: 15, T: 1000, sample: {
       Ol: { SiO2: 40.8, FeOt: 9.2, MnO: 0.13, MgO: 49.5, CaO: 0.05 },
       Sp: { TiO2: 0.1, Al2O3: 50.0, Cr2O3: 17.0, FeOt: 12.5, MnO: 0.1, MgO: 20.0 } } },
+    chondrite: { label: "H5 chondrite: olivine + chromite (chromite of Guareña, Wlotzka, 2005; olivine Fa18.5)", system: "ol_sp", P: 0.001, T: 711, sample: {
+      Ol: { SiO2: 39.3, FeOt: 17.4, MnO: 0.45, MgO: 43.0, CaO: 0.02 },
+      Sp: { TiO2: 2.19, Al2O3: 6.86, Cr2O3: 57.0, FeOt: 28.7, MnO: 0.81, MgO: 3.44 } } },
     basalt: { label: "Basalt: Cpx–liquid (illustrative)", system: "cpx_liq", P: 5, T: 1180, sample: {
       Cpx: { SiO2: 50.8, TiO2: 0.7, Al2O3: 4.6, Cr2O3: 0.4, FeOt: 6.2, MnO: 0.14, MgO: 15.6, CaO: 20.4, Na2O: 0.38 },
       Liq: { SiO2: 50.5, TiO2: 1.2, Al2O3: 15.8, FeOt: 9.6, MnO: 0.17, MgO: 7.6, CaO: 11.2, Na2O: 2.6, K2O: 0.45, P2O5: 0.15, H2O: 0.5 } },
@@ -81,8 +84,12 @@
       Grt: { SiO2: 41.9, TiO2: 0.1, Al2O3: 22.1, Cr2O3: 2.2, FeOt: 7.4, MnO: 0.35, MgO: 20.6, CaO: 5.1, Na2O: 0.03, Ni_ppm: 60 } } },
     granite: { label: "Granitic melt: zircon and apatite saturation (illustrative)", system: "liq_only", P: 2, T: 800, sample: {
       Liq: { SiO2: 72.0, TiO2: 0.3, Al2O3: 14.0, FeOt: 2.0, MgO: 0.5, CaO: 1.5, Na2O: 3.8, K2O: 4.2, P2O5: 0.12, Zr_ppm: 150 } } },
+    feTi: { label: "Magnetite + ilmenite grown at 900 °C and NNO (Evans et al., 2006, run 16)", system: "fe_ti", P: 1.23, T: 900, sample: {
+      Sp: { TiO2: 14.9, Al2O3: 3.99, FeOt: 71.89, MnO: 4.39, MgO: 0.09 }, Ilm: { TiO2: 45.45, Al2O3: 0.35, FeOt: 44.74, MnO: 5.84, MgO: 0.12 } } },
+    mtLiq: { label: "Magnetite in rhyolitic melt, 875 °C (Gardner et al., 1995, run G-16b-M)", system: "mt_liq", P: 2.5, T: 875, sample: {
+      Sp: { TiO2: 8.16, Al2O3: 2.62, Cr2O3: 0.06, FeOt: 80.94, MnO: 0.37, MgO: 1.53 }, Liq: { SiO2: 70.83, TiO2: 0.31, Al2O3: 13.12, FeOt: 1.75, MnO: 0.06, MgO: 0.42, CaO: 1.65, Na2O: 4.49, K2O: 2.12 } } },
     zircon: { label: "Trace-element thermometers (illustrative)", system: "trace", P: 10, T: 700, sample: {
-      Trace: { Ti_zrc: 10, Zr_rt: 100, Zr_ttn: 300, Ti_qz: 50, Ti_bt_apfu: 0.3, XMg_bt: 0.5, aTiO2: 1, aSiO2: 1 } } }
+      Trace: { Ti_zrc: 10, Ce_zrc: 20, U_zrc: 150, Zr_rt: 100, Zr_ttn: 300, Ti_qz: 50, Ti_bt_apfu: 0.3, XMg_bt: 0.5, aTiO2: 1, aSiO2: 1 } } }
   };
 
   // ------------------------------------------------------------------ helpers
@@ -116,15 +123,14 @@
   /** The oxide behind an out-of-range status, with the value expected from the other oxides. */
   const mainOxide = (a) => `${PHASE_LABEL[a.main.phase]} ${a.main.oxide} ${fmt(a.main.value, 2)} wt% (about ${fmt(a.main.expected, 2)} expected from the other oxides)`;
   function applic(e) { try { return L.applicability(e.id, state.sample); } catch (err) { return null; } }
-  const statedRange = (e, v) => Number.isFinite(v) ? L.statedRange(e.id, v) : null;
   // shows a visible message under a field (not only a tooltip); empty msg clears it
   function flagField(id, msg) {
     const i = $(id), g = i.closest(".form-group") || i.parentElement; let m = g.querySelector(".field-error");
     if (!m) g.appendChild(m = el("small", { class: "field-error" }));
     i.setAttribute("aria-invalid", !!msg); m.hidden = !msg; m.textContent = msg || "";
   }
-  function domainNode(a, sr) {
-    if (!a && sr) return el("span", { class: "badge " + (sr.inside ? "badge-success" : "badge-warning"), title: `No calibration data set is available; compared with the range stated in the paper (${sr.lo}–${sr.hi})`, text: sr.inside ? "inside stated range" : "outside stated range" });
+  function domainNode(a, st) {
+    if (!a && st) return el("span", { class: "badge " + (st.ok ? "badge-success" : "badge-warning"), title: `No calibration data set is available; ${st.why}`, text: st.text });
     if (!a) return el("span", { class: "form-hint", title: "No calibration data set is available for this equation, so the distance to its calibration cannot be computed", text: "not checkable" });
     const cls = { inside: "badge-success", marginal: "badge-warning", outside: "badge-danger" }[a.status];
     const why = a.status === "inside" ? "" : ` Most unusual: ${mainOxide(a)}.`;
@@ -147,10 +153,22 @@
   /** Calculator conditions; an empty field is unknown (NaN), so equations that need it give no result instead of one at 0. */
   const condNow = () => ({ P_kbar: state.P ?? NaN, T_K: (state.T ?? NaN) + 273.15 });
   function prepared() { return L.prepare(withOpt(state.sample)); }
+  /** Adds the effect of analytical error to each result shown, at the P and T entered, with the oxide errors of the P–T tab. */
+  function showAnalytical() {
+    const m = mcErr(), rows = lastRows.filter((r) => !r.note), r = L.analyticalErrors(rows.map((x) => x.e.id), withOpt(state.sample), Object.assign(condNow(), { opt: state.opt }), m);
+    for (const { e } of rows) {
+      const td = $("resultsBody").querySelector(`[data-err="${e.id}"]`), q = r[e.id], old = td.querySelector(".an-err");
+      if (old) old.remove();
+      const u = { T: "°C", P: "kbar", H2O: "wt%", fO2: "log units" }[e.kind];
+      td.appendChild(el("div", { class: "form-hint an-err", text: Number.isFinite(q.half) ? `analysis ${e.kind === "T" && q.half < 0.5 ? "<1" : "±" + fmt(q.half, e.kind === "T" ? 0 : 2)} ${u}${q.failed > q.N / 20 ? ` (${Math.round(100 * q.failed / q.N)} % of draws gave no result)` : ""}` : "analysis: no result" }));
+    }
+    $("anErrNote").textContent = `${+(m.rel * 100).toFixed(3)} % of each value, at least ${m.floor} wt% per oxide (change under Monte Carlo in the P–T tab), at the P and T entered. It adds to the error of the equation.`;
+  }
   function eqAvailable(e) { return L.SYSTEMS[e.system].phases.every((ph) => state.sample[ph] && Object.values(state.sample[ph]).some((v) => v > 0)); }
 
   // ------------------------------------------------------------------ calculator
   function buildSystemSelect() {
+    $("anErrBtn").addEventListener("click", showAnalytical);
     const s = $("systemSelect");
     s.textContent = "";
     for (const [group, keys] of SYSTEM_GROUPS) {
@@ -176,7 +194,7 @@
   const depthOpt = () => ({ h1: numIn("depthH1", 0, 700, 15, " km"), rho2: rhoOf("depthRho2", 2900) });
   const depthOf = (P) => L.pressureToDepth(P, $("depthModel").value, rhoOf("depthRho", 2700), depthOpt()); // the chosen depth model, for every depth shown
   const depthText = (P) => { const z = depthOf(P), n = L.DEPTH_MODELS[$("depthModel").value].name; return Number.isFinite(z) ? `${fmt(z, 1)} km (${n})` : `outside the range of ${n}`; };
-  const OPT_NUM = { gammaGrs: [0.1, 10, 1], gammaAn: [0.1, 10, 1], niOl: [1, 20000, 3000], meltH2O: [0, 20] };
+  const OPT_NUM = { gammaGrs: [0.1, 10, 1], gammaAn: [0.1, 10], niOl: [1, 20000, 3000], meltH2O: [0, 20] };
   function optField(key, label, step, placeholder = "") {
     const [lo, hi, d] = OPT_NUM[key], inp = el("input", { type: "number", class: "text-input", step, min: lo, max: hi, value: String(state.opt[key] ?? d ?? ""), placeholder });
     inp.addEventListener("input", () => { const v = readNum(inp.id), ok = v == null || (v >= lo && v <= hi); flagField(inp.id, ok ? "" : `Must be ${lo}–${hi}; ${d ?? "it"} is ${d == null ? "not " : ""}used`); // renderPhaseInputs gives the id
@@ -188,10 +206,11 @@
     box.textContent = "";
     const sys = L.SYSTEMS[state.system], kinds = [...new Set(L.EQUATIONS.filter((e) => e.system === state.system).map((e) => KIND_NAME[e.kind].toLowerCase() + "s"))];
     const needs = $("systemNeeds"); needs.textContent = "";
-    needs.append("You need: ", el("b", { text: sys.phases.map((ph) => PHASE_LABEL[ph].toLowerCase()).join(" + ") }), `. Gives ${kinds.join(", ")}.`);
+    needs.append("You need: ", el("b", { text: sys.phases.map((ph) => (ph === "Sp" && ["fe_ti", "mt_liq"].includes(state.system) ? "magnetite (entered under Spinel)" : PHASE_LABEL[ph].toLowerCase())).join(" + ") }), `. Gives ${kinds.join(", ")}.`);
+    if (state.system === "fe_ti") box.appendChild(el("p", { class: "form-hint", text: "Enter all iron as FeOt; Fe³⁺ is calculated from stoichiometry, so the analytical quality decides. For the oxygen fugacity, set T to the temperature given by the oxide pair. Not for exsolved or slowly cooled (plutonic, metamorphic) oxides." }));
     if (state.system === "gasp") {
-      box.appendChild(el("p", { class: "form-hint", text: "GASP activities: a(Grs) = (γ·X_Grs)³, a(An) = γ·X_An. Ideal mixing (γ = 1) is a lower bound on the activity coefficients; enter γ from your preferred solution model." }));
-      box.append(optField("gammaGrs", "γ Grs (garnet)", "0.05"), optField("gammaAn", "γ An (plagioclase)", "0.05"));
+      box.appendChild(el("p", { class: "form-hint", text: "GASP activities: a(Grs) = (γ·X_Grs)³, a(An) = γ·X_An. Leave γ An blank to calculate it with the feldspar model of Fuhrman & Lindsley (1988). γ An = 1 (ideal mixing) gives pressures about 1–2 kbar too high in natural metapelites." }));
+      box.append(optField("gammaGrs", "γ Grs (garnet)", "0.05"), optField("gammaAn", "γ An (plagioclase)", "0.05", "calculated"));
     }
     if (state.system === "grt_only") box.appendChild(optField("niOl", "Ni in coexisting olivine (ppm), for Canil (1999) and Sudholz et al. (2021)", "100"));
     if (state.system === "cpx_only") box.appendChild(optField("meltH2O", "H₂O in the coexisting melt (wt%), for Wang et al. (2021) eq. 2", "0.1", String((state.sample.Liq && state.sample.Liq.H2O) || 0))); // blank: H2O of the entered melt, else 0
@@ -232,7 +251,7 @@
       paste.addEventListener("click", () => {
         const use = (text) => {
           const got = parseOxidePaste(text || "", fields), keys = Object.keys(got).filter((f) => fields.includes(f));
-          if (!keys.length) { toast("No oxide values were recognised in the pasted text"); return; }
+          if (!keys.length) { toast("Nothing pasted: the oxide names and values could not be matched. Copy a header row with its value row, or a list of oxide names with values."); return; }
           // a whole analysis replaces the previous one: oxides it does not list must not stay behind
           const old = got.SiO2 === undefined && keys.length < 4 ? [] : fields.filter((f) => !keys.includes(f) && state.sample[ph][f] > 0 && [...L.LIQUID_OXIDES, "NiO"].includes(f));
           for (const f of old) delete state.sample[ph][f];
@@ -270,13 +289,48 @@
     compute();
   }
 
+  const eqEstimate = (sample = state.sample) => typeof LithoPT_ML === "undefined" ? null : LithoPT_ML.equation(sample);
+  const mlEstimate = (sample = state.sample) => typeof LithoPT_ML === "undefined" ? null : LithoPT_ML.predict(sample);
+  const OXIDE_OF = (e) => `${e.oxide.replace(/\d/g, (d) => "₀₁₂₃₄₅"[d])} ${e.phase === "Cpx" ? "cpx" : "melt"}`;
+  /** Neural-network estimate for clinopyroxene with or without melt, with intervals tested on studies left out of training. */
+  function renderMl(tests) {
+    const card = $("mlCard"), m = mlEstimate();
+    $("ptMlBox").hidden = !m || m.tooDeep;
+    card.hidden = !m; card.textContent = ""; if (!m) return;
+    const i = m.only ? LithoPT_ML.info.only : LithoPT_ML.info, P = Math.max(0, m.P_kbar), hi = Math.max(P, m.P_kbar + m.P90), lo = (v, h, d) => fmt(Math.max(0, v - h), d);
+    const value = (label, main, range) => el("div", {}, [el("div", { class: "stat-label", text: label }), el("strong", { class: "ml-value", text: main }), el("div", { class: "form-hint", text: range })]);
+    const warn = (t) => el("p", { class: "ens-warning", text: "⚠ " + t });
+    card.append(el("h3", { class: "section-heading" }, ["Neural-network estimate ", el("span", { class: "badge badge-info", text: "experimental" })]),
+      el("div", { class: "ml-values" }, [
+        value("Pressure", m.tooDeep ? "beyond its range" : `${fmt(P, 1)} ± ${fmt(m.P68, 1)} kbar`, m.tooDeep ? "" : `90 % interval ${lo(m.P_kbar, m.P90, 1)}–${fmt(hi, 1)} kbar`),
+        value("Temperature", m.tooDeep ? "beyond its range" : `${fmt(m.T_C, 0)} ± ${fmt(m.T68, 0)} °C`, m.tooDeep ? "" : `90 % interval ${lo(m.T_C, m.T90, 0)}–${fmt(m.T_C + m.T90, 0)} °C`),
+        value("Composition", m.status, "compared with the training experiments")]));
+    if (m.tooDeep) card.appendChild(warn(`This sample may come from more than ${i.Pmax} kbar, where the network was not trained and gives pressures far too low. Use the published equations.`));
+    else if (m.status === "outside") card.appendChild(warn(`The composition is unlike the training experiments, so the error may be larger than shown. Most unusual: ${m.main.high ? "high" : "low"} ${m.main.oxide} in the ${m.main.phase === "Cpx" ? "clinopyroxene" : "melt"} for its other oxides.`));
+    if (m.only) card.appendChild(warn("No melt analysis, so this uses the clinopyroxene alone and the error is larger. It applies only to crystals that grew from melt, not to metamorphic or mantle clinopyroxene."));
+    else if (tests.some((t) => !t.pass)) card.appendChild(warn("An equilibrium test below fails. Like the equations, the network assumes that the crystal grew from this melt."));
+    card.appendChild(el("p", { class: "form-hint", text: "This network is unpublished and not peer reviewed: report a published equation as your main result." }));
+    card.appendChild(el("p", { class: "form-hint", text: `${m.only ? "Uses the clinopyroxene analysis only" : "Uses the clinopyroxene and melt analyses only: it does not need melt H₂O, or the P and T entered above"}. Trained on ${i.n} published experiments from ${i.studies} studies. For studies it had not seen, half of its pressures were within ${fmt(i.medianError[0], 1)} kbar and half of its temperatures within ${fmt(i.medianError[1], 0)} °C. ${m.only ? "Adding the melt analysis makes both values more accurate." : "In that test it was more accurate than the published pairs for pressure, but not clearly better than Putirka (2008) for temperature. On 174 newer experiments (2021–2025), not used for training, its median errors were 1.3 kbar and 19 °C."}` }));
+    if (!m.tooDeep) {
+      const s = LithoPT_ML.sensitivity(state.sample), top = (k, d, u) => s[k].slice(0, 4).map((e) => { const v = e[k === "P" ? "dP" : "dT"]; return `${OXIDE_OF(e)} ${v < 0 ? "−" : "+"}${fmt(Math.abs(v), d)}`; }).join(", ") + ` ${u}`;
+      card.appendChild(el("details", { class: "ml-why" }, [el("summary", { text: "Which oxides control this estimate" }),
+        el("p", { class: "form-hint", text: `Change when one oxide is ${fmt(100 * s.rel, 0)} % (relative) higher. Pressure: ${top("P", 2, "kbar")}. Temperature: ${top("T", 1, "°C")}. Independent ${fmt(100 * s.rel, 0)} % errors in all oxides change the estimate by ± ${fmt(s.sdP, 1)} kbar and ± ${fmt(s.sdT, 0)} °C (1σ). The intervals above already include the analytical errors of the experiments, so do not add this unless your analysis is worse than usual.` })]));
+    }
+    const q = eqEstimate(); if (!q) return;
+    card.append(el("h3", { class: "section-heading eq-heading" }, ["Pressure equation found by data search ", el("span", { class: "badge badge-info", text: "experimental" })]),
+      el("div", { class: "ml-values" }, [value("Pressure", `${fmt(q.P_kbar, 1)} ± ${fmt(q.P68, 1)} kbar`, `90 % interval ${lo(q.P_kbar, q.P90, 1)}–${fmt(q.P_kbar + q.P90, 1)} kbar`)]),
+      el("p", { class: "eq-formula", text: "P (kbar) = 3.95 + 48.1 Al(VI) + 78.8 (Mg − Ca)melt + 1.64 ln(Na cpx / Na melt)" }));
+    if (q.high || m.tooDeep) card.appendChild(warn("This equation gives pressures far too low for samples from more than about 20 kbar, and this sample may be one of them. Use the published equations."));
+    card.appendChild(el("p", { class: "form-hint", text: "Al(VI) and Na cpx: cations per 6 oxygens, all Fe as Fe²⁺. Melt: cation fractions. It needs neither temperature nor melt H₂O, and you can check it by hand. It was found in the same experiments as the network, so the two do not confirm each other. It is not published and not peer reviewed." }));
+  }
+
   function compute() {
     const tbody = $("resultsBody");
     tbody.textContent = "";
     const errs = [];
     for (const ph of L.SYSTEMS[state.system].phases) {
       if (ph === "Trace") continue;
-      const total = L.MINERAL_OXIDES.concat(ph === "Liq" ? ["P2O5"] : ph === "Ol" ? ["NiO"] : []).reduce((a, o) => a + (state.sample[ph]?.[o] || 0), 0);
+      const total = L.MINERAL_OXIDES.concat(ph === "Liq" ? ["P2O5"] : ph === "Ol" ? ["NiO"] : []).reduce((a, o) => a + (state.sample[ph]?.[o] || 0), 0) + L.ferricOxygen(ph, state.sample[ph] || {}); // Fe2O3 of oxide minerals counted as such
       const b = $(`sum_${ph}`);
       const ok = total > 0 && L.totalOk(ph, state.sample[ph] || {}); // hydrous phases have their own usual range
       if (b) { b.textContent = `Σ ${total.toFixed(2)}${ph === "Liq" ? " anhydrous" : ""}`; b.className = "badge " + (ok ? "badge-success" : total >= 97 && total <= 102 ? "badge-warning" : total > 0 ? "badge-danger" : ""); }
@@ -284,7 +338,7 @@
       if (cb) {
         let sf = null; try { sf = total > 0 ? L.structuralFormula(PHASE_LABEL[ph], state.sample[ph]) : null; } catch (e) { sf = null; }
         cb.textContent = sf ? `Σcat ${sf.observedSum.toFixed(3)} / ${basis.nOx} O` : "";
-        cb.className = "badge " + (!sf || !basis.nCat ? "" : Math.abs(sf.observedSum - basis.nCat) <= 0.03 ? "badge-success" : "badge-warning");
+        cb.className = "badge " + (!sf || !basis.nCat ? "" : (ph === "Sp" || ph === "Ilm") || Math.abs(sf.observedSum - basis.nCat) <= 0.03 ? "badge-success" : "badge-warning");
       }
       const m = $(`meter_${ph}`);
       if (m) { m.className = "sum-meter " + (ok ? "ok" : total > 0 ? "warn" : ""); m.firstChild.style.width = `${Math.min(100, total)}%`; }
@@ -307,19 +361,20 @@
       }
       if (s && !note) nOk++;
       const a = applic(e);
-      const sr = !a && s && !note ? statedRange(e, v) : null;
-      if (a) { nDom++; if (a.status === "inside") nIn++; } else if (sr) { nDom++; if (sr.inside) nIn++; }
-      const txt = note ? "—" : displayValue(e, v);
+      const T_K = (state.T ?? NaN) + 273.15, st = !a && s && !note ? L.limitStatus(e.id, s, v, state.P ?? NaN, T_K) : null;
+      if (a) { nDom++; if (a.status === "inside") nIn++; } else if (st) { nDom++; if (st.ok) nIn++; }
+      const txt = note ? "—" : displayValue(e, v), limitText = s && !note && L.limitWarning(e.id, s, state.P ?? NaN, e.kind === "T" ? v : T_K);
       const val = el("strong", { text: txt });
       if (prevShown[e.id] !== undefined && prevShown[e.id] !== txt && !REDUCED) val.classList.add("flash");
       prevShown[e.id] = txt;
       lastRows.push({ e, txt, note, a });
       const cells = [el("td", {}, [el("div", { class: "eq-name" }, [el("span", { class: `kind-dot kind-${e.kind}`, title: KIND_NAME[e.kind] }), refNode(e)]), el("div", { class: "eq-meta" }, [evidenceBadge(e), el("span", { class: "form-hint", text: subOx(e.range) })])]),
-        el("td", { "data-label": "Result" }, [val, note ? el("div", { class: "form-hint", text: note }) : null, s && !note && L.limitWarning(e.id, s) ? el("div", { class: "form-hint", text: "⚠ " + L.limitWarning(e.id, s) }) : null,
+        el("td", { "data-label": "Result" }, [val, note ? el("div", { class: "form-hint", text: note }) : null, limitText ? el("div", { class: "form-hint", text: "⚠ " + limitText }) : null,
           !note && lowTot.length ? el("div", { class: "form-hint", text: `⚠ ${lowTot.map(([p, t]) => `${PHASE_LABEL[p]} total ${t.toFixed(1)} wt%`).join(", ")}: an oxide is missing or was rejected, so this result is unreliable` }) : null]),
-        el("td", { "data-label": "1σ (SEE)", text: e.see }), el("td", { "data-label": "Calibration domain" }, [domainNode(a, sr)])];
+        el("td", { "data-label": "1σ (SEE)", "data-err": e.id, text: L.errText(e) }), el("td", { "data-label": "Calibration domain" }, [domainNode(a, st)])];
       tbody.appendChild(el("tr", {}, cells));
     }
+    $("anErrBtn").disabled = !nOk; $("anErrNote").textContent = "";
     const eb = $("calcErrors");
     eb.hidden = errs.length === 0;
     eb.textContent = errs.join(" · ");
@@ -328,8 +383,9 @@
     tests.textContent = "";
     const list = s ? L.equilibriumTests(s, condNow()) : [];
     if (!list.length) tests.textContent = "None of the equations for the entered phases defines an equilibrium test.";
-    for (const t of list) tests.appendChild(el("div", { class: "eq-row" }, [el("span", { class: "badge " + (t.pass ? "badge-success" : "badge-danger"), text: t.pass ? "pass" : "fail" }), ` ${t.name}: ${fmt(t.value, 3)} (accepted ${t.lo}–${t.hi})`]));
+    for (const t of list) tests.appendChild(el("div", { class: "eq-row" }, [el("span", { class: "badge " + (t.pass ? "badge-success" : "badge-danger"), text: t.pass ? "pass" : "fail" }), ` ${t.name}: ${fmt(t.value, 3)} (accepted ${t.lo}${t.lo < 0 ? " to " : "–"}${t.hi})`]));
 
+    renderMl(list);
 
     const nPass = list.filter((t) => t.pass).length;
     const nPh = L.SYSTEMS[state.system].phases.filter((ph) => state.sample[ph] && Object.values(state.sample[ph]).some((v) => v > 0)).length;
@@ -356,7 +412,10 @@
       if (s.Kfs) parts.push(`Kfs: Or ${fmt(s.Kfs.Or, 3)}, Ab ${fmt(s.Kfs.Ab, 3)}, An ${fmt(s.Kfs.An, 3)}`);
       if (s.Amp) parts.push(`Amp (23 O): Si ${fmt(s.Amp.c23.Si, 2)}, Al ${fmt(s.Amp.c23.Al, 2)}, Mg# ${fmt(s.Amp.MgNo, 3)}`);
       if (s.Ol) parts.push(`Ol: Fo ${fmt(s.Ol.Fo, 3)}`);
-      if (s.Sp) parts.push(`Sp: Cr# ${fmt(s.Sp.CrNo, 3)}, Fe3+/ΣR3+ ${fmt(s.Sp.XFe3, 3)}`);
+      if (s.Ilm) parts.push(`Ilm: ilmenite share ${fmt(s.Ilm.XIlm, 3)}, Fe3+ ${fmt(s.Ilm.Fe3, 3)} apfu (3 O)`);
+      if (s.Sp && s.Ilm) parts.push(`Sp: Ti (ulvöspinel share) ${fmt(s.Sp.XUsp, 3)}, Fe3+ ${fmt(s.Sp.Fe3, 3)} apfu (4 O)`);
+      else if (s.Sp && !s.Ol) parts.push(`Sp: Ti ${fmt(s.Sp.XUsp, 3)}, Fe3+ ${fmt(s.Sp.Fe3, 3)} apfu (4 O)`);
+      else if (s.Sp) parts.push(`Sp: Cr# ${fmt(s.Sp.CrNo, 3)}, Fe3+/ΣR3+ ${fmt(s.Sp.XFe3, 3)}`);
       if (s.Liq) parts.push(`Liq: Mg# ${fmt(s.Liq.MgNo, 3)}, M ${fmt((s.Liq.cf.Na + s.Liq.cf.K + 2 * s.Liq.cf.Ca) / (s.Liq.cf.Al * s.Liq.cf.Si), 2)}`);
       const box = el("div", { class: "comp-list" });
       for (const p of parts) { const i = p.indexOf(": "); box.appendChild(el("div", { class: "comp-chip" }, [el("span", { class: "phase-abbr", text: p.slice(0, i) }), p.slice(i + 2)])); }
@@ -439,15 +498,21 @@
       if (mc.below > 0.05 * mc.points.length) row("⚠ Close to the surface", `${fmt((100 * mc.below) / mc.points.length, 0)} % of the draws give a pressure below 0 kbar, so the pressure cannot be told from zero; report it as an upper limit, P < ${fmt(Math.max(0, mc.P_kbar.p95), 1)} kbar (95 % of the draws)`);
       row("Draws solved", `${mc.points.length} / ${mc.N}${mc.failed ? ` (${mc.failed} without intersection)` : ""}`);
     }
-    row($("mcCal").checked ? "Calibration SEE (included above)" : "Calibration SEE (not included above)", `${eT.see}; ${eP.see}`);
+    row($("mcCal").checked ? "Errors of the equations (included above)" : "Errors of the equations (not included above)", `T ${L.errText(eT)}; P ${L.errText(eP)}`);
     if (mc && mc.T_C) row("Which ± to report", $("mcCal").checked ? "the σ above: it combines analytical and calibration error" : "switch on “Also propagate calibration error” and report that σ; the σ above is analytical error only");
+    row("The real error can be larger", L.testedOf(eT) && L.testedOf(eP) ? "measured errors come from experiments on magmas, mostly hydrous, at up to 20 kbar; other compositions and higher pressures can give larger errors" : "published errors come from the data chosen by each equation's authors; for other samples, above all for pressure, the real error is often larger");
+    if (eP.system === "gasp") {
+      const pw = L.polymorphWarning(pId, det.T_K, det.P_kbar), gA = state.opt.gammaAn || L.gammaAn(prep.Pl, det.T_K, det.P_kbar), gG = state.opt.gammaGrs || 1, ideal = gA === 1 && gG === 1, at = (k, g) => L.evaluate(pId, prep, { T_K: det.T_K, opt: { ...state.opt, gammaAn: gA, [k]: 1.1 * g } }) - det.P_kbar;
+      if (pw) row("⚠ Al₂SiO₅ polymorph", `${pw}; choose the other GASP equation, or check the thermometer`);
+      row(`${ideal ? "⚠ " : ""}Activities (GASP)`, `${ideal ? "ideal mixing (both γ = 1), which gives pressures about 1–2 kbar too high in natural metapelites; clear γ An in the Calculator, GASP system, to calculate it. " : `γ An ${fmt(gA, 2)} (${state.opt.gammaAn ? "entered" : "Fuhrman & Lindsley, 1988"}), γ Grs ${fmt(gG, 2)}. `}At this temperature, 10 % more γ An changes P by ${fmt(at("gammaAn", gA), 2)} kbar and 10 % more γ Grs by +${fmt(at("gammaGrs", gG), 2)} kbar`);
+    }
     try {
       const g = L.intersectionGeometry(tId, pId, prepared(), det, opt);
       row("Intersection", `${g.condition}: curves cross at ${fmt(g.angle, 0)}° (T and P scaled by the two SEEs)${g.condition === "well-conditioned" ? "" : " — small errors move the solution a long way"}`);
     } catch (e) { /* slopes undefined at the edge of an equation's range */ }
-    for (const e of [eT, eP]) { const a = L.applicability(e.id, state.sample); if (a) row(`Calibration domain, ${e.name}`, `${a.status} (D² = ${a.d2.toFixed(1)}; 99th pct. ${a.p99.toFixed(1)})${a.status === "inside" ? "" : `; most unusual: ${mainOxide(a)}`}`); const w = L.limitWarning(e.id, prep) || (!a && L.outsideLimits(e.id, state.sample, prep, e.kind === "T" ? det.T_K : det.P_kbar)); if (w) row(`Stated limit, ${e.name}`, "⚠ " + w); }
+    for (const e of [eT, eP]) { const a = L.applicability(e.id, state.sample); if (a) row(`Calibration domain, ${e.name}`, `${a.status} (D² = ${a.d2.toFixed(1)}; 99th pct. ${a.p99.toFixed(1)})${a.status === "inside" ? "" : `; most unusual: ${mainOxide(a)}`}`); const w = L.limitWarning(e.id, prep, det.P_kbar, det.T_K) || (!a && L.outsideLimits(e.id, state.sample, prep, e.kind === "T" ? det.T_K : det.P_kbar)); if (w) row(`Stated limit, ${e.name}`, "⚠ " + w); }
     const inPair = new Set([eT, eP].flatMap((e) => L.SYSTEMS[e.system].phases)), only = Object.fromEntries(Object.entries(state.sample).filter(([ph]) => inPair.has(ph)));
-    for (const t of L.equilibriumTests(L.prepare(withOpt(only)), { T_K: det.T_K, P_kbar: det.P_kbar })) if (!t.pass) row(`Equilibrium test, ${t.name}`, `⚠ fails at this P and T: ${fmt(t.value, 3)} (accepted ${t.lo}–${t.hi})`);
+    for (const t of L.equilibriumTests(L.prepare(withOpt(only)), { T_K: det.T_K, P_kbar: det.P_kbar })) if (!t.pass) row(`Equilibrium test, ${t.name}`, `⚠ fails at this P and T: ${fmt(t.value, 3)} (accepted ${t.lo}${t.lo < 0 ? " to " : "–"}${t.hi})`);
     animatePt();
   }
 
@@ -495,7 +560,7 @@
     const t0 = performance.now();
     const step = (t) => {
       if (id !== animId) return; // a newer animation started
-      const k = Math.min(1, (t - t0) / 900);
+      const k = Math.min(1, Math.max(0, (t - t0) / 900)); // a frame can carry a time before t0
       drawPt(1 - Math.pow(1 - k, 3));
       if (k < 1) requestAnimationFrame(step);
     };
@@ -512,7 +577,7 @@
     const C = dark
       ? { bg: "#1c1c1a", plot: "#20201e", fg: "#ecebe7", mute: "#9a9891", grid: "#333330", T: "#f08a4b", P: "#7aa2f7", mc: "rgba(190,188,180,0.32)", ell: "#ecebe7" }
       : { bg: "#ffffff", plot: "#faf9f7", fg: "#1d1c1a", mute: "#6b6963", grid: "#e3e1db", T: "#c2410c", P: "#1d4ed8", mc: "rgba(90,88,82,0.24)", ell: "#1d1c1a" };
-    const FONT = '"Segoe UI", system-ui, -apple-system, sans-serif';
+    const NN_COL = "#db2777", FONT = '"Segoe UI", system-ui, -apple-system, sans-serif';
     const zf = target ? 1 : Math.min(1.8, Math.max(1, 560 / (cv.clientWidth || 700))); // larger text on narrow screens; exports stay at 1
     ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
     const sol = !!(lastPt && lastPt.det.converged), bp = $("ptBatch").checked ? batchPts.filter((q) => q.ok) : [];
@@ -532,6 +597,11 @@
       const ts = bp.map((q) => q.T_C), ps = bp.map((q) => q.P_kbar), eT = Math.max(...bp.map((q) => 2 * q.sdT || 0)), eP = Math.max(...bp.map((q) => 2 * q.sdP || 0));
       x0 = Math.min(x0, Math.min(...ts) - Math.max(40, eT)); x1 = Math.max(x1, Math.max(...ts) + Math.max(40, eT));
       y0 = Math.max(0, Math.min(y0, Math.min(...ps) - Math.max(1, eP))); y1 = Math.max(y1, Math.max(...ps) + Math.max(1, eP));
+    }
+    let nn = sol && $("ptMl").checked && lastPt.sig === sig() ? mlEstimate() : null; if (nn && nn.tooDeep) nn = null;
+    if (nn) { // widen the frame to the network estimate and its 68 % interval
+      x0 = Math.min(x0, nn.T_C - 1.2 * nn.T68); x1 = Math.max(x1, nn.T_C + 1.2 * nn.T68);
+      y0 = Math.max(0, Math.min(y0, nn.P_kbar - 1.2 * nn.P68)); y1 = Math.max(y1, nn.P_kbar + 1.2 * nn.P68);
     }
     const m = { l: 68 * zf, r: 22, t: 22, b: 58 * zf };
     const X = (t) => m.l + ((t - x0) / (x1 - x0)) * (W - m.l - m.r), Y = (p) => H - m.b - ((p - y0) / (y1 - y0)) * (H - m.t - m.b);
@@ -608,6 +678,12 @@
       ctx.strokeStyle = "#d97706"; ctx.lineWidth = 1.3; ctx.stroke();
       if (q.inDomain) { ctx.fillStyle = "rgba(217,119,6,0.75)"; ctx.fill(); }
     }
+    if (nn) { // network estimate: square with the 68 % intervals of T and P
+      const cx = X(nn.T_C), cy = Y(Math.max(0, nn.P_kbar));
+      ctx.strokeStyle = ctx.fillStyle = NN_COL; ctx.lineWidth = 1.6; ctx.beginPath();
+      ctx.moveTo(X(nn.T_C - nn.T68), cy); ctx.lineTo(X(nn.T_C + nn.T68), cy); ctx.moveTo(cx, Y(Math.max(0, nn.P_kbar - nn.P68))); ctx.lineTo(cx, Y(nn.P_kbar + nn.P68)); ctx.stroke();
+      ctx.fillRect(cx - 5, cy - 5, 10, 10);
+    }
     // solution marker with halo
     const sx = X(Tc), sy = Y(Pc), halo = 7 + 9 * k;
     ctx.fillStyle = "rgba(16,185,129,0.18)"; ctx.beginPath(); ctx.arc(sx, sy, halo, 0, 2 * Math.PI); ctx.fill();
@@ -632,13 +708,14 @@
     // legend box (kept inside the canvas so exported PNGs are self-explanatory)
     ctx.font = `${13 * zf}px ${FONT}`;
     const items = [[C.T, L.EQ[tId].name], [C.P, L.EQ[pId].name], ["#10b981", `${fmt(Tc)} °C, ${fmt(Pc, 2)} kbar`]];
+    if (nn) items.push([NN_COL, `Neural network${nn.only ? " (Cpx only)" : ""}, 68 %`]);
     const bw = Math.max(...items.map(([, t]) => ctx.measureText(t).width)) + 44, bh = items.length * 21 * zf + 12, bx = W - m.r - bw - 10, by = m.t + 10;
     ctx.fillStyle = dark ? "rgba(28,28,26,0.9)" : "rgba(255,255,255,0.92)"; ctx.strokeStyle = C.grid;
     ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx, by, bw, bh, 8) : ctx.rect(bx, by, bw, bh); ctx.fill(); ctx.stroke();
     items.forEach(([c, t], i) => {
       const yy = by + 19 * zf + i * 21 * zf;
       ctx.fillStyle = c;
-      if (i < 2) ctx.fillRect(bx + 10, yy - 5, 18, 3); else { ctx.beginPath(); ctx.arc(bx + 19, yy - 3.5, 4.5, 0, 2 * Math.PI); ctx.fill(); }
+      if (i < 2) ctx.fillRect(bx + 10, yy - 5, 18, 3); else if (i === 3) ctx.fillRect(bx + 14, yy - 8.5, 10, 10); else { ctx.beginPath(); ctx.arc(bx + 19, yy - 3.5, 4.5, 0, 2 * Math.PI); ctx.fill(); }
       ctx.fillStyle = C.fg; ctx.fillText(t, bx + 36, yy);
     });
   }
@@ -727,7 +804,7 @@
         }
         const prep = L.prepare(withOpt(b.sample)), det = L.solvePT(tId, pId, prep, opt); if (!det.converged) return q;
         const mc = L.monteCarloPT(tId, pId, withOpt(b.sample), Object.assign({ N: 200, ...mcErr(), calibration: $("mcCal").checked }, opt));
-        return Object.assign(q, { ok: true, tId, pId, beyond: [[tId, det.T_K], [pId, det.P_kbar]].filter(([id, v]) => L.outsideLimits(id, b.sample, prep, v)).map(([id]) => L.EQ[id].name), T_C: det.T_K - 273.15, P_kbar: det.P_kbar, mc, sdT: mc.T_C && mc.T_C.sd, sdP: mc.P_kbar && mc.P_kbar.sd });
+        return Object.assign(q, { ok: true, tId, pId, beyond: [[tId, det.T_K], [pId, det.P_kbar]].filter(([id, v]) => L.outsideLimits(id, b.sample, prep, v, id === tId ? det.P_kbar : det.T_K) || (id === pId && L.polymorphWarning(id, det.T_K, v))).map(([id]) => L.EQ[id].name), T_C: det.T_K - 273.15, P_kbar: det.P_kbar, mc, sdT: mc.T_C && mc.T_C.sd, sdP: mc.P_kbar && mc.P_kbar.sd });
       } catch (e) { return q; }
     };
     const pts = [];
@@ -767,6 +844,10 @@
     });
   }
   function parseCsv(text) {
+    if (!/[,;\t]/.test(text)) { // columns separated by spaces: only when every line has the same number of cells, because a blank cell cannot be seen
+      const r = text.trim().split(/\r?\n/).filter((l) => l.trim()).map((l) => l.trim().split(/\s+/));
+      if (r.length > 1 && r[0].length > 1 && r.every((x) => x.length === r[0].length)) return r;
+    }
     // one delimiter per file, taken from the header line (the first with three or more cells: title lines may stand above it), so a ";" inside a sample name does not shift columns
     const lines = text.split(/\r?\n/, 15), first = lines.find((l) => [",", ";", "\t"].some((c) => l.split(c).filter((x) => x.trim()).length >= 3 && nOxides(l.split(c)) > 0)) || lines[0], count = (c) => first.split(c).length;
     const sep = [",", ";", "\t"].reduce((a, c) => (count(c) > count(a) ? c : a), ",");
@@ -858,10 +939,10 @@
       const out = { Sample: meta.Sample, P_kbar: meta.P_kbar, T_C: meta.T_C };
       const notes = [nd.length ? `read as missing: ${nd.join(", ")}` : "", rng.length ? `outside 0–100 wt%, ignored: ${rng.join(", ")}` : "", ...L.copiedPhases(sample).map(([x, y]) => `${PHASE_LABEL[x]} and ${PHASE_LABEL[y]} have the same analysis`)].filter(Boolean);
       if (notes.length) out.Note = notes.join("; ");
-      const check = Object.keys(sample).filter((ph) => ph !== "Trace").map((ph) => [ph, L.sampleTotal(sample[ph]) - (ph === "Liq" ? sample[ph].H2O || 0 : 0)])
+      const check = Object.keys(sample).filter((ph) => ph !== "Trace").map((ph) => [ph, L.sampleTotal(sample[ph]) - (ph === "Liq" ? sample[ph].H2O || 0 : 0) + L.ferricOxygen(ph, sample[ph])])
         .filter(([ph, t]) => t < 85 || !L.totalOk(ph, sample[ph])).map(([ph, t]) => `${PHASE_LABEL[ph]} total ${t.toFixed(1)} wt% is unusual`);
       const used = []; // equations behind a calculated P or T
-      const named = (id) => { used.push(id); return `${L.EQ[id].name} (${L.EQ[id].see === "not stated" ? "error not stated" : L.EQ[id].see})`; };
+      const named = (id) => { used.push(id); return `${L.EQ[id].name} (${L.EQ[id].see === "not stated" ? "error not stated" : L.errText(L.EQ[id])})`; };
       const skip = (msg) => { out.Error = msg; for (const k of missingCond) out[k] = ""; batchRows.push(out); }; // a skipped row shows no P or T that look like results
       batchSamples.push(bad.length ? null : { name: meta.Sample, P: meta.P_kbar, T: meta.T_C, sample });
       if (bad.length) { skip(`non-numeric value in ${bad.join(", ")}; row skipped`); continue; }
@@ -884,16 +965,7 @@
       } else if (missingCond.length) { // no conditions given: solve T and P together with the best-ranked pair for this sample
         try {
           const top = L.recommendModels(withOpt(sample), { P_kbar: meta.P_kbar, T_K: meta.T_C + 273.15, eqOpt: state.opt, Pmin: 0, Pmax: 70, topOnly: true }).pairs[0];
-          let det = top && L.solvePT(top.T, top.P, s, { eqOpt: state.opt, Pmin: 0, Pmax: 70 });
-          // GASP: use the Al2SiO5 polymorph stable at the solution (Ky/Sil line of the P–T diagram, Pattison 1992)
-          const GASP = { P_Koziol1988_GASP: "P_Koziol1988_GASP_sil", P_Koziol1988_GASP_sil: "P_Koziol1988_GASP" };
-          if (det && det.converged && GASP[top.P]) {
-            const kyField = (d) => d.P_kbar > 4.5 + 0.0207 * (d.T_K - 273.15 - 550);
-            if (kyField(det) !== (top.P === "P_Koziol1988_GASP")) {
-              const alt = L.solvePT(top.T, GASP[top.P], s, { eqOpt: state.opt, Pmin: 0, Pmax: 70 });
-              if (alt.converged && kyField(alt) === (GASP[top.P] === "P_Koziol1988_GASP")) { det = alt; top.P = GASP[top.P]; }
-            }
-          }
+          const det = top && L.solvePT(top.T, top.P, s, { eqOpt: state.opt, Pmin: 0, Pmax: 70 });
           if (det && det.converged) {
             meta.T_C = out.T_C = +(det.T_K - 273.15).toFixed(1);
             meta.P_kbar = out.P_kbar = +det.P_kbar.toFixed(2);
@@ -909,6 +981,12 @@
         out["P–T from"] = ["not solved (no suitable equation)", noP ? `P assumed ${Pa} kbar (calculator value)` : "", noT ? "results that need T are left blank" : ""].filter(Boolean).join("; ");
         unsolved = noT;
       }
+      const ml = mlEstimate(sample); // neural-network estimate, for rows with clinopyroxene (and melt)
+      if (ml) Object.assign(out, ml.tooDeep ? { "NN P_kbar": "", "NN P 1σ": "", "NN T_C": "", "NN T 1σ": "" }
+        : { "NN P_kbar": +Math.max(0, ml.P_kbar).toFixed(2), "NN P 1σ": +ml.P68.toFixed(2), "NN T_C": +ml.T_C.toFixed(0), "NN T 1σ": +ml.T68.toFixed(0) },
+      { "NN input": ml.only ? "Cpx" : "Cpx + melt", "NN check": ml.tooDeep ? "withheld: may be deeper than the training data (30 kbar)" : `composition ${ml.status} the training data`.replace("marginal the", "marginal to the") });
+      const eq = eqEstimate(sample); // unpublished three-term pressure equation
+      if (eq) { const deep = eq.high || (ml && ml.tooDeep); Object.assign(out, { "EQ P_kbar": deep ? "" : +eq.P_kbar.toFixed(2), "EQ check": deep ? "withheld: may be above 20 kbar, where the equation is far too low" : `1σ ${eq.P68} kbar` }); }
       const beyond = [];
       for (const e of L.EQUATIONS) {
         if (!L.SYSTEMS[e.system].phases.every((ph) => sample[ph])) continue;
@@ -920,7 +998,7 @@
         }
         const unit = e.kind === "T" ? "T_C" : e.kind === "P" ? "P_kbar" : e.kind === "H2O" ? "H2O_wt" : "dFMQ";
         out[`${e.id} [${unit}]`] = Number.isFinite(v) && L.plausible(e.id, v) ? +(e.kind === "T" ? v - 273.15 : v).toFixed(3) : "";
-        const why = Number.isFinite(v) && L.plausible(e.id, v) ? L.outsideLimits(e.id, sample, s, v) : null;
+        const why = Number.isFinite(v) && L.plausible(e.id, v) ? L.outsideLimits(e.id, sample, s, v, e.kind === "P" ? meta.T_C + 273.15 : meta.P_kbar, unsolved ? NaN : meta.T_C + 273.15) : null;
         if (why) { beyond.push(e.id); if (used.includes(e.id)) check.push(`${e.name}: ${why}`); }
       }
       if (unsolved && out.T_C === "") { // no barometer: report the thermometers' median at the assumed P
@@ -928,6 +1006,14 @@
         const med = +(ts.length % 2 ? ts[ts.length >> 1] : (ts[ts.length / 2 - 1] + ts[ts.length / 2]) / 2).toFixed(1);
         if (ts.length) batchSamples[batchSamples.length - 1].T = med;
         if (ts.length) out.T_C = `${med} (median of ${ts.length} thermometer${ts.length > 1 ? "s" : ""} at the assumed P)`;
+        const pair = out["T_GhiorsoEvans2008 [T_C]"], at = typeof pair === "number" ? pair : med; // oxygen fugacity at the T of the oxide pair, or else at the median
+        const late = L.EQUATIONS.filter((e) => e.kind === "fO2" && out[`${e.id} [dFMQ]`] === "" && Number.isFinite(at)).filter((e) => {
+          const c = { P_kbar: meta.P_kbar, T_K: at + 273.15, opt: state.opt }; let v; try { v = L.evaluate(e.id, s, c); } catch (err) { v = NaN; }
+          if (!Number.isFinite(v) || !L.plausible(e.id, v)) return false;
+          if (L.outsideLimits(e.id, sample, s, v, c.P_kbar, c.T_K)) beyond.push(e.id);
+          out[`${e.id} [dFMQ]`] = +v.toFixed(3); return true;
+        });
+        if (late.length) out["P–T from"] += `, except ΔFMQ, calculated at ${at.toFixed(0)} °C (${at === pair ? "oxide pair" : "median"})`;
       }
       for (const t of L.equilibriumTests(s, { T_K: unsolved ? NaN : meta.T_C + 273.15, P_kbar: meta.P_kbar })) out[t.name] = `${t.value.toFixed(3)} (${t.pass ? "pass" : "fail"})`;
       if (check.length) out.Check = check.join("; ");
@@ -941,6 +1027,7 @@
       (batchRows.some((r) => r.Check) ? ` ${batchRows.filter((r) => r.Check).length} of ${batchRows.length} rows have an unusual total, or a P or T from an equation used outside its limits; see the Check column.` : "") +
       (batchRows.some((r) => r["Outside limits"]) ? ' The last column, "Outside limits", lists the equations whose calibration data or stated range do not cover the sample.' : "") +
       (state.opt.feMode || state.opt.cpxFe2 !== "total" ? " The Fe³⁺ settings of the Calculator were applied." : "") +
+      (batchRows.some((r) => r["NN check"]) ? " Columns starting with NN: experimental neural-network estimate for clinopyroxene + melt, with 68 % half-widths (1σ); it uses neither P, T nor H₂O from the file. EQ P_kbar: experimental, unpublished pressure equation found by data search." : "") +
       " Physically implausible values are left blank.";
     renderBatchTable();
     $("batchExportBtn").disabled = batchRows.length === 0; $("batchPlotBtn").disabled = !batchSamples.some(Boolean);
@@ -951,10 +1038,11 @@
   const PT_HINT = "Move the pointer over the diagram, or tap it, to read T, P and depth.";
   const sig = () => JSON.stringify([state.sample, state.opt]); // lets results be recognised as stale after the inputs change
   /** Column or row label → field key (SiO2, FeOt, …) or null. Iron may be "FeOt", "FeO", "Fe2O3" or "Fe2O3t": see totalIron. */
+  const UNIT = /[\s_]*[([]?\s*(wt\.?\s*%?|mass\s*%|%)\s*[)\]]?$/i; // "mol%" and "ppm" are not wt%: such columns are not used
   function oxKey(h) {
-    const t = String(h).trim().replace(/[\s_]*[([]?wt\.?\s*%[)\]]?$/i, "").replace(/[₀-₉]/g, (c) => String(c.charCodeAt(0) - 0x2080));
-    const fe = t.match(/^[Σ∑]?(feo|fe2o3)[\s_(]*(t|tot|total|\*)?\)?$/i); // the whole name must match, so "FeO error" is not iron
-    if (fe) return (/^[Σ∑]/.test(t) || fe[2] ? { feo: "FeOt", fe2o3: "Fe2O3t" } : { feo: "FeO", fe2o3: "Fe2O3" })[fe[1].toLowerCase()];
+    const t = String(h).trim().replace(UNIT, "").replace(/[₀-₉]/g, (c) => String(c.charCodeAt(0) - 0x2080));
+    const fe = t.replace(/^(t|tot|total)[\s_-]*(?=fe)/i, "Σ").match(/^[Σ∑]?(feo|fe2o3)[\s_(]*(t|tot|total|\*)?\)?$/i); // the whole name must match, so "FeO error" is not iron
+    if (fe) return (/^[Σ∑]/.test(fe[0]) || fe[2] ? { feo: "FeOt", fe2o3: "Fe2O3t" } : { feo: "FeO", fe2o3: "Fe2O3" })[fe[1].toLowerCase()];
     return L.LIQUID_OXIDES.concat(["H2O", "NiO"]).find((o) => o.toLowerCase() === t.toLowerCase()) || null;
   }
   const FE2O3_TO_FEO = (2 * L.OX.FeOt.mw) / (2 * L.ATOMIC_WEIGHT.Fe + 3 * L.ATOMIC_WEIGHT.O);
@@ -965,33 +1053,42 @@
     return rest;
   }
   const IRON = ["FeOt", "FeO", "Fe2O3", "Fe2O3t"];
-  const NAME_COL = /^(sample|point|analysis|label|id\b|(experiment|exp\.?|run)( ?no\.?)?$)/i;
+  const NAME_COL = /^(sample|point|analysis|label|specimen|name$|id\b|(experiment|exp\.?|run)( ?no\.?)?$)/i;
+  const STAT_ROW = /^(st\.?\s*dev|std|stand\w* dev|s\.?d\.?$|[12]?\s*(σ|sd$|sigma|s\.d\.)|r\.?s\.?d\.?$|(rel\w* )?error|uncertainty|detection|d\.?l\.?$|lod$)/i; // rows of statistics, not analyses
   /** Column header of a one-row-per-sample table → { k, conv } for the sample name, P or T, { ph, f } for an oxide, or null. */
   function colKey(h) {
     if (NAME_COL.test(h)) return { k: "Sample" };
-    const c = h.match(/^(P|T|pressure|temperature)[\s_]*[([]?\s*(kbar|GPa|MPa|°\s?C|º\s?C|C|K)\s*[)\]]?$/i), u = c && c[2].replace(/[\s°º]/g, "").toLowerCase();
+    const c = h.match(/^(P|T|pressure|temp\.?|temperature)[\s_,]*[([]?\s*(kbar|kb|GPa|MPa|(?:°|º|o|deg\.?)?\s?C|K)\s*[)\]]?$/i), u = c && c[2].toLowerCase().replace(/^(°|º|o|deg\.?)?\s?c$/, "c").replace(/^kb$/, "kbar");
     if (c && /^p/i.test(c[1]) === /bar|pa/.test(u)) return /bar|pa/.test(u) ? { k: "P_kbar", conv: (x) => +(x * { kbar: 1, gpa: 10, mpa: 0.01 }[u]).toFixed(6) } : { k: "T_C", conv: (x) => (u === "k" ? +(x - 273.15).toFixed(4) : x) };
     const [ph, ...rest] = h.split("_"), f = rest.join("_");
     if (PHASE_LABEL[ph] && PHASE_FIELDS(ph).includes(f)) return { ph, f };
-    const w = h.split(/[_\s]+/); // also garnet_SiO2, and SiO2_Cpx as other programs write it
-    for (const [name, ox] of [[w[0], w.slice(1)], [w[w.length - 1], w.slice(0, -1)]]) {
+    const w = h.replace(UNIT, "").split(/[_\s]+/), x = h.replace(UNIT, "").split(/[_\s.:()[\]-]+/).filter(Boolean); // also garnet_SiO2, and SiO2_Cpx, SiO2 (Cpx) or SiO2.cpx as other programs write it
+    for (const [name, ox] of [w, x].flatMap((a) => [[a[0], a.slice(1)], [a[a.length - 1], a.slice(0, -1)]])) {
       const code = PHASE_LABEL[name] ? name : phaseCode(name), key = code && code !== "Trace" && ox.length ? oxKey(ox.join("_")) : null;
       if (key && (IRON.includes(key) || PHASE_FIELDS(code).includes(key))) return { ph: code, f: key };
     }
     return null;
   }
-  const PHASE_ALIAS = [[/^(grt|gt|garnet)/, "Grt"], [/^(bt|bio)/, "Bt"], [/^(cpx|clinopyrox|omph|diop|aug)/, "Cpx"], [/^(kfs|k-?feld|alkali|san|orthoclase)/, "Kfs"],
-    [/^(opx|orthopyrox|enst)/, "Opx"], [/^(ol|olivine)/, "Ol"], [/^(pl|plag)/, "Pl"], [/^(amp|amph|hbl|hornbl)/, "Amp"], [/^(sp|spl|spinel|chr)/, "Sp"], [/^(liq|melt|glass|gl$|wr|whole)/, "Liq"]];
-  const phaseCode = (name) => { const t = String(name).trim().toLowerCase(); const m = PHASE_ALIAS.find(([re]) => re.test(t)); return m ? m[1] : null; };
-  /** Pasted text → {field: value}. Accepts a header row + value row, name/value pairs in rows, or bare numbers in field order. */
+  // Abbreviations count only when no letter follows, so "Sphene" is not spinel and "Oligoclase" is not olivine.
+  const PHASE_ALIAS = [
+    ["Amp", /^(amp|hbl|hb)(?![a-z])|^amph|hornbl|pargasit|hastingsit|edenit|tschermakit|kaersutit|^alkali[ -]*amph/], ["Grt", /^(grt|gt)|garnet|^(almandin|pyrope|grossular|spessartin|andradit)/],
+    ["Kfs", /^(kfs|ksp|san|afs)(?![a-z])|^k-?[ ]?(feld|spar|fsp)|^alkali|^(sanidin|orthoclas|microclin|anorthoclas)/], ["Pl", /^(pl|plg)(?![a-z])|plagiocl|^plag|^(albit|oligoclas|andesin|labradorit|bytownit|anorthit)/],
+    ["Bt", /^bt(?![a-z])|^bio|^phlogopit/], ["Opx", /^opx|orthopyrox|^(enst|bronzit|hypersthen|ferrosilit)/], ["Cpx", /^cpx|clinopyrox|^(omph|diops|aug|hedenbergit|jadeit)/],
+    ["Ol", /^ol(?![a-z])|^oliv|^(forsterit|fayalit)/], ["Ilm", /^(ilm|hem)(?![a-z])|ilmenit|^hematit/], ["Sp", /^(sp|spl|chr|crt|mt|mag|timt|ti-mt|tmt|usp|ulv)(?![a-z])|spinel|magnetit|chromit|^(hercynit|ulv[oö])/],
+    ["Liq", /^(liq|gl|wr)(?![a-z])|^(liquid|melt|whole)|glass/]];
+  const phaseCode = (name) => { const t = String(name).trim().toLowerCase(), m = PHASE_ALIAS.find(([, re]) => re.test(t)); return m ? m[0] : null; };
+  /** Pasted text → {field: value}: a header row + value row, a list of oxide names with values, or bare numbers in field order. {} when the layout is unclear: a wrong oxide is worse than none. */
   function parseOxidePaste(text, fields) {
-    const sep = /\t|;/.test(text) ? /\t|;/ : /,|\s+/; // a decimal comma is only possible with tab- or semicolon-separated cells
-    const rows = text.trim().split(/\r?\n/).map((l) => l.trim().split(sep).map((c) => c.trim()).filter((c) => c !== "")).filter((r) => r.length);
-    const out = {}, put = (k, v) => { const x = Number(String(v ?? "x").replace(",", ".")); if (k && Number.isFinite(x) && x >= 0) out[k] = +x.toFixed(4); };
-    if (!rows.length) return out;
-    if (rows.length >= 2 && rows[0].some((c) => oxKey(c))) rows[0].forEach((h, i) => put(oxKey(h), rows[1][i]));
-    else if (rows.every((r) => r.length >= 2 && oxKey(r[0]))) rows.forEach((r) => put(oxKey(r[0]), r[1]));
-    else rows.flat().forEach((v, i) => put(fields[i], v));
+    const commas = text.match(/.?,.?/g) || [], decimal = commas.length && commas.every((c) => /\d,\d/.test(c)) && /[^\s,] +[^\s,]/.test(text); // "50,5 1,2"
+    const spaced = !/[\t;]/.test(text) && (decimal || !commas.length), sep = /\t/.test(text) ? "\t" : /;/.test(text) ? ";" : spaced ? /\s+/ : ",";
+    const rows = text.replace(/\s+$/, "").split(/\r?\n/).map((l) => (spaced ? l.trim().replace(/\s*[([]?wt\.?\s*%[)\]]?/gi, "") : l).split(sep).map((c) => c.trim())); // blank cells keep their place
+    const out = {}, put = (k, v) => { const x = toNum(v); if (k && !(k in out) && Number.isFinite(x) && x >= 0) out[k] = +x.toFixed(4); };
+    const h = rows.findIndex((r) => r.filter(oxKey).length >= 2);
+    if (h >= 0) {
+      const v = rows.slice(h + 1).find((r) => rows[h].some((c, i) => oxKey(c) && Number.isFinite(toNum(r[i]))));
+      if (v && !(spaced && v.length !== rows[h].length)) rows[h].forEach((c, i) => put(oxKey(c), v[i]));
+    } else if (rows.some((r) => r.length > 1 && oxKey(r[0]))) rows.forEach((r) => put(oxKey(r[0]), r[1]));
+    else if ((rows.length === 1 || rows.every((r) => r.length === 1)) && rows.flat().every((c) => c === "" || MISSING.test(c) || Number.isFinite(toNum(c)))) rows.flat().forEach((c, i) => put(fields[i], c));
     return totalIron(out);
   }
 
@@ -1025,6 +1122,7 @@
     $("ptGeotherms").addEventListener("change", () => drawPt());
     $("ptHC").addEventListener("change", () => drawPt());
     $("ptPhase").addEventListener("change", () => drawPt());
+    $("ptMl").addEventListener("change", () => drawPt());
     let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => ptAxes && drawPt(), 150); }); // rotation / window resize: re-fit diagram text
     $("ptBatch").addEventListener("change", () => drawPt()); $("ptBatchPath").addEventListener("change", () => drawPt());
     $("batchPlotBtn").addEventListener("click", () => busy($("batchPlotBtn"), plotBatch));
@@ -1062,7 +1160,7 @@
     if (solved) { drawPt(1, null, true); figure = $("ptCanvas").toDataURL("image/png"); drawPt(); }
     const r = window.LithoPTReport.build({ L, sample: state.sample, system: state.system, cond: { P_kbar: condNow().P_kbar, T_C: condNow().T_K - 273.15 }, eqOpt: state.opt,
       label: ($("presetSelect").selectedOptions[0] && $("presetSelect").value ? $("presetSelect").selectedOptions[0].textContent : L.SYSTEMS[state.system].name), rho: rhoOf("depthRho", 2700), depth: { model: $("depthModel").value, ...depthOpt() },
-      shareUrl: stateUrl(), figure, ens,
+      shareUrl: stateUrl(), figure, ens, figureNN: $("ptMl").checked, ml: typeof LithoPT_ML === "undefined" ? null : LithoPT_ML,
       pt: solved ? { tId: lastPt.tId, pId: lastPt.pId, det: lastPt.det, solveOpt: lastPt.opt,
         mc: { N: mcN(), ...mcErr() } } : null });
     r.html = window.LithoPTReport.toHtml(r.markdown); // escaped by toHtml
@@ -1135,12 +1233,12 @@
       section("Thermometer–barometer pairs", r.pairs.slice(0, 3).map((p) => {
         const a = el("button", { type: "button", class: "btn btn-primary btn-sm" }, [el("span", { text: "Apply and solve P–T" })]), b = el("button", { type: "button", class: "btn btn-ghost btn-sm" }, [el("span", { text: "Solve and write report" })]);
         a.addEventListener("click", () => apply(p)); b.addEventListener("click", () => apply(p, true));
-        return card(`${L.EQ[p.T].name} + ${L.EQ[p.P].name}`, `${fmt(p.T_C)} °C (${L.EQ[p.T].see}) · ${fmt(p.P_kbar, 2)} kbar (${L.EQ[p.P].see})`, p.score, p.why, [a, b]);
+        return card(`${L.EQ[p.T].name} + ${L.EQ[p.P].name}`, `${fmt(p.T_C)} °C (${L.errText(L.EQ[p.T])}) · ${fmt(p.P_kbar, 2)} kbar (${L.errText(L.EQ[p.P])})`, p.score, p.why, [a, b]);
       }));
       const one = (x) => card(L.EQ[x.id].name, `${displayValue(L.EQ[x.id], x.value)} (${x.see})`, x.score, x.why);
       section(state.P == null ? "Thermometers that need no pressure" : `Thermometers, at ${fmt(state.P, 1)} kbar`, r.thermometers.slice(0, 3).map(one));
       section(state.T == null ? "Barometers that need no temperature" : `Barometers, at ${fmt(state.T, 0)} °C`, r.barometers.slice(0, 3).map(one));
-      out.appendChild(el("p", { class: "form-hint", text: "The score is a fixed, transparent heuristic: phases present and result plausible 25, calibration domain 30, analytical totals and Fe–Mg equilibrium tests 20, published error 15, and for pairs the intersection angle 10. It ranks what the numbers can show; it cannot check that the minerals grew together or that buffering phases (quartz, Al₂SiO₅, rutile…) are present." }));
+      out.appendChild(el("p", { class: "form-hint", text: "The score is a fixed, transparent heuristic: phases present and result plausible 25, calibration domain 30, analytical totals and Fe–Mg equilibrium tests 20, error (measured on independent experiments where available, else published) 15, and for pairs the intersection angle 10. It ranks what the numbers can show; it cannot check that the minerals grew together or that buffering phases (quartz, Al₂SiO₅, rutile…) are present." }));
     }));
   }
 
@@ -1195,7 +1293,7 @@
   /** Several worksheets: start with the first that holds a table of oxides and let the user pick another. */
   async function chooseSheet(book) {
     let first = book.names[0];
-    for (const n of book.names) if ((await book.rows(n)).slice(0, 15).some((r) => nOxides(r) >= 3)) { first = n; break; }
+    for (const n of book.names) { const r = (await book.rows(n)).slice(0, 15); if (r.some((x) => nOxides(x) >= 3) || nOxides(r.map((x) => x[0])) >= 3) { first = n; break; } }
     ingest(await book.rows(first));
     if (book.names.length < 2) return;
     const sel = el("select", { class: "select-input", id: "batchSheet" }, book.names.map((n) => el("option", { value: n, text: n }))); sel.value = first;
@@ -1205,6 +1303,11 @@
   }
   /** Drop title rows above the header, and join a row of mineral names above it: "Clinopyroxene" over SiO2 … → Cpx_SiO2. */
   function normaliseTable(rows) {
+    if (!rows.some((r) => nOxides(r) >= 3) && nOxides(rows.map((r) => r[0])) >= 3) { // oxides listed down the first column, one analysis per column
+      const i0 = rows.findIndex((r) => oxKey(r[0])), n = Math.max(...rows.map((r) => r.length)), top = rows.slice(0, i0).filter((r) => r.slice(1).filter((c) => String(c ?? "").trim()).length >= Math.max(1, (n - 1) / 2)); // title lines are left out
+      const isPhase = (r) => r.slice(1).some((c) => phaseCode(c ?? "")), body = [...top.map((r, i) => [isPhase(r) && top.findIndex(isPhase) === i ? "Phase" : NAME_COL.test(r[0]) || top.filter((x) => !isPhase(x))[0] === r ? "Sample" : r[0], ...r.slice(1)]), ...rows.slice(i0)];
+      rows = Array.from({ length: n }, (_, j) => body.map((r) => r[j] ?? ""));
+    }
     const h = Math.max(0, rows.slice(0, 15).findIndex((r) => nOxides(r) >= 3));
     if (!h) return rows;
     const labels = []; rows[h].forEach((_, i) => { const c = String(rows[h - 1][i] ?? "").trim(); labels[i] = c || labels[i - 1] || ""; });
@@ -1222,23 +1325,24 @@
     if (head.some((h) => (colKey(h) || {}).ph)) { runBatch(rows); return; }
     const ox = head.map(oxKey).map((k, i, a) => (a.indexOf(k) === i ? k : null)), iPhase = head.findIndex((h) => /^(phase|mineral)s?$/i.test(h)), iSample = head.findIndex((h) => NAME_COL.test(h));
     if (ox.filter(Boolean).length < 3) { runBatch(rows); return; } // not an oxide table: let the batch report the unknown columns
-    const cond = (k) => head.findIndex((h) => (colKey(h) || {}).k === k), iP = cond("P_kbar"), iT = cond("T_C"), items = []; let nMiss = 0;
+    const cond = (k) => head.findIndex((h) => (colKey(h) || {}).k === k), iP = cond("P_kbar"), iT = cond("T_C"), items = []; let nMiss = 0, name = "";
     for (const r of rows.slice(1)) {
-      const comp = {};
+      const comp = {}; name = (iSample >= 0 && String(r[iSample] ?? "").trim()) || name; // a blank name below or beside a merged cell belongs to the name before it
       ox.forEach((k, i) => { const c = String(r[i] ?? "").trim(); if (k && MISSING.test(c)) nMiss++; const x = toNum(c); if (k && c !== "" && Number.isFinite(x) && x >= 0) comp[k] = x; });
       Object.assign(comp, totalIron(comp)); for (const k of IRON.slice(1)) delete comp[k];
       if (!Object.values(comp).some((v) => v > 0)) continue;
       const g = L.classifyMineral(comp), declared = iPhase >= 0 ? String(r[iPhase] ?? "").trim() : "", code = declared ? phaseCode(declared) : null;
-      items.push({ sample: iSample >= 0 ? String(r[iSample] ?? "").trim() : "", declared, comp, g, phase: code || (g.supported ? g.phase : ""), P: iP >= 0 ? r[iP] : "", T: iT >= 0 ? r[iT] : "" });
+      items.push({ sample: name, declared, comp, g, phase: STAT_ROW.test(name) ? "" : code || (g.supported && !(declared && g.phase === "Liq") ? g.phase : ""), P: iP >= 0 ? r[iP] : "", T: iT >= 0 ? r[iT] : "" });
     }
     if (!items.length) { toast("No oxide analyses were found in the file."); return; }
     prev.hidden = false;
-    prev.appendChild(el("p", { class: "form-hint", text: `${items.length} analyses, one per row${iPhase >= 0 ? "" : "; no Phase column, so each mineral was guessed from its stoichiometry"}. Check the phase of each row, then run the batch. Rows with the same Sample name form one sample (several analyses of one phase are averaged, leaving out missing values)${iSample >= 0 ? "" : "; with no Sample column all rows are treated as one sample"}.${ox.some((k) => /^Fe2O3/.test(k || "")) ? (ox.includes("FeOt") ? " Total iron was taken from the FeOt column; Fe₂O₃ was not added." : " Fe₂O₃ was converted to FeO for total iron.") : ""}${nMiss ? ` ${nMiss} cells such as n.d. or b.d.l. were read as missing values, not 0.` : ""}` }));
+    const unused = head.filter((h, i) => h && !ox[i] && ![iPhase, iSample, iP, iT].includes(i) && !/^total$/i.test(h));
+    prev.appendChild(el("p", { class: "form-hint", text: `${items.length} analyses, one per row${iPhase >= 0 ? "" : "; no Phase column, so each mineral was guessed from its stoichiometry"}. Check the phase of each row, then run the batch. Rows with the same Sample name form one sample (several analyses of one phase are averaged, leaving out missing values)${iSample >= 0 ? "" : "; with no Sample column all rows are treated as one sample"}.${unused.length ? ` Columns not used: ${unused.slice(0, 15).join(", ")}${unused.length > 15 ? ` and ${unused.length - 15} more` : ""}.` : ""}${ox.some((k) => /^Fe2O3/.test(k || "")) ? (ox.includes("FeOt") ? " Total iron was taken from the FeOt column; Fe₂O₃ was not added." : " Fe₂O₃ was converted to FeO for total iron.") : ""}${nMiss ? ` ${nMiss} cells such as n.d. or b.d.l. were read as missing values, not 0.` : ""}` }));
     const tb = el("tbody");
     for (const it of items) {
       const sel = el("select", { class: "select-input", "aria-label": "Phase" }, [el("option", { value: "", text: "skip this row" })].concat(Object.keys(PHASE_LABEL).filter((p) => p !== "Trace").map((p) => el("option", { value: p, text: `${p} · ${PHASE_LABEL[p]}` }))));
       sel.value = it.phase; sel.addEventListener("change", () => { it.phase = sel.value; });
-      const note = it.declared ? (phaseCode(it.declared) ? `stated: ${it.declared}` : `"${it.declared}" not recognised; guess: ${it.g.name}`) : `guess: ${it.g.name}${it.g.supported ? "" : " (no equations for this mineral)"}`;
+      const note = it.declared ? (phaseCode(it.declared) ? `stated: ${it.declared}` : `"${it.declared}" not recognised; ${it.phase ? `guess: ${it.g.name}` : "row skipped unless you choose a phase"}`) : `guess: ${it.g.name}${it.g.supported ? "" : " (no equations for this mineral)"}`;
       tb.appendChild(el("tr", {}, [el("td", { text: it.sample || "—" }), el("td", {}, [sel]), el("td", { text: note }),
         el("td", {}, [el("span", { class: "badge " + (it.g.ambiguous || it.g.score < 0.85 ? "badge-warning" : "badge-success"), text: `${it.g.name} ${Math.round(it.g.score * 100)} %${it.g.ambiguous ? ", ambiguous" : ""}` })]), el("td", { text: it.g.total.toFixed(2) })]));
     }
@@ -1270,7 +1374,7 @@
       const [cls, text] = EVIDENCE_TEXT[r.level];
       return el("div", {}, [el("span", { class: "badge " + cls, text }), r.level === "printed" ? null : el("div", { class: "form-hint", text: r.source.join("; ") })]);
     };
-    const domain = (e) => { const d = Object.values(L.DOMAINS() || {}).find((x) => x.equations.includes(e.id)); return d ? `Distance to calibration data: ${d.label} (n = ${d.n})` : L.statedRange(e.id, NaN) ? "Compared with the stated T or P range" : "Range not checked by the app"; };
+    const domain = (e) => { const d = Object.values(L.DOMAINS() || {}).find((x) => x.equations.includes(e.id)); return d ? `Distance to calibration data: ${d.label} (n = ${d.n})` : L.statedRange(e.id, NaN) ? "Compared with the stated T or P range" : e.prange || e.field ? "Pressure compared with the calibration" : e.trange ? "Temperature compared with the calibration" : e.limit ? "Composition compared with the stated limits" : "Range not checked by the app"; };
     const render = () => {
       body.textContent = "";
       const words = plain($("catalogSearch").value).split(/\s+/).filter(Boolean);
@@ -1284,7 +1388,7 @@
         body.appendChild(el("tr", {}, [
           el("td", { "data-label": "Equation" }, [el("div", { class: "eq-name" }, [el("span", { class: `kind-dot kind-${e.kind}` }), e.name]), el("div", { class: "form-hint", text: `${KIND_NAME[e.kind]} · ${L.SYSTEMS[e.system].name}` }),
             el("div", { class: "eq-doi" }, [e.doi ? el("a", { href: "https://doi.org/" + e.doi, target: "_blank", rel: "noopener noreferrer", text: e.doi }) : el("span", { text: e.ref || "" })])]),
-          el("td", { "data-label": "Error (1σ)", text: e.see }), el("td", { "data-label": "How it was checked" }, [ev(e)]),
+          el("td", { "data-label": "Error (1σ)", text: L.errText(e) }), el("td", { "data-label": "How it was checked" }, [ev(e)]),
           el("td", { "data-label": "Calibration" }, [subOx(e.range), el("div", { class: "form-hint", text: domain(e) })])]));
       }
       if (!shown) body.appendChild(el("tr", {}, [el("td", { colspan: "4", class: "form-hint", text: "No equation matches. Try an author, a mineral or a DOI, or choose “All evidence levels”." })]));
@@ -1352,14 +1456,18 @@
     const lines = [`LithoPT v${L.VERSION} · ${sys.name}`,
       `Evaluated with P ${state.P == null ? "not given" : `= ${state.P} kbar`} (thermometers) and T ${state.T == null ? "not given" : `= ${state.T} °C`} (barometers)`,
       `Phases: ${phasesEntered().map((ph) => PHASE_LABEL[ph]).join(", ") || "none entered"}`, "",
-      "Results (published SEE; calibration domain):"];
-    for (const r of lastRows) lines.push(`• ${r.e.name}: ${r.txt}${r.note ? ` (${r.note})` : ` (SEE ${r.e.see}${r.a ? `; ${r.a.status}` : ""})`}`);
+      "Results (error; calibration domain):"];
+    for (const r of lastRows) lines.push(`• ${r.e.name}: ${r.txt}${r.note ? ` (${r.note})` : ` (error ${L.errText(r.e)}${r.a ? `; ${r.a.status}` : ""})`}`);
     const t = lastPt && lastPt.det.converged ? lastPt : null;
     if (t) {
       const z = depthOf(t.det.P_kbar);
       lines.push("", `P–T solution, ${L.EQ[t.tId].name} + ${L.EQ[t.pId].name}: ${fmt(t.det.T_K - 273.15)} °C, ${fmt(t.det.P_kbar, 2)} kbar${Number.isFinite(z) ? `, ≈ ${fmt(z, 1)} km` : ""}${t.sig !== sig() ? " (inputs changed since this solution)" : ""}`);
       if (t.mc && t.mc.T_C) lines.push(`Monte Carlo (N = ${t.mc.N}): T ${fmt(t.mc.T_C.median)} ± ${fmt(t.mc.T_C.sd)} °C, P ${fmt(t.mc.P_kbar.median, 2)} ± ${fmt(t.mc.P_kbar.sd, 2)} kbar, ρ = ${fmt(t.mc.rho, 3)}`);
     }
+    const ml = mlEstimate();
+    if (ml && !ml.tooDeep) lines.push(`Neural-network estimate (${ml.only ? "Cpx only" : "Cpx + melt"}, experimental): T ${fmt(ml.T_C, 0)} ± ${fmt(ml.T68, 0)} °C, P ${fmt(Math.max(0, ml.P_kbar), 1)} ± ${fmt(ml.P68, 1)} kbar; composition ${ml.status} the training data`.replace("marginal the", "marginal to the"));
+    const eq = eqEstimate();
+    if (eq && !eq.high && !(ml && ml.tooDeep)) lines.push(`Pressure equation found by data search (Cpx + melt, experimental, unpublished): P ${fmt(eq.P_kbar, 1)} ± ${fmt(eq.P68, 1)} kbar`);
     const ens = lastEns && lastEns.summaryInDomain;
     if (ens) lines.push(`Model ensemble, pairs within known calibration limits (n = ${ens.n}): T ${fmt(ens.T_C.median)} ± ${fmt(ens.T_C.sd)} °C, P ${fmt(ens.P_kbar.median, 2)} ± ${fmt(ens.P_kbar.sd, 2)} kbar${lastEns.conflictP || lastEns.conflictT ? " (the equations disagree by more than three times their combined error)" : ""}${lastEns.sig !== sig() ? " (inputs changed since this ensemble)" : ""}`);
     return lines.join("\n");
@@ -1639,7 +1747,7 @@
       for (const f of PHASE_FIELDS(ph)) if (Number.isFinite(comp[f])) clean[ph][f] = comp[f];
     }
     // options come from untrusted links/files: accept only known keys with the expected type
-    const o = obj.opt && typeof obj.opt === "object" ? obj.opt : {}, opt = { gammaGrs: 1, gammaAn: 1, cpxFe2: "total" };
+    const o = obj.opt && typeof obj.opt === "object" ? obj.opt : {}, opt = { gammaGrs: 1, cpxFe2: "total" };
     for (const [k, [lo, hi]] of Object.entries(OPT_NUM)) if (Number.isFinite(o[k]) && o[k] >= lo && o[k] <= hi) opt[k] = o[k];
     if (o.cpxFe2 === "lindsley") opt.cpxFe2 = "lindsley";
     if (o.feMode && typeof o.feMode === "object") for (const [ph, m] of Object.entries(o.feMode)) {
