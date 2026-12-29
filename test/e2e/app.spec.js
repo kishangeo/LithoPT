@@ -58,6 +58,12 @@ test("analytical error of single results matches Node and clears when the input 
   await page.fill("#condT", "850"); await expect(cell).toHaveCount(0);
 });
 
+/** Empties the batch table, so that a test cannot read the rows of the file before. */
+const clearBatch = (page) => page.evaluate(() => { document.querySelector("#batchTable").tBodies[0].textContent = ""; });
+/** Elements that make the page wider than the screen ([] when it fits); for the message of a failed test. */
+const tooWide = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth ? [] : [`page ${document.documentElement.scrollWidth}`, ...[...document.body.querySelectorAll("*")].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 1; })
+  .map((e) => `${e.tagName}#${e.id}.${e.className.baseVal ?? e.className} ${Math.round(e.getBoundingClientRect().left)}-${Math.round(e.getBoundingClientRect().right)} ${getComputedStyle(e).position}`).slice(0, 25)]);
+
 test("phone: result and error of an equation do not overlap and the page is not wider than the screen", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   for (const key of ["feTi", "basalt", "granite", "ampPlag"]) {
@@ -66,7 +72,7 @@ test("phone: result and error of an equation do not overlap and the page is not 
       const box = (el) => { const g = document.createRange(); g.selectNodeContents(el); return g.getBoundingClientRect(); }, a = box(r.children[1]), b = box(r.children[2]);
       return a.right > b.left + 1 || b.right > innerWidth;
     }).length);
-    expect(bad, key).toBe(0); expect(await page.evaluate(() => document.documentElement.scrollWidth), key).toBeLessThanOrEqual(375);
+    expect(bad, key).toBe(0); await expect.poll(() => tooWide(page), key).toEqual([]);
   }
 });
 
@@ -194,7 +200,7 @@ test("batch CSV: the Fe3+ setting of the calculator applies", async ({ page }) =
   const { sample } = await page.evaluate(() => window.LithoPTApp.snapshot()), S = { Grt: sample.Grt, Cpx: sample.Cpx };
   const cols = Object.keys(S).flatMap((ph) => Object.keys(S[ph]).filter((o) => S[ph][o] > 0).map((o) => [ph, o]));
   const csv = [["Sample", "P_kbar", "T_C", ...cols.map((c) => c.join("_"))], ["e", 20, 600, ...cols.map(([p, o]) => S[p][o])]].map((r) => r.join(",")).join("\n");
-  const run = async () => { await page.click('[data-tab="tab-batch"]'); await page.setInputFiles("#csvFileInput", { name: "e.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  const run = async () => { await page.click('[data-tab="tab-batch"]'); await clearBatch(page); await page.setInputFiles("#csvFileInput", { name: "e.csv", mimeType: "text/csv", buffer: Buffer.from(csv) }); await page.locator("#batchTable tbody tr").first().waitFor();
     const h = await page.locator("#batchTable th").evaluateAll((x) => x.map((y) => y.textContent)); return page.locator("#batchTable tbody tr").first().locator("td").nth(h.indexOf("T_EllisGreen1979 [T_C]")).innerText(); };
   const want = (feMode) => String(+(L.evaluate("T_EllisGreen1979", L.prepare({ ...S, feMode }), { P_kbar: 20, T_K: 873.15 }) - 273.15).toFixed(3));
   expect(await run()).toBe(want());
@@ -323,7 +329,7 @@ test("batch: oxides in rows, space-separated tables, merged sample names and row
 test("batch: header variants of other programs give the same result; the template has no unknown column", async ({ page }) => {
   await page.click('[data-tab="tab-batch"]');
   const status = page.locator("#batchStatus"), v = "51,5,7,16,20,1,1200";
-  const run = async (head) => { await page.setInputFiles("#csvFileInput", { name: "h.csv", mimeType: "text/csv", buffer: Buffer.from(["Sample," + head, "a," + v].join("\n")) }); await expect(status).toContainText("Ignored columns: none", { timeout: 15000 }); return page.locator("#batchTable tbody tr").first().innerText(); };
+  const run = async (head) => { await clearBatch(page); await page.setInputFiles("#csvFileInput", { name: "h.csv", mimeType: "text/csv", buffer: Buffer.from(["Sample," + head, "a," + v].join("\n")) }); await expect(status).toContainText("Ignored columns: none", { timeout: 15000 }); return page.locator("#batchTable tbody tr").first().innerText(); };
   const want = await run("Cpx_SiO2,Cpx_Al2O3,Cpx_FeOt,Cpx_MgO,Cpx_CaO,P (GPa),T_C");
   for (const h of ["SiO2 (Cpx),Al2O3 (Cpx),TFeO (Cpx),MgO (Cpx),CaO (Cpx),P [GPa],Temp (C)", "SiO2.cpx,Al2O3.cpx,FeOt.cpx,MgO.cpx,CaO.cpx,Pressure (GPa),T (oC)", "Cpx-SiO2 (mass%),Cpx-Al2O3 (mass%),Cpx-Total FeO (mass%),Cpx-MgO %,Cpx-CaO %,P_GPa,T degC"]) expect(await run(h), h).toBe(want);
   await page.setInputFiles("#csvFileInput", { name: "p.csv", mimeType: "text/csv", buffer: Buffer.from("Sample,Phase,SiO2,Al2O3,T-FeO,MgO,CaO,NiO (ppm),Total\na,Cpx,51,5,7,16,20,300,99") });
