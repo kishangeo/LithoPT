@@ -214,6 +214,7 @@ select.select-input:not([multiple]) {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a97ab' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 0.6rem center; background-size: 16px;
 }
+select.select-input { contain: paint; } /* Safari counts the hidden part of a long option as page width */
 select.select-input option { background: var(--surface); color: var(--text); }
 select[multiple].select-input { padding: 0.35rem; }
 select[multiple] option { padding: 0.35rem 0.5rem; border-radius: 5px; }

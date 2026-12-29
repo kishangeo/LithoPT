@@ -62,11 +62,14 @@ test("analytical error of single results matches Node and clears when the input 
 const clearBatch = (page) => page.evaluate(() => { document.querySelector("#batchTable").tBodies[0].textContent = ""; });
 /** Elements that make the page wider than the screen ([] when it fits); for the message of a failed test. */
 const tooWide = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth ? [] : [`page ${document.documentElement.scrollWidth}`, ...[...document.body.querySelectorAll("*")].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 1; })
-  .map((e) => `${e.tagName}#${e.id}.${e.className.baseVal ?? e.className} ${Math.round(e.getBoundingClientRect().left)}-${Math.round(e.getBoundingClientRect().right)} ${getComputedStyle(e).position}`).slice(0, 25)]);
+  .map((e) => `${e.tagName}#${e.id}.${e.className.baseVal ?? e.className} ${Math.round(e.getBoundingClientRect().left)}-${Math.round(e.getBoundingClientRect().right)} ${getComputedStyle(e).position}`).slice(0, 25), ...(() => { // the innermost element without which the page fits
+    const path = []; let at = document.body;
+    for (;;) { const c = [...at.children].find((e) => { const d = e.style.display; e.style.setProperty("display", "none", "important"); const fits = document.documentElement.scrollWidth <= innerWidth; e.style.display = d; return fits; }); if (!c) return [`from ${path.join(" > ")}`]; path.push(`${c.tagName}#${c.id}`); at = c; }
+  })()]);
 
 test("phone: result and error of an equation do not overlap and the page is not wider than the screen", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
-  for (const key of ["feTi", "basalt", "granite", "ampPlag"]) {
+  for (const key of ["feTi", "mtLiq", "basalt", "granite", "ampPlag"]) {
     await page.selectOption("#presetSelect", key); await page.click("#anErrBtn");
     const bad = await page.evaluate(() => [...document.querySelectorAll("#resultsBody tr")].filter((r) => {
       const box = (el) => { const g = document.createRange(); g.selectNodeContents(el); return g.getBoundingClientRect(); }, a = box(r.children[1]), b = box(r.children[2]);
