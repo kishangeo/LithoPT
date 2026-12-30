@@ -10,6 +10,7 @@ test.beforeEach(async ({ page }) => {
   page.errors = errors;
   await page.goto("/");
   await expect(page.locator("#versionLabel")).toContainText(L.VERSION);
+  await page.addStyleTag({ content: "html { scroll-behavior: auto !important; }" }); // on a slow machine a click can miss its button while the page still glides to it
 });
 
 for (const key of PRESETS) {
@@ -578,7 +579,7 @@ test("batch CSV: neural-network columns for rows with clinopyroxene, with or wit
   expect(page.errors).toEqual([]);
 });
 
-test("trace elements in ppm: no 100 limit; REE typed, pasted, in batch files, share link and report", async ({ page }) => {
+test("trace elements in ppm: no 100 limit; REE typed, pasted, in batch files, share link and report", async ({ page, context }) => {
   // melt Zr and Ni above 100 ppm are normal; oxides keep their 0–100 wt% limit
   await page.selectOption("#presetSelect", "granite");
   const zr = page.getByLabel("Melt (glass) Zr_ppm").or(page.locator('input[aria-label$=" Zr_ppm"]')).first(), row = (t) => page.locator("#phaseInputs, #tab-calc").locator("tbody tr").filter({ hasText: t }).first();
@@ -590,8 +591,10 @@ test("trace elements in ppm: no 100 limit; REE typed, pasted, in batch files, sh
   const liang = row("Liang et al. (2013)"), T = async () => parseFloat(await liang.locator("strong").innerText());
   expect(Math.abs(await T() - 933)).toBeLessThan(3);
   await expect(page.locator(".ree-box[open]")).toHaveCount(2);
-  const link = await page.evaluate(() => { document.querySelector('[data-tab="tab-pt"]').click(); return document.body.innerText.includes("Liang"); }); expect(link).toBe(true);
-  await page.click('[data-tab="tab-calc"]');
+  await page.click("#shareBtn"); const url = await page.inputValue("#shareStateUrl"), other = await context.newPage(); await other.goto(url);
+  await expect(other.locator("#resultsBody tr", { hasText: "Liang et al. (2013)" }).locator("strong")).toHaveText(await liang.locator("strong").innerText());
+  expect(await other.evaluate(() => { const s = window.LithoPTApp.snapshot(); return window.LithoPTReport.build({ L: LithoPT, sample: s.sample, system: s.system, cond: { P_kbar: s.P, T_C: s.T }, eqOpt: s.opt }).markdown; })).toMatch(/Trace elements, ppm[\s\S]*\| La \|[^\n]*15\.44/);
+  await other.close(); await page.keyboard.press("Escape");
   const paste = async (ph, t) => { await page.getByLabel(`Paste ${ph} analysis`).click(); await page.fill("#pasteText", t); await page.click("#pasteOk"); };
   const sample = { Opx: { La: 0.021, Ce: 0.074, Nd: 0.036, Sm: 0.012, Gd: 0.016, Y: 0.44, Yb: 0.00012 } };
   await paste("Orthopyroxene", Object.entries(sample.Opx).map((q) => q.join("\t")).join("\n"));
