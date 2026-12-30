@@ -356,6 +356,39 @@ for (const [zr, p, ref] of [[112, 10, 750], [129, 10, 758], [59, 10, 718], [60, 
   fit("T_Brey1990_Na", runs.filter((r) => r.na).map((r) => [r.T, L.EQ.T_Brey1990_Na.fn(r.s, r.P) - K]), 30, 56, src);
   fit("P_NimisTaylor2000", runs.map((r) => [r.P, L.EQ.P_NimisTaylor2000.fn(r.s, r.T + K)]), 1, 3.6, src);
   fit("P_NickelGreen1985", runs.map((r) => [r.P, L.EQ.P_NickelGreen1985.fn(r.s, r.T + K)]), 1, 3, src);
+  fit("P_Taylor1998", runs.map((r) => [r.P, L.EQ.P_Taylor1998.fn(r.s, r.T + K)]), 1.2, 3.2, src);
+}
+{ // Taylor (1998), Tables 3 and 4, eight of 28 garnet-bearing runs: P, T; opx, cpx (SiO2 TiO2 Al2O3 Cr2O3 FeO MgO CaO Na2O); garnet (SiO2 TiO2 Al2O3 Cr2O3 FeO MnO MgO CaO);
+  // his results: T(TA97), P(NG85m), P(NG85), T(BK90), P(BK90), T(KO88), T(HA84). Of all runs, two of 36 T(TA97) (T2163, T2305) and one of 28 P(NG85m) (T2305) do not follow from the printed analyses
+  const px = ["SiO2", "TiO2", "Al2O3", "Cr2O3", "FeOt", "MgO", "CaO", "Na2O"], gt = ["SiO2", "TiO2", "Al2O3", "Cr2O3", "FeOt", "MnO", "MgO", "CaO"], src = "Taylor (1998), Tables 3 and 4";
+  for (const r of table(`
+    20 1100 54.36 0.53 4.33 0.46 7.69 31.34 1.29 0 51.02 1.54 7.49 1.56 4.05 15.64 16.99 1.71 41.6 0.8 22.16 1.38 8.91 0.31 19.5 5.35 1118 21 24.7 1206 22.9 1190 1100
+    20 1175 53.4 0.69 5.94 0.75 7.28 30.75 1.19 0 50.9 1.88 7.92 1.17 4.26 16.69 15.39 1.79 41.58 1.02 22.67 1.31 8.27 0 19.94 5.2 1178 19.8 23.3 1263 21.9 1248 1154
+    25 1050 54.51 0.41 3.94 0.46 7.68 31.12 1.88 0 51.73 1.38 6.52 1.12 3.59 15.08 18.77 1.81 41.72 1.1 21.86 1.35 8.52 0 19.25 5.91 1037 20.9 24 1116 21.9 1217 1175
+    28 1075 55.39 0.35 2.78 0.34 7.86 32.35 0.93 0 52.61 1.21 5.64 1.14 3.6 16.29 17.69 1.82 41.3 1.18 22.05 1.41 9.23 0.34 18.14 6.36 1102 25.1 29 1182 27.6 1117 1072
+    28 1170 55.55 0.52 2.8 0.38 7.49 32.07 1.19 0 53.27 1.69 5.18 1.29 3.93 17.07 15.32 2.25 40.93 1.86 22.34 1.48 8.33 0 19.9 5.15 1152 29.5 36.1 1269 35.9 1201 1191
+    30 1150 55.92 0.33 2.23 0.37 7.5 32.45 1.2 0 53.95 0.99 4.82 1.17 3.68 16.86 16.02 2.52 41.55 0.8 21.79 1.94 9.19 0.27 19.45 5 1128 32.8 38.2 1234 37.8 1079 1089
+    32 1125 56.59 0.35 1.73 0.33 7.51 32.61 0.88 0 54.08 1.11 5.14 1.23 3.58 16.68 15.46 2.73 41.67 0.93 22.36 1.18 9.21 0.24 19.69 4.72 1127 35.4 42.7 1248 43 1068 1105
+    35 1100 56.93 0.26 1.42 0.3 7.46 32.91 0.72 0 54.81 0.86 4.11 1.2 3.57 16.94 16.21 2.3 41.44 1.51 22.01 1.17 8.96 0.26 19.57 5.09 1153 37 43.9 1248 44.9 1107 1132`)) {
+    const at = (k, names) => Object.fromEntries(names.map((o, i) => [o, r[k + i]])), s = { Opx: at(2, px), Cpx: at(10, px), Grt: at(18, gt) }, P = { P_kbar: r[0] }, T = { T_K: r[1] + K };
+    check(author, "T_Taylor1998", s, P, r[26], 2, src); check(author, "P_Taylor1998", s, T, r[27], 0.2, src);
+    check(independent, "P_NickelGreen1985", s, T, r[28], 0.3, src); check(independent, "T_Brey1990", s, P, r[29], 3, src); check(independent, "P_Brey1990", s, T, r[30], 0.4, src);
+    check(independent, "T_Krogh1988", s, P, r[31], 5, src); check(independent, "T_Harley1984", s, P, r[32], 5, src);
+  }
+}
+{ // Liang et al. (2013), Figs 3 and 9: REE temperatures of four xenoliths; analyses of Witt-Eickschen & O'Neill (2005), Table 3: opx, cpx (wt%), then REE and Y of opx, cpx (ppb).
+  // The same table gives T of the Ca-in-opx and two-pyroxene thermometers of Brey & Köhler (1990) at 15 kbar, in K
+  const px = ["SiO2", "TiO2", "Al2O3", "Cr2O3", "FeOt", "MnO", "MgO", "CaO", "Na2O"], el = ["La", "Ce", "Nd", "Sm", "Eu", "Gd", "Dy", "Ho", "Er", "Yb", "Lu", "Y"], we = "Witt-Eickschen & O'Neill (2005), Table 2";
+  for (const r of table(`
+    1288 1491 1508 55.82 0.08 3.79 1.19 5.08 0.12 32.77 1.76 0.1 53.55 0.15 4.33 1.63 3.11 0.1 18.77 18.68 0.72 9 50 71 33 13 45 74 19 64 97 17 531 726 2644 2411 689 227 677 595 123 363 329 48 3470
+    1244 1481 1500 54.55 0.06 4.1 1.13 5.22 0.12 32.5 1.69 0.09 52.08 0.12 4.61 1.55 3.24 0.1 18.41 18.49 0.66 2 13 21 15 9 43 99 26 98 135 24 806 219 749 854 370 164 635 862 187 546 484 73 5380
+    959 1259 1289 55.64 0.02 2.44 0.53 5.28 0.15 33.46 0.74 0.09 52.84 0.09 4.34 1.49 2.6 0.1 15.79 19.98 1.59 31 170 215 84 33 116 161 39 138 199 36 1160 22081 68519 42661 8485 2364 6271 4134 715 1850 1460 205 20180
+    933 1149 1183 55.57 0.02 3.29 0.34 5.48 0.14 34.51 0.45 0.03 53.55 0.06 3.82 0.75 2.39 0.08 16.45 22.17 0.92 21 74 36 12 6 16 51 13 65 121 26 440 15443 31703 10537 1517 436 1223 1298 286 889 883 136 8300`)) {
+    const at = (k, names, end = "", div = 1) => Object.fromEntries(names.map((o, i) => [o + end, r[k + i] / div]));
+    const s = { Opx: { ...at(3, px), ...at(21, el, "_ppm", 1000) }, Cpx: { ...at(12, px), ...at(33, el, "_ppm", 1000) } }, P = { P_kbar: 15 };
+    check(author, "T_Liang2013", s, P, r[0], 3, "Liang et al. (2013), Figs 3 and 9");
+    check(independent, "T_Brey1990_CaOpx", s, P, r[1] - K, 5, we); check(independent, "T_Brey1990", s, P, r[2] - K, 4, we);
+  }
 }
 { // Unit of ln P in Ridolfi & Renzulli (2012) eq. 2: with MPa the equation agrees with the authors' 2010 spreadsheet (T and P of its nine examples), with kbar it is about 100 °C low
   const ex = table(`

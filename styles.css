@@ -1006,3 +1006,8 @@ input.text-input[aria-invalid="true"] { border-color: var(--danger, #dc2626); bo
 @media (hover: none) { .kbd-hint { display: none; } } /* no keyboard on touch phones */
 .domain-legend { margin-top: 0.5rem; }
 @media (max-width: 640px) { .fe3-select, .fe3-ratio, .paste-btn { min-height: 32px; } .phase-inputs .link-btn, #phaseInputs .link-btn { padding: 0.4rem 0; } } /* touch targets */
+
+/* rare earth elements of the pyroxenes: closed until needed */
+.ree-box { margin-top: 0.8rem; }
+.ree-box > summary { cursor: pointer; font-size: 0.8rem; color: var(--text-2); }
+.ree-box > p { margin: 0.4rem 0 0.6rem; }

@@ -1,8 +1,8 @@
 {
  "count": {
-  "experiments": 33,
-  "independent": 39,
-  "author": 69,
+  "experiments": 31,
+  "independent": 41,
+  "author": 72,
   "printed": 15
  },
  "equations": {
@@ -81,6 +81,7 @@
   "P_Brey1990": {
    "level": "independent",
    "source": [
+    "Taylor (1998), Tables 3 and 4",
     "Thermobar 1.0.73"
    ]
   },
@@ -99,13 +100,15 @@
   "T_Brey1990": {
    "level": "independent",
    "source": [
+    "Taylor (1998), Tables 3 and 4",
+    "Witt-Eickschen & O'Neill (2005), Table 2",
     "Thermobar 1.0.73"
    ]
   },
   "T_Brey1990_CaOpx": {
-   "level": "experiments",
+   "level": "independent",
    "source": [
-    "Brey et al. (1990), experiments on natural lherzolites (n = 11, mean difference 6, RMSE 22 °C)"
+    "Witt-Eickschen & O'Neill (2005), Table 2"
    ]
   },
   "T_Nimis2010_CaOpx": {
@@ -737,6 +740,18 @@
     "printed equation"
    ]
   },
+  "T_Taylor1998": {
+   "level": "author",
+   "source": [
+    "Taylor (1998), Tables 3 and 4"
+   ]
+  },
+  "T_Liang2013": {
+   "level": "author",
+   "source": [
+    "Liang et al. (2013), Figs 3 and 9"
+   ]
+  },
   "P_Put2003": {
    "level": "author",
    "source": [
@@ -822,9 +837,15 @@
    ]
   },
   "P_NickelGreen1985": {
-   "level": "experiments",
+   "level": "independent",
    "source": [
-    "Brey et al. (1990), experiments on natural lherzolites (n = 11, mean difference −0.5, RMSE 2.3 kbar)"
+    "Taylor (1998), Tables 3 and 4"
+   ]
+  },
+  "P_Taylor1998": {
+   "level": "author",
+   "source": [
+    "Taylor (1998), Tables 3 and 4"
    ]
   },
   "H_Waters2015": {

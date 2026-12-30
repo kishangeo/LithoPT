@@ -390,6 +390,19 @@ near(L.evaluate("T_Montierth1995", L.prepare({ Liq: { SiO2: 51, TiO2: 2.2, Al2O3
     assert.strictEqual(L.limitWarning("P_NickelGreen1985", a), null);
     assert.ok(!/Put2008|Wang/.test(L.recommendModels(g, { Pmin: 0, Pmax: 80, topOnly: true }).pairs[0].P));
     assert.throws(() => L.prepare({ Grt: { SiO2: 41.9, FeO: 7.4, MgO: 20.6 } }), /FeOt/);
+    // the same pyroxenes are recognised without garnet, magmatic ones are not; Taylor (1998) run T2188 (20 kbar, 1175 °C) is recovered
+    assert.ok(/peridotite/.test(L.limitWarning("P_Put2008_eq38", b))); assert.ok(!/peridotite/.test(L.limitWarning("P_Put2008_eq38", L.prepare({ Cpx, Opx: { ...Opx, FeOt: 11.3, MgO: 30.7 } })) || ""));
+    const t = { Opx: { SiO2: 53.4, TiO2: 0.69, Al2O3: 5.94, Cr2O3: 0.75, FeOt: 7.28, MgO: 30.75, CaO: 1.19 }, Cpx: { SiO2: 50.9, TiO2: 1.88, Al2O3: 7.92, Cr2O3: 1.17, FeOt: 4.26, MgO: 16.69, CaO: 15.39, Na2O: 1.79 }, Grt: { SiO2: 41.58, TiO2: 1.02, Al2O3: 22.67, Cr2O3: 1.31, FeOt: 8.27, MgO: 19.94, CaO: 5.2 } };
+    const best = L.recommendModels(t, { Pmin: 0, Pmax: 80, topOnly: true }).pairs[0]; assert.ok(Math.abs(best.T_C - 1175) < 60 && Math.abs(best.P_kbar - 20) < 4, `${best.T} ${best.T_C}, ${best.P} ${best.P_kbar}`);
+    // REE of two pyroxenes: the unit cancels, three elements are not enough, a disturbed pattern is flagged, equal ratios to the model give no error
+    const ree = (v) => Object.fromEntries(["La", "Nd", "Sm", "Gd", "Dy", "Er", "Yb"].map((k, i) => [`${k}_ppm`, v[i]])), oR = [21, 36, 12, 16, 51, 65, 121], cR = [15443, 10537, 1517, 1223, 1298, 889, 883];
+    const two = (o, c) => L.prepare({ Opx: { SiO2: 55.57, TiO2: 0.02, Al2O3: 3.29, Cr2O3: 0.34, FeOt: 5.48, MnO: 0.14, MgO: 34.51, CaO: 0.45, Na2O: 0.03, ...ree(o) }, Cpx: { SiO2: 53.55, TiO2: 0.06, Al2O3: 3.82, Cr2O3: 0.75, FeOt: 2.39, MnO: 0.08, MgO: 16.45, CaO: 22.17, Na2O: 0.92, ...ree(c) } });
+    const good = two(oR, cR), tR = L.evaluate("T_Liang2013", good, {}); assert.ok(Math.abs(tR - 273.15 - 933) < 40, tR);
+    assert.ok(Math.abs(tR - L.evaluate("T_Liang2013", two(oR.map((x) => x / 1000), cR.map((x) => x / 1000)), {})) < 1e-6); assert.strictEqual(L.limitWarning("T_Liang2013", good), null);
+    assert.ok(Number.isNaN(L.evaluate("T_Liang2013", two(oR.slice(0, 3), cR.slice(0, 3)), {}))); assert.match(L.limitWarning("T_Liang2013", two(oR.map((x, i) => x * [30, 9, 4, 1, 0.5, 0.3, 0.1][i]), cR)), /do not define one temperature/);
+    // an equation that fails because an oxide is missing says which one
+    const at = { P_kbar: 20, T_K: 1448 };
+    assert.deepStrictEqual(L.missingOxides("T_Brey1990_Na", t, at), ["Na₂O in Opx"]); assert.strictEqual(L.missingOxides("T_Taylor1998", t, at), null);
     passed++;
   }
   { // measured errors replace the published SEE in the calculations of magmatic systems only, and both are shown

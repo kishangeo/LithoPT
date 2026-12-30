@@ -1,5 +1,5 @@
 {
- "version": "4.8.0",
+ "version": "4.9.0",
  "systems": {
   "grt_bt": {
    "name": "Garnet–biotite Fe–Mg exchange",
@@ -366,7 +366,7 @@
    "system": "grt_opx",
    "kind": "T",
    "src": "Published",
-   "see": "±35 °C",
+   "see": "±35–75 °C",
    "range": "Garnet peridotites and pyroxenites, 700–1400 °C; fitted to natural xenoliths to agree with the two-pyroxene thermometer of Taylor (1998); total Fe",
    "doi": "10.1007/s00410-009-0455-9",
    "ref": null,
@@ -378,8 +378,8 @@
    "system": "grt_opx",
    "kind": "P",
    "src": "Published",
-   "see": "±2.2 kbar",
-   "range": "Garnet peridotites, 900–1400 °C, 10–60 kbar; Opx Fe3+ taken as 0",
+   "see": "±2.2–6.5 kbar",
+   "range": "Garnet peridotites, 900–1400 °C, 10–60 kbar; Opx Fe3+ taken as 0; reads high for orthopyroxene rich in Ti (Taylor, 1998)",
    "doi": "10.1093/petrology/31.6.1353",
    "ref": null,
    "code": "(s, T) => {\n        const b = breyOpxGrt(s.Opx.cat, s.Grt.cat);\n        const KD = ((1 - b.gCa) ** 3 * b.gAl ** 2) / (b.xMFM1 * b.xMFM2 ** 2 * b.xAlTS);\n        const C1 = -8.3143 * T * ln(KD) - 5510 + 88.91 * T - 19 * T ** 1.2 + 3 * b.gCa ** 2 * 82458\n          + b.xMgM1 * b.xFeM1 * (80942 - 46.7 * T) - 3 * b.gFe * b.gCa * 17793\n          - b.gCa * b.gCr * (1.164e6 - 420.4 * T) - b.gFe * b.gCr * (-1.25e6 + 565 * T);\n        const C2 = -0.832 - 8.78e-5 * (T - 298) + 3 * b.gCa ** 2 * 3.305 - b.gCa * b.gCr * 13.45 + b.gFe * b.gCr * 10.5;\n        const C3 = 16.6e-4;\n        return (-C2 - Math.sqrt(C2 * C2 + (4 * C3 * C1) / 1000)) / (2 * C3);\n      }"
@@ -414,8 +414,8 @@
    "system": "two_px",
    "kind": "T",
    "src": "Published",
-   "see": "±15 °C",
-   "range": "Four-phase lherzolites, 900–1400 °C, 10–60 kbar",
+   "see": "±15–64 °C",
+   "range": "Four-phase lherzolites, 900–1400 °C, 10–60 kbar; reads high for clinopyroxene rich in Na (Taylor, 1998)",
    "doi": "10.1093/petrology/31.6.1353",
    "ref": null,
    "code": "(s, P) => {\n        const c = s.Cpx.cat, o = s.Opx.cat, caStar = (x) => x.Ca / (1 - x.Na);\n        const KD = (1 - caStar(c)) / (1 - caStar(o));\n        return (23664 + (24.9 + 126.3 * c.Fe / (c.Fe + c.Mg)) * P) / (13.38 + ln(KD) ** 2 + 11.59 * o.Fe / (o.Fe + o.Mg));\n      }"
@@ -426,7 +426,7 @@
    "system": "two_px",
    "kind": "T",
    "src": "Published",
-   "see": "±19 °C",
+   "see": "±19–79 °C",
    "range": "Opx coexisting with Cpx; 900–1400 °C",
    "doi": "10.1093/petrology/31.6.1353",
    "ref": null,
@@ -438,7 +438,7 @@
    "system": "two_px",
    "kind": "T",
    "src": "Published",
-   "see": "±25–45 °C",
+   "see": "±25–77 °C",
    "range": "Opx coexisting with Cpx in mantle rocks, 700–1400 °C; Brey & Köhler (1990) adjusted to the two-pyroxene thermometer of Taylor (1998)",
    "doi": "10.1007/s00410-009-0455-9",
    "ref": null,
@@ -1669,6 +1669,30 @@
    "code": "(s) => { const l = s.Liq.p, o = s.Ol.cf; return 1 / (6.529e-4 - 6.425e-4 * l.Ti - 1.049e-3 * l.Mg - 4.206e-5 * ln(l.Fe) - 4.121e-5 * ln(l.Na) + 2.047e-3 * l.Na ** 2 - 8.807e-4 * o.Si ** 2 + 2.299e-6 * o.Mg / l.Mg); }"
   },
   {
+   "id": "T_Taylor1998",
+   "name": "Taylor (1998) two-pyroxene (TA97)",
+   "system": "two_px",
+   "kind": "T",
+   "src": "Published",
+   "see": "±27–54 °C",
+   "range": "Fertile and normal lherzolite, websterite and pyroxenite of the mantle; experiments at 900–1400 °C, 10–60 kbar",
+   "doi": "10.1127/njma/172/1998/381",
+   "ref": null,
+   "code": "(s, P) => { const c = s.Cpx.cat; return (24787 + 678 * P / 10) / (15.67 + 14.37 * c.Ti + 3.69 * c.Fe - 3.25 * (c.Al + c.Cr - c.Na) + ln(aEnTA(c) / aEnTA(s.Opx.cat)) ** 2); }"
+  },
+  {
+   "id": "T_Liang2013",
+   "name": "Liang et al. (2013) REE-in-two-pyroxene",
+   "system": "two_px",
+   "kind": "T",
+   "src": "Published",
+   "see": "±50 °C",
+   "range": "Peridotites and mafic rocks with pyroxene Mg# > 0.70; needs REE of both pyroxenes. In slowly cooled rocks it records an earlier, higher temperature than major elements",
+   "doi": "10.1016/j.gca.2012.10.035",
+   "ref": null,
+   "code": "(s) => { const f = reeTwoPyroxene(s); return f ? f.T_K : NaN; }"
+  },
+  {
    "id": "P_Put2003",
    "name": "Putirka et al. (2003) model A",
    "system": "cpx_liq",
@@ -1818,7 +1842,7 @@
    "system": "cpx_only",
    "kind": "P",
    "src": "Published",
-   "see": "±2.3 kbar",
+   "see": "±2.3–4.8 kbar",
    "range": "Cr-diopside (> 0.5 wt% Cr2O3) coexisting with garnet in peridotite; 850–1500 °C, 0–60 kbar; underestimates P for Cr-poor or low-Ca-Na cpx",
    "doi": "10.1007/s004100000156",
    "ref": null,
@@ -1830,7 +1854,7 @@
    "system": "cpx_only",
    "kind": "T",
    "src": "Published",
-   "see": "±30 °C",
+   "see": "±30–35 °C",
    "range": "Cr-diopside (> 0.5 wt% Cr2O3) coexisting with garnet in peridotite; 850–1500 °C, 0–60 kbar",
    "doi": "10.1007/s004100000156",
    "ref": null,
@@ -1842,11 +1866,23 @@
    "system": "grt_opx",
    "kind": "P",
    "src": "Published",
-   "see": "±1.6 kbar",
-   "range": "Garnet lherzolite (Cr-bearing systems); calibrated 900–1500 °C, 16–75 kbar",
+   "see": "±1.6–6.3 kbar",
+   "range": "Garnet lherzolite (Cr-bearing systems); calibrated 900–1500 °C, 16–75 kbar; reads high for orthopyroxene rich in Ti (Taylor, 1998)",
    "doi": "10.1016/0012-821X(85)90043-3",
    "ref": null,
-   "code": "(s, T) => { const o = s.Opx.cat, g = s.Grt.cat, gx = g.Ca + g.Mg + g.Fe + g.Mn;\n      const al = (o.Al - o.Cr - 2 * o.Ti + o.Na) / 2, m1 = 1 - al - o.Cr - o.Ti, m2 = 1 - o.Ca - o.Na - o.Mn, mg = o.Mg / (o.Mg + o.Fe);\n      const xCa = g.Ca / gx, xFe = g.Fe / gx, xAl = g.Al / (g.Al + g.Cr), xCr = g.Cr / (g.Al + g.Cr), mgM1 = mg * m1, feM1 = (1 - mg) * m1;\n      const KD = ((1 - xCa) ** 3 * xAl ** 2) / (m1 * m2 ** 2 * al);\n      return (-1.987 * T * ln(KD) - 9000 * xCa ** 2 - 3400 * (2 * xCr ** 2 - mgM1 * o.Cr) - xCa * xCr * (90853 - 52.1 * T) - 7590 * xFe * xCa + 5157 * mgM1 * feM1 + 6047 - 3.23 * T)\n        / -(183.3 + 178.98 * al * (1 - al)); }"
+   "code": "(s, T) => nickelGreen(s, T, -2)"
+  },
+  {
+   "id": "P_Taylor1998",
+   "name": "Nickel & Green (1985), modified by Taylor (1998)",
+   "system": "grt_opx",
+   "kind": "P",
+   "src": "Published",
+   "see": "±2.3–3 kbar",
+   "range": "Fertile lherzolite, websterite and garnet pyroxenite of the mantle (orthopyroxene with Ti); also normal garnet lherzolite",
+   "doi": "10.1127/njma/172/1998/381",
+   "ref": null,
+   "code": "(s, T) => nickelGreen(s, T, 1)"
   },
   {
    "id": "H_Waters2015",

@@ -1,5 +1,5 @@
 /**
- * LithoPT interpretation report v4.8.0
+ * LithoPT interpretation report v4.9.0
  * Author: Kishan Tiwari <kishantiwari@iitkgp.ac.in>
  *
  * DOM-free: builds a Markdown report from a calculation (and converts that Markdown to HTML for the
@@ -89,6 +89,8 @@
       if (fmTxt.length) out.push(`**Fe³⁺ treatment (non-default):** ${fmTxt.join("; ")}. The Fe³⁺ share is removed from FeO before the components are computed; equations calibrated on total Fe are then applied outside their own convention, so read this as a sensitivity test.`);
       out.push("Oxides in wt%; total iron as FeOt.", table(["Oxide"].concat(minerals), oxides.filter((o) => minerals.some((p) => +sample[p][o] > 0)).map((o) => [o].concat(minerals.map((p) => (sample[p][o] > 0 ? f(+sample[p][o], 2) : "—"))))
         .concat([["**Total**"].concat(minerals.map((p) => `**${f(tot(p), 2)}**`))])));
+      const ppm = [...new Set(minerals.flatMap((p) => Object.keys(sample[p]).filter((k) => /_ppm$/.test(k) && sample[p][k] > 0)))];
+      if (ppm.length) out.push("Trace elements, ppm.", table(["Element"].concat(minerals), ppm.map((k) => [k.replace("_ppm", "")].concat(minerals.map((p) => (sample[p][k] > 0 ? String(+(+sample[p][k]).toPrecision(4)) : "—"))))));
       const withBasis = minerals.filter((p) => BASIS_NAME[p]), sf = {}, flags = [];
       for (const p of withBasis) { try { sf[p] = L.structuralFormula(BASIS_NAME[p], sample[p]); } catch (e) { /* empty analysis */ } }
       const keys = ["Si", "Ti", "Al", "Cr", "Fe3", "Fe2", "Mn", "Mg", "Ca", "Na", "K"], cols = withBasis.filter((p) => sf[p]);

@@ -10,7 +10,7 @@ Browser-based thermobarometry with source-verified equations, calibration-domain
 
 LithoPT is an open-source thermobarometry program that runs entirely in the web browser. It takes oxide analyses (wt%) of coexisting phases and computes:
 
-- temperatures, pressures, melt water contents and oxygen fugacity from 156 published equations in 22 equilibrium systems: mineral–mineral exchange and net-transfer equilibria (garnet–biotite, garnet–pyroxene, GASP, two-pyroxene, olivine–spinel, magnetite–ilmenite), mineral–melt and melt-only equations (clinopyroxene, orthopyroxene, olivine, amphibole, plagioclase, alkali feldspar), amphibole and amphibole–plagioclase thermobarometers, two-feldspar, trace-element and Ni-in-garnet thermometers;
+- temperatures, pressures, melt water contents and oxygen fugacity from 159 published equations in 22 equilibrium systems: mineral–mineral exchange and net-transfer equilibria (garnet–biotite, garnet–pyroxene, GASP, two-pyroxene, olivine–spinel, magnetite–ilmenite), mineral–melt and melt-only equations (clinopyroxene, orthopyroxene, olivine, amphibole, plagioclase, alkali feldspar), amphibole and amphibole–plagioclase thermobarometers, two-feldspar, trace-element and Ni-in-garnet thermometers;
 - Fe–Mg equilibrium tests for mineral–melt pairs and a calibration-domain check that flags analyses unlike an equation's calibration data;
 - intersections of any compatible thermometer–barometer pair;
 - model-choice uncertainty from all compatible thermometer × barometer pairs;
@@ -53,6 +53,17 @@ The calibration-domain check (shrinkage Mahalanobis D² of an analysis from an e
 4. Open *P–T & Monte Carlo*, pick one thermometer and one barometer, and press *Solve P–T* for the intersection and its correlated uncertainty. *Run model ensemble* solves all compatible pairs.
 5. *Share* gives a link that reproduces the calculation exactly, and the list of papers to cite.
 6. *Interpretation report* (below the results in either tab) explains the result in words and downloads it as Markdown or prints it to PDF.
+
+### New in 4.9.0
+
+- **Mantle rocks, two new equations** of Taylor ([1998](https://doi.org/10.1127/njma/172/1998/381)), made for fertile lherzolite, websterite and pyroxenite: a two-pyroxene thermometer and his version of the Nickel & Green (1985) garnet–orthopyroxene barometer. LithoPT reproduces 34 of his 36 printed temperatures within 3 °C and 27 of his 28 printed pressures within 0.3 kbar; the other values do not follow from the printed analyses.
+- **Rare earth elements of two pyroxenes** (Liang et al., [2013](https://doi.org/10.1016/j.gca.2012.10.035)): a thermometer that uses REE and Y instead of major elements, with the robust fit of the paper, which leaves out disturbed elements. It reproduces the four xenolith temperatures given in the paper within 3 °C. The REE fields open below each pyroxene, can be pasted, and are read from batch files (`Opx_La_ppm`); a new example (spinel lherzolite DW210) shows them. A message appears when the elements do not define one temperature.
+- **Fixed: trace elements above 100 ppm** were rejected when typed or read from a batch file, because the 0–100 wt% limit of oxides was applied to them. Zircon saturation temperatures and Ni-in-olivine temperatures could therefore not be calculated for melts with more than 100 ppm Zr or Ni, unless an example or a saved file was loaded. No wrong value was shown.
+- **Fixed: pasted values** keep all their digits (they were rounded to four decimals).
+- **Better first choice for mantle rocks**: on 37 experiments with garnet (Taylor, 1998; [Brey et al., 1990](https://doi.org/10.1093/petrology/31.6.1313)) the pair the app recommends is now within 41 °C and 3.2 kbar (RMSE; before 86 °C and 8.4 kbar), and with the two pyroxenes alone, on 47 experiments, within 38 °C and 4.9 kbar (before 101 °C and 8.0 kbar). Some of these runs were used to calibrate the equations, so errors for natural rocks can be larger.
+- **Errors of mantle equations** now include the misfit on these experiments. For example, the two-pyroxene thermometer of Brey & Köhler (1990) reads about 80 °C too high on Taylor's Na-rich pyroxenes. Results of the older equations do not change; their uncertainties are larger.
+- **Peridotite without garnet**: pyroxene equations made for magmas are now also marked as outside their limits when only two pyroxenes are entered and both look like those of peridotite (orthopyroxene Mg# above 0.87 and clinopyroxene Cr₂O₃ above 0.5 wt%). There they give pressures 12–23 kbar too low and temperatures 140 °C or more too high.
+- **Clearer message**: when an equation has no result because an oxide is zero or missing, the Calculator names it (for example Na₂O in Opx).
 
 ### New in 4.8.0
 
@@ -257,7 +268,7 @@ Headers with other units (`P (GPa)`, `T_K`) are converted. Iron can be `FeOt`, `
 
 ## Citing
 
-> Tiwari, K. (2026). LithoPT: browser-based thermobarometry with calibration-domain diagnostics and model-choice uncertainty (Version v4.8.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24341232
+> Tiwari, K. (2026). LithoPT: browser-based thermobarometry with calibration-domain diagnostics and model-choice uncertainty (Version v4.9.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24341232
 
 Cite LithoPT **and** the original publication of every equation you use. The *Equations & references* tab lists each one with its DOI, and the Share dialog builds the citation list for your calculation.
 

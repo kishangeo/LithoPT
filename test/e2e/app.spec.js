@@ -2,7 +2,7 @@
 const { test, expect } = require("@playwright/test");
 const L = require("../../lithopt-core.js");
 
-const PRESETS = ["pelite", "lherzolite", "eclogite", "spinel", "chondrite", "basalt", "phonolite", "amphibole", "mantleGrt", "granite", "zircon", "olNi", "ampLiq", "ampPlag", "feTi", "mtLiq"];
+const PRESETS = ["pelite", "lherzolite", "reeLherzolite", "eclogite", "spinel", "chondrite", "basalt", "phonolite", "amphibole", "mantleGrt", "granite", "zircon", "olNi", "ampLiq", "ampPlag", "feTi", "mtLiq"];
 
 test.beforeEach(async ({ page }) => {
   const errors = [];
@@ -179,7 +179,7 @@ test("ensemble: disagreeing barometers raise a warning and can be left out", asy
   await expect(page.locator(".ens-warning").first()).toContainText("barometers do not agree");
   for (const n of ["Beyer et al. (2015)", "Putirka (2008) eq. 29c", "Putirka (2008) eq. 32a", "Putirka (2008) eq. 38", "Putirka (2008) eq. 39", "Wang et al. (2021) eq. 1"]) await page.locator(".ens-detail").first().getByRole("checkbox", { name: `Use ${n}` }).uncheck();
   await page.click("#runEnsBtn");
-  await expect(page.locator(".ens-detail").first().locator("summary")).toHaveText("Barometers used (3)");
+  await expect(page.locator(".ens-detail").first().locator("summary")).toHaveText("Barometers used (4)");
   await expect(page.locator(".ens-detail").first()).toContainText("left out");
   expect(page.errors).toEqual([]);
 });
@@ -575,5 +575,36 @@ test("batch CSV: neural-network columns for rows with clinopyroxene, with or wit
   await expect(page.locator("#batchTable tbody")).toContainText("have the same analysis");
   await page.locator("#batchTable .link-btn").first().click();
   await expect(page.locator("#calcErrors")).toContainText("same analysis");
+  expect(page.errors).toEqual([]);
+});
+
+test("trace elements in ppm: no 100 limit; REE typed, pasted, in batch files, share link and report", async ({ page }) => {
+  // melt Zr and Ni above 100 ppm are normal; oxides keep their 0–100 wt% limit
+  await page.selectOption("#presetSelect", "granite");
+  const zr = page.getByLabel("Melt (glass) Zr_ppm").or(page.locator('input[aria-label$=" Zr_ppm"]')).first(), row = (t) => page.locator("#phaseInputs, #tab-calc").locator("tbody tr").filter({ hasText: t }).first();
+  await zr.fill("151"); await expect(zr).toHaveAttribute("aria-invalid", "false");
+  await expect(row("Watson & Harrison (1983)")).toContainText("°C");
+  const si = page.locator('input[aria-label$=" SiO2"]').first(); await si.fill("172"); await expect(si).toHaveAttribute("aria-invalid", "true");
+  // REE: the example gives the temperature of the paper (933 ± 18 °C), three elements give a message
+  await page.selectOption("#presetSelect", "reeLherzolite");
+  const liang = row("Liang et al. (2013)"), T = async () => parseFloat(await liang.locator("strong").innerText());
+  expect(Math.abs(await T() - 933)).toBeLessThan(3);
+  await expect(page.locator(".ree-box[open]")).toHaveCount(2);
+  const link = await page.evaluate(() => { document.querySelector('[data-tab="tab-pt"]').click(); return document.body.innerText.includes("Liang"); }); expect(link).toBe(true);
+  await page.click('[data-tab="tab-calc"]');
+  const paste = async (ph, t) => { await page.getByLabel(`Paste ${ph} analysis`).click(); await page.fill("#pasteText", t); await page.click("#pasteOk"); };
+  const sample = { Opx: { La: 0.021, Ce: 0.074, Nd: 0.036, Sm: 0.012, Gd: 0.016, Y: 0.44, Yb: 0.00012 } };
+  await paste("Orthopyroxene", Object.entries(sample.Opx).map((q) => q.join("\t")).join("\n"));
+  await expect(page.locator('input[aria-label="Orthopyroxene Yb_ppm"]')).toHaveValue("0.00012");
+  await expect(page.locator('input[aria-label="Orthopyroxene Y_ppm"]')).toHaveValue("0.44");
+  await paste("Orthopyroxene", "SiO2\tMgO\tX\tY\n55.1\t34\t1200\t3400"); // stage coordinates are not yttrium
+  await expect(page.locator('input[aria-label="Orthopyroxene Y_ppm"]')).toHaveValue("0.44");
+  for (const k of ["La", "Ce", "Nd", "Sm", "Eu", "Gd", "Dy", "Ho", "Er"]) await page.locator(`input[aria-label="Orthopyroxene ${k}_ppm"]`).fill("");
+  await expect(liang).toContainText("needs at least four rare earth elements");
+  // batch file: header "La (ppm)" style, Zr above 100 ppm
+  await page.click('[data-tab="tab-batch"]');
+  await page.setInputFiles("#csvFileInput", { name: "z.csv", mimeType: "text/csv", buffer: Buffer.from("Sample,P_kbar,T_C,Liq_SiO2,Liq_Al2O3,Liq_FeOt,Liq_CaO,Liq_Na2O,Liq_K2O,Liq Zr (ppm)\ng,2,800,74,14,2,1.5,3.8,4.2,250") });
+  await expect(page.locator("#batchTable tbody")).toContainText("g"); await expect(page.locator("#batchTable tbody")).not.toContainText("ignored");
+  await expect(page.locator("#batchTable thead")).toContainText("Watson");
   expect(page.errors).toEqual([]);
 });

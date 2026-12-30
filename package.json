@@ -1,7 +1,7 @@
 {
   "name": "lithopt",
-  "version": "4.8.0",
-  "description": "Browser-based thermobarometry: 156 source-verified equations, coupled P–T solutions and Monte Carlo uncertainty",
+  "version": "4.9.0",
+  "description": "Browser-based thermobarometry: 159 source-verified equations, coupled P–T solutions and Monte Carlo uncertainty",
   "keywords": ["thermobarometry", "geothermometry", "geobarometry", "petrology", "mineralogy", "geochemistry", "pressure-temperature", "monte-carlo", "electron-microprobe"],
   "homepage": "https://lithopt.vercel.app",
   "license": "MIT",

@@ -1,5 +1,5 @@
 /**
- * LithoPT core engine v4.8.0
+ * LithoPT core engine v4.9.0
  * Author: Kishan Tiwari <kishantiwari@iitkgp.ac.in>
  *
  * Pure, DOM-free calculation library: stoichiometry, mineral components, thermobarometric
@@ -19,7 +19,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const VERSION = "4.8.0";
+  const VERSION = "4.9.0";
   const R = 8.314462618; // J mol⁻¹ K⁻¹ (CODATA 2018)
   const ln = Math.log, log10 = Math.log10;
 
@@ -484,12 +484,12 @@
     { id: "T_Harley1984", system: "grt_opx", kind: "T", src: PUB, name: "Harley (1984)", doi: "10.1007/BF01187140", see: "±60–93 °C",
       range: "800–1200 °C, 5–30 kbar (FMAS–CFMAS). Error: the author's value, then RMSE on 137 peridotite experiments compiled by Sudholz et al. (2022)",
       fn: (s, P) => { const K = (s.Grt.XAlm / s.Grt.XPrp) / (s.Opx.cat.Fe / s.Opx.cat.Mg); return (3740 + 1400 * s.Grt.XCa_FMC + 22.86 * P) / (1.987 * ln(K) + 1.96) + 0.15; } },
-    { id: "T_Nimis2010_GrtOpx", system: "grt_opx", kind: "T", src: PUB, name: "Nimis & Grütter (2010) (T_NG09)", doi: "10.1007/s00410-009-0455-9", see: "±35 °C",
+    { id: "T_Nimis2010_GrtOpx", system: "grt_opx", kind: "T", src: PUB, name: "Nimis & Grütter (2010) (T_NG09)", doi: "10.1007/s00410-009-0455-9", see: "±35–75 °C",
       range: "Garnet peridotites and pyroxenites, 700–1400 °C; fitted to natural xenoliths to agree with the two-pyroxene thermometer of Taylor (1998); total Fe",
       limit: (s) => { const g = s.Grt.cat; return outOf([["garnet X(Ca) + X(Mn)", (g.Ca + g.Mn) / (g.Ca + g.Fe + g.Mg + g.Mn), 0.08, 0.21]]); },
       fn: (s, P) => { const g = s.Grt.cat, o = s.Opx.cat; return (1215 + 17.4 * P + 1495 * (g.Ca + g.Mn) / (g.Ca + g.Fe + g.Mg + g.Mn)) / (ln(g.Fe * o.Mg / (g.Mg * o.Fe)) + 0.732); } },
-    { id: "P_Brey1990", system: "grt_opx", kind: "P", src: PUB, name: "Brey & Köhler (1990) Al-in-Opx (P_BKN)", doi: "10.1093/petrology/31.6.1353", see: "±2.2 kbar",
-      range: "Garnet peridotites, 900–1400 °C, 10–60 kbar; Opx Fe3+ taken as 0",
+    { id: "P_Brey1990", system: "grt_opx", kind: "P", src: PUB, name: "Brey & Köhler (1990) Al-in-Opx (P_BKN)", doi: "10.1093/petrology/31.6.1353", see: "±2.2–6.5 kbar",
+      range: "Garnet peridotites, 900–1400 °C, 10–60 kbar; Opx Fe3+ taken as 0; reads high for orthopyroxene rich in Ti (Taylor, 1998)",
       // Table 3: P = [−C2 − √(C2² + 4·C3·C1/1000)] / (2·C3), R = 8.3143 J/(K mol)
       fn: (s, T) => {
         const b = breyOpxGrt(s.Opx.cat, s.Grt.cat);
@@ -511,8 +511,8 @@
       fn: (s, T, opt = {}) => gaspP(s, T, opt, (t) => -0.0009648 * t * t + 120.67 * t - 130, 5.154) },
 
     // ---- Two pyroxenes (Brey & Köhler, 1990) ----------------------------------------------
-    { id: "T_Brey1990", system: "two_px", kind: "T", src: PUB, name: "Brey & Köhler (1990) two-pyroxene (T_BKN)", doi: "10.1093/petrology/31.6.1353", see: "±15 °C",
-      range: "Four-phase lherzolites, 900–1400 °C, 10–60 kbar",
+    { id: "T_Brey1990", system: "two_px", kind: "T", src: PUB, name: "Brey & Köhler (1990) two-pyroxene (T_BKN)", doi: "10.1093/petrology/31.6.1353", see: "±15–64 °C",
+      range: "Four-phase lherzolites, 900–1400 °C, 10–60 kbar; reads high for clinopyroxene rich in Na (Taylor, 1998)",
       // eq. (9): T = [23 664 + (24.9 + 126.3 X_Fe^cpx)P] / [13.38 + (ln K_D*)² + 11.59 X_Fe^opx];
       // eqs (7)–(8): Ca* = Ca/(1 − Na), K_D* = (1 − Ca*)cpx/(1 − Ca*)opx; X_Fe = Fe/(Fe + Mg)
       fn: (s, P) => {
@@ -520,9 +520,9 @@
         const KD = (1 - caStar(c)) / (1 - caStar(o));
         return (23664 + (24.9 + 126.3 * c.Fe / (c.Fe + c.Mg)) * P) / (13.38 + ln(KD) ** 2 + 11.59 * o.Fe / (o.Fe + o.Mg));
       } },
-    { id: "T_Brey1990_CaOpx", system: "two_px", kind: "T", src: PUB, name: "Brey & Köhler (1990) Ca-in-Opx", doi: "10.1093/petrology/31.6.1353", see: "±19 °C",
+    { id: "T_Brey1990_CaOpx", system: "two_px", kind: "T", src: PUB, name: "Brey & Köhler (1990) Ca-in-Opx", doi: "10.1093/petrology/31.6.1353", see: "±19–79 °C",
       range: "Opx coexisting with Cpx; 900–1400 °C", fn: (s, P) => (6425 + 26.4 * P) / (-ln(s.Opx.cat.Ca) + 1.843) },
-    { id: "T_Nimis2010_CaOpx", system: "two_px", kind: "T", src: PUB, name: "Ca-in-Opx, corrected by Nimis & Grütter (2010)", doi: "10.1007/s00410-009-0455-9", see: "±25–45 °C",
+    { id: "T_Nimis2010_CaOpx", system: "two_px", kind: "T", src: PUB, name: "Ca-in-Opx, corrected by Nimis & Grütter (2010)", doi: "10.1007/s00410-009-0455-9", see: "±25–77 °C",
       range: "Opx coexisting with Cpx in mantle rocks, 700–1400 °C; Brey & Köhler (1990) adjusted to the two-pyroxene thermometer of Taylor (1998)", fn: (s, P) => { const t = (6425 + 26.4 * P) / (1.843 - ln(s.Opx.cat.Ca)) - 273.15; return -628.7 + 2.069 * t - 4.53e-4 * t * t + 273.15; } },
     { id: "T_Brey1990_Na", system: "two_px", kind: "T", src: PUB, name: "Brey & Köhler (1990) Na partitioning", doi: "10.1093/petrology/31.6.1353", see: "±56 °C",
       range: "Natural lherzolites; D_Na = Na(opx)/Na(cpx); ±56 °C is the agreement with T_BKN (eq. 11)", fn: (s, P) => (35000 + 61.5 * P) / (ln(s.Opx.cat.Na / s.Cpx.cat.Na) ** 2 + 19.8) },
@@ -929,10 +929,55 @@
     lp("T_Lessel2015_eq5", "ol_liq", "T", 5, "±38–48 °C", "P-independent", (s) => { const l = s.Liq.p, o = s.Ol.cf; return 1 / (6.529e-4 - 6.425e-4 * l.Ti - 1.049e-3 * l.Mg - 4.206e-5 * ln(l.Fe) - 4.121e-5 * ln(l.Na) + 2.047e-3 * l.Na ** 2 - 8.807e-4 * o.Si ** 2 + 2.299e-6 * o.Mg / l.Mg); });
   }
 
-  // ---- Limits of the two-pyroxene equations: Mg# as stated by Putirka (2008), P of the experiments of Brey & Köhler (1990) ----
+  // ---- Limits of the two-pyroxene equations: Mg# as stated by Putirka (2008), P of the experiments of Brey & Köhler (1990);
+  //      Taylor (1998) has the same Mg# limit here because its error on 75 experiments below it is about 135 °C ----
+  // ---- Taylor (1998) TA97: cations per 6 O, total Fe as Fe2+; Al(IV) and Al(VI) from charge balance; P in GPa ----
+  const aEnTA = (c) => (1 - c.Ca - c.Na) * (1 - (c.Al / 2 - c.Cr / 2 - c.Ti + c.Na / 2) - c.Cr - c.Ti) * (1 - (c.Al / 2 + c.Cr / 2 + c.Ti - c.Na / 2) / 2) ** 2;
+  add("T_Taylor1998", "two_px", "T", "Taylor (1998) two-pyroxene (TA97)", "10.1127/njma/172/1998/381", "±27–54 °C", "Fertile and normal lherzolite, websterite and pyroxenite of the mantle; experiments at 900–1400 °C, 10–60 kbar",
+    (s, P) => { const c = s.Cpx.cat; return (24787 + 678 * P / 10) / (15.67 + 14.37 * c.Ti + 3.69 * c.Fe - 3.25 * (c.Al + c.Cr - c.Na) + ln(aEnTA(c) / aEnTA(s.Opx.cat)) ** 2); });
+  // ---- Liang et al. (2013) REE-in-two-pyroxene: lattice-strain partitioning (eqs 3–8, Table 1), cations per 6 O; radii of Shannon (1976), 8-fold, Å.
+  //      T is the slope of a line through the origin, by the robust fit of their Appendix A (bisquare, constant 2, MATLAB robustfit). Only opx/cpx ratios count, so any unit common to both will do ----
+  const REE_RADIUS = { La: 1.16, Ce: 1.143, Pr: 1.126, Nd: 1.109, Sm: 1.079, Eu: 1.066, Gd: 1.053, Tb: 1.04, Dy: 1.027, Y: 1.019, Ho: 1.015, Er: 1.004, Tm: 0.994, Yb: 0.985, Lu: 0.977 };
+  const REE_FIELDS = Object.keys(REE_RADIUS).map((k) => `${k}_ppm`);
+  function reeStrain(c, a, radius) { // → ln D = A + B/T of one pyroxene; Fe and Mg taken as equally distributed over M1 and M2
+    const AlT = Math.max(0, 2 - c.Si), AlM1 = Math.max(0, c.Al - AlT), MgM2 = Math.max(0, 1 - c.Ca - c.Na - c.Mn) * c.Mg / (c.Mg + c.Fe);
+    const r0 = a[6] + a[7] * AlM1 + a[8] * MgM2 + a[9] * c.Ca, E = a[10] + a[11] * r0 + a[12] * c.Ca, d = r0 - radius;
+    return [a[0] + a[1] * AlT + a[2] * MgM2 + a[3] * c.Ca, (a[5] - 4 * Math.PI * 602.214076 * E * ((r0 / 2) * d ** 2 - d ** 3 / 3)) / 8.314462618]; // E in GPa, r in Å: N_A·1e9·1e-30 = 602.2
+  }
+  const REE_CPX = [-7.14, 4.37, 1.98, 0, -0.91, 7.19e4, 1.066, -0.104, -0.212, 0, -2e3, 2.27e3, 0], REE_OPX = [-5.37, 3.54, 0, 3.56, 0, 3.87e4, 0.69, 0, 0.23, 0.43, -1.37e3, 1.85e3, -0.53e3];
+  const median = (a) => { const s = a.slice().sort((x, y) => x - y), n = s.length; return n % 2 ? s[n >> 1] : (s[n / 2 - 1] + s[n / 2]) / 2; };
+  /** → { T_K, se (1σ of the slope), used, left (elements with no weight) }, or null with fewer than four elements measured in both pyroxenes. */
+  function reeTwoPyroxene(s) {
+    const pts = [];
+    for (const k in REE_RADIUS) {
+      const o = num(s.raw.Opx[`${k}_ppm`]), c = num(s.raw.Cpx[`${k}_ppm`]);
+      if (!(o > 0 && c > 0)) continue;
+      const a = reeStrain(s.Opx.cat, REE_OPX, REE_RADIUS[k]), b = reeStrain(s.Cpx.cat, REE_CPX, REE_RADIUS[k]);
+      pts.push({ k, x: ln(o / c) - a[0] + b[0], y: a[1] - b[1], w: 1 });
+    }
+    if (pts.length < 4) return null;
+    const sxx = pts.reduce((q, p) => q + p.x ** 2, 0); let T = 0;
+    for (let i = 0; i < 50; i++) {
+      const t = pts.reduce((q, p) => q + p.w * p.x * p.y, 0) / pts.reduce((q, p) => q + p.w * p.x ** 2, 0);
+      if (Math.abs(t - T) < 1e-6) break;
+      T = t;
+      const r = pts.map((p) => (p.y - T * p.x) / Math.sqrt(1 - Math.min(0.9999, p.x ** 2 / sxx))), lim = 2 * median(r.map(Math.abs)) / 0.6745 || 1e-9;
+      pts.forEach((p, j) => { p.w = Math.max(0, 1 - (r[j] / lim) ** 2) ** 2; });
+    }
+    const kept = pts.filter((p) => p.w > 0), sum = (f) => kept.reduce((q, p) => q + p.w * f(p), 0);
+    return { T_K: T, se: Math.sqrt(sum((p) => (p.y - T * p.x) ** 2) / Math.max(1, kept.length - 1) / sum((p) => p.x ** 2)), used: kept.map((p) => p.k), left: pts.filter((p) => !(p.w > 0)).map((p) => p.k) };
+  }
+  add("T_Liang2013", "two_px", "T", "Liang et al. (2013) REE-in-two-pyroxene", "10.1016/j.gca.2012.10.035", "±50 °C", "Peridotites and mafic rocks with pyroxene Mg# > 0.70; needs REE of both pyroxenes. In slowly cooled rocks it records an earlier, higher temperature than major elements",
+    (s) => { const f = reeTwoPyroxene(s); return f ? f.T_K : NaN; });
   for (const e of EQUATIONS) {
-    if (/^[TP]_Put2008_eq3[789]$/.test(e.id)) e.limit = (s) => outOf([["clinopyroxene Mg#", s.Cpx.cat.Mg / (s.Cpx.cat.Mg + s.Cpx.cat.Fe), 0.75, Infinity]]);
-    if (e.system === "two_px" && /^T_(Brey1990|Nimis2010)/.test(e.id)) e.prange = [10, 60];
+    if (e.id === "T_Taylor1998" || /^[TP]_Put2008_eq3[789]$/.test(e.id)) e.limit = (s) => outOf([["clinopyroxene Mg#", s.Cpx.cat.Mg / (s.Cpx.cat.Mg + s.Cpx.cat.Fe), 0.75, Infinity]]);
+    // the 20 xenolith analyses used as checks have a fit error of 3–12 °C and at least 7 elements used; 71 % of pyroxenes paired from different xenoliths exceed these limits
+    if (e.id === "T_Liang2013") e.limit = (s) => {
+      const f = reeTwoPyroxene(s), mg = (c) => c.Mg / (c.Mg + c.Fe);
+      if (f && (f.used.length < 6 || f.se > 15)) return `the REE do not define one temperature (${f.used.length} elements used, fit error ${f.se.toFixed(0)} °C): the pyroxenes may not be in equilibrium, or the low concentrations in orthopyroxene are inaccurate`;
+      return outOf([["orthopyroxene Mg#", mg(s.Opx.cat), 0.7, Infinity], ["clinopyroxene Mg#", mg(s.Cpx.cat), 0.7, Infinity]]);
+    };
+    if (e.system === "two_px" && /^T_(Brey1990|Nimis2010|Taylor1998)/.test(e.id)) e.prange = [10, 60];
   }
 
   // ---- Clinopyroxene–liquid and clinopyroxene-only ----
@@ -997,9 +1042,9 @@
   //      Na term; the numbered equations, calibrated on K-free clinopyroxene, are used. ----
   const NT00 = "10.1007/s004100000156", NT_RANGE = "Cr-diopside (> 0.5 wt% Cr2O3) coexisting with garnet in peridotite; 850–1500 °C, 0–60 kbar";
   const aEnNT = (c) => (1 - c.Ca - c.Na) * (1 - 0.5 * (c.Al + c.Cr + c.Na));
-  add("P_NimisTaylor2000", "cpx_only", "P", "Nimis & Taylor (2000) Cr-in-Cpx", NT00, "±2.3 kbar", NT_RANGE + "; underestimates P for Cr-poor or low-Ca-Na cpx",
+  add("P_NimisTaylor2000", "cpx_only", "P", "Nimis & Taylor (2000) Cr-in-Cpx", NT00, "±2.3–4.8 kbar", NT_RANGE + "; underestimates P for Cr-poor or low-Ca-Na cpx",
     (s, T) => { const c = s.Cpx.cat, crn = c.Cr / (c.Cr + c.Al), a = c.Cr - 0.81 * crn * c.Na; return -T / 126.9 * ln(pos(a)) + 15.483 * ln(crn / T) + T / 71.38 + 107.8; });
-  add("T_NimisTaylor2000", "cpx_only", "T", "Nimis & Taylor (2000) enstatite-in-Cpx", NT00, "±30 °C", NT_RANGE,
+  add("T_NimisTaylor2000", "cpx_only", "T", "Nimis & Taylor (2000) enstatite-in-Cpx", NT00, "±30–35 °C", NT_RANGE,
     (s, P) => { const c = s.Cpx.cat; return (23166 + 39.28 * P) / (13.25 + 15.35 * c.Ti + 4.50 * c.Fe - 1.55 * (c.Al + c.Cr - c.Na) + ln(aEnNT(c)) ** 2); });
   // limits stated by the sources of the clinopyroxene-only equations
   const setLimit = (ids, fn) => ids.forEach((id) => { EQUATIONS.find((e) => e.id === id).limit = fn; });
@@ -1008,13 +1053,16 @@
   setLimit(["P_Wang2021_eq1", "T_Wang2021_eq2"], (s) => { if (!s.Liq || !(num(s.raw.Liq.SiO2) > 0)) return null; const si = liqWt(s, "SiO2"), alk = liqWt(s, "Na2O") + liqWt(s, "K2O");
     return si >= 60 || (si >= 53 && alk >= 10) ? `melt SiO₂ ${si.toFixed(1)}, Na₂O + K₂O ${alk.toFixed(1)} wt%: the authors recommend subalkaline melts with < 60 wt% SiO₂ only` : null; });
   // ---- Nickel & Green (1985) eq. 5, Al-in-Opx with garnet (cal, K, kbar); opx on 6 O, total Fe ----
-  add("P_NickelGreen1985", "grt_opx", "P", "Nickel & Green (1985) eq. 5", "10.1016/0012-821X(85)90043-3", "±1.6 kbar", "Garnet lherzolite (Cr-bearing systems); calibrated 900–1500 °C, 16–75 kbar",
-    (s, T) => { const o = s.Opx.cat, g = s.Grt.cat, gx = g.Ca + g.Mg + g.Fe + g.Mn;
-      const al = (o.Al - o.Cr - 2 * o.Ti + o.Na) / 2, m1 = 1 - al - o.Cr - o.Ti, m2 = 1 - o.Ca - o.Na - o.Mn, mg = o.Mg / (o.Mg + o.Fe);
+  add("P_NickelGreen1985", "grt_opx", "P", "Nickel & Green (1985) eq. 5", "10.1016/0012-821X(85)90043-3", "±1.6–6.3 kbar", "Garnet lherzolite (Cr-bearing systems); calibrated 900–1500 °C, 16–75 kbar; reads high for orthopyroxene rich in Ti (Taylor, 1998)", (s, T) => nickelGreen(s, T, -2));
+  add("P_Taylor1998", "grt_opx", "P", "Nickel & Green (1985), modified by Taylor (1998)", "10.1127/njma/172/1998/381", "±2.3–3 kbar", "Fertile lherzolite, websterite and garnet pyroxenite of the mantle (orthopyroxene with Ti); also normal garnet lherzolite", (s, T) => nickelGreen(s, T, 1));
+  function nickelGreen(s, T, ti) { // X(Al, M1) = (Al − Cr + ti·Ti + Na)/2: ti = −2 in the original, +1 in Taylor (1998)
+      const o = s.Opx.cat, g = s.Grt.cat, gx = g.Ca + g.Mg + g.Fe + g.Mn;
+      const al = (o.Al - o.Cr + ti * o.Ti + o.Na) / 2, m1 = 1 - al - o.Cr - o.Ti, m2 = 1 - o.Ca - o.Na - o.Mn, mg = o.Mg / (o.Mg + o.Fe);
       const xCa = g.Ca / gx, xFe = g.Fe / gx, xAl = g.Al / (g.Al + g.Cr), xCr = g.Cr / (g.Al + g.Cr), mgM1 = mg * m1, feM1 = (1 - mg) * m1;
       const KD = ((1 - xCa) ** 3 * xAl ** 2) / (m1 * m2 ** 2 * al);
       return (-1.987 * T * ln(KD) - 9000 * xCa ** 2 - 3400 * (2 * xCr ** 2 - mgM1 * o.Cr) - xCa * xCr * (90853 - 52.1 * T) - 7590 * xFe * xCa + 5157 * mgM1 * feM1 + 6047 - 3.23 * T)
-        / -(183.3 + 178.98 * al * (1 - al)); });
+        / -(183.3 + 178.98 * al * (1 - al));
+  }
   // ---- Waters & Lange (2015) plagioclase–liquid hygrometer, eq. 14 with Table 2, following the authors' own code (Deposit AM-15-105232):
   //      Holland & Powell (1992) plagioclase activities as their polynomial fits in T (°C), X_An = Ca/(Ca + Na); melt mole fractions over
   //      SiO2, TiO2, Al2O3 − K2O, FeO, MgO, CaO, Na2O, K2O (as K2Al2O4); T(K) = T(°C) + 273 as in their code.
@@ -1282,6 +1330,14 @@
   // P_Anderson1995 keeps its error over all temperatures (only 4 runs lie below its 800 °C limit)
   const TESTED = { P_Ridolfi2021: [2.5,327,34], P_Molina2015: [2.8,90,19], P_Medard2022: [2.4,253,29], T_Liao2021: [113,289,32], T_Molina2015: [30,171,28], T_Put2008_eq19: [92,453,33], T_Put2008_eq21: [41,453,33], T_Put2008_eq22: [29,453,33], T_Put2008_eq23: [32,791,47], T_Put2008_eq24a: [34,791,47], P_Put2008_eq25: [2.9,780,46], T_Put2008_eq28a: [45,411,39], P_Put2008_eq29a: [2.5,342,37], P_Put2008_eq29b: [1.9,368,38], P_Put2008_eq29c: [3.3,171,16], T_Put2008_eq33: [40,841,53], P_Put2008_eq30: [2.7,813,52], P_Put2008_eq31: [2.4,838,53], P_Put2008_eq32c: [2.6,836,53], P_Put2008_eq32a: [3.9,949,54], T_Put2008_eq32d: [173,963,54], P_Put1996_eqP1: [2.7,116,11], P_Put1996_eqP2: [2.8,122,13], T_Put1996_eqT1: [143,842,53], T_Put1996_eqT2: [146,842,53], P_Ridolfi2012_1a: [3.2,327,34], P_Ridolfi2012_1b: [2.2,327,34], P_Ridolfi2012_1c: [2.5,327,34], P_Ridolfi2012_1d: [3.4,291,32], P_Ridolfi2012_1e: [3.8,327,34], T_Ridolfi2012: [56,325,34], P_Hammarstrom1986_eq1: [1.9,184,18], P_Hollister1987: [2.1,183,18], P_Johnson1989: [1.7,184,18], P_Schmidt1992: [2.2,184,18], P_Anderson1995: [4.8,269,29], P_Mutch2016: [1.7,183,18], P_Ridolfi2010: [2.4,303,33], T_Put2016_eq5: [44,352,34], T_Put2016_eq6: [43,352,34], T_Put2016_SiHbl: [53,352,34], T_Put2016_eq9: [27,255,33], P_Put2016_eq7a: [1.9,255,33], P_Put2016_eq7b: [2.2,255,33], T_HB1994_A: [88,86,14], T_HB1994_B: [80,95,17], P_Put2003: [3.9,703,52], T_Put2003: [94,842,53], P_Neave2017: [2.5,506,40], P_Wang2021_eq1: [2.8,472,46], T_Wang2021_eq2: [52,349,43], T_Beattie1993: [92,431,32], T_Beattie1993_opx: [165,411,39], T_Pu2017_Mg: [88,207,26], T_Put2008_eq36: [58,240,33], T_Put2008_eq37: [44,165,24], P_Put2008_eq38: [2.9,165,24], P_Put2008_eq39: [2.8,164,24], T_Molina2021_A2: [39,105,20], T_Molina2021_B2: [43,86,19], T_Wood1973: [89,240,33], T_Wells1977: [89,240,33], T_GhiorsoEvans2008: [79,31,9], fO2_GhiorsoEvans2008: [0.5,31,9] };
   const testedOf = (e) => { const t = Object.hasOwn(TESTED, e.id) ? TESTED[e.id] : null; return t && { err: t[0], n: t[1], studies: t[2], text: `±${t[0]} ${{ T: "°C", P: "kbar", fO2: "log units" }[e.kind]}` }; };
+  /** Oxides that are zero or not entered and without which an equation has no usable result, e.g. ["Na₂O in Opx"]; null when that is not the reason. */
+  function missingOxides(eqId, sample, cond) {
+    const zero = SYSTEMS[EQ[eqId].system].phases.filter((p) => p !== "Trace" && sample[p]).flatMap((p) => MINERAL_OXIDES.filter((o) => !(num(sample[p][o]) > 0)).map((o) => [p, o]));
+    const works = (set) => { const q = Object.assign({}, sample); for (const [p, o] of set) q[p] = Object.assign({}, q[p], { [o]: 0.01 }); try { return plausible(eqId, evaluate(eqId, prepare(q), cond)); } catch (e) { return false; } };
+    if (works([]) || !works(zero)) return null;
+    const need = zero.filter((z) => !works(zero.filter((x) => x !== z)));
+    return need.length ? need.map(([p, o]) => `${o.replace("FeOt", "FeO").replace(/\d/g, (d) => "₀₁₂₃₄₅₆₇₈₉"[d])} in ${p}`) : null;
+  }
   /** Error of an equation as shown to the user: the measured one, which the calculations use, beside the published one. */
   const errText = (e) => { const t = testedOf(e); return t ? `${t.text} measured; published ${e.see}` : e.see; };
   /** Error used in every calculation: measured on independent experiments where available, else the published SEE string → {abs} (K, kbar, log units) or {rel} for percentages; upper bound of a range. */
@@ -1372,6 +1428,8 @@
   }
   // Pyroxene equations made for magmas, tested on the garnet lherzolite experiments of Brey et al. (1990, 28–60 kbar, 900–1400 °C):
   // the barometers give about 25–35 kbar too little, the thermometers 100 °C or more too much.
+  // Pyroxenes of peridotite: these limits hold for all 47 mantle experiments of Brey et al. (1990) and Taylor (1998) and for 4 of 240 magmatic pairs
+  const mantlePyroxenes = (s) => !!(s.Cpx && s.Opx) && s.Opx.cat.Mg / (s.Opx.cat.Mg + s.Opx.cat.Fe) > 0.87 && num(s.raw.Cpx.Cr2O3) > 0.5;
   const NOT_WITH_GARNET = new Set(["P_Put2008_eq29c", "P_Put2008_eq32a", "P_Put2008_eq38", "P_Put2008_eq39", "P_Wang2021_eq1", "T_Put2008_eq32d", "T_Put2008_eq36", "T_Put2008_eq37", "T_Wang2021_eq2"]);
   /** Warning text when a thermometer is used at a pressure P (kbar), or a barometer at a temperature, outside its calibration, or in the field of another SiO2 polymorph, else null. */
   function conditionWarning(eqId, P, T_K) {
@@ -1385,11 +1443,12 @@
     const beta = T_K - 273.15 > 430 + 25 * P; // Tomkins et al. (2007), p. 707
     return e.field === "alpha" && beta ? "the result lies in the β-quartz field" : e.field === "beta" && T_K && !beta ? "the result lies in the α-quartz field" : null;
   }
-  /** Warning text when a prepared sample breaks a compositional limit stated by the equation's source, or holds garnet + orthopyroxene where the equation is known to fail, or (if P in kbar is given) when P is outside the calibration, else null. */
+  /** Warning text when a prepared sample breaks a compositional limit stated by the equation's source, or holds garnet + orthopyroxene or peridotite pyroxenes where the equation is known to fail, or (if P in kbar is given) when P is outside the calibration, else null. */
   function limitWarning(eqId, s, P, T_K) {
     const e = EQ[eqId]; if (!e) return null;
     const c = conditionWarning(eqId, P, T_K); if (c) return c;
     if (NOT_WITH_GARNET.has(eqId) && s && s.raw && phasesPresent(s.raw, EQ.P_Brey1990)) return `garnet and orthopyroxene present: made for magmas, this equation gives much too ${e.kind === "P" ? "low pressures" : "high temperatures"} for garnet lherzolites`;
+    if (NOT_WITH_GARNET.has(eqId) && s && s.raw && mantlePyroxenes(s)) return `pyroxenes like those of peridotite (orthopyroxene Mg# > 0.87, clinopyroxene Cr₂O₃ > 0.5 wt%): made for magmas, this equation gives much too ${e.kind === "P" ? "low pressures" : "high temperatures"} for mantle rocks`;
     // Up to 43 experiments below this Ca content (Mars, Moon, asteroids, arcs): most equations have twice their usual error or more; eq. 32c does not
     if (/^cpx_(liq|only)$/.test(e.system) && /^[TP]$/.test(e.kind) && eqId !== "P_Put2008_eq32c" && s && s.Cpx) {
       const c = s.Cpx.cat, wo = c.Ca / (c.Ca + c.Mg + c.Fe);
@@ -1602,7 +1661,7 @@
     VERSION, OX, ATOMIC_WEIGHT, MINERAL_OXIDES, LIQUID_OXIDES, SYSTEMS, EQUATIONS, EQ, MINERAL_BASIS,
     cationsPerOxygen, cationFractions, droopRecalc, structuralFormula, fe3Fraction, FE3_PHASES,
     phases: { garnet, biotite, clinopyroxene, orthopyroxene, feldspar, olivine, spinel, ilmenite, liquid },
-    DEPTH_MODELS, pressureToDepth, applicability, statedRange, limitWarning, limitStatus, conditionWarning, polymorphWarning, gammaAn, feldsparT, outsideLimits, ensemblePT, seeOf, testedOf, errText, plausible, PLAUSIBLE, DOMAINS: () => DOMAINS,
+    DEPTH_MODELS, pressureToDepth, applicability, statedRange, limitWarning, limitStatus, conditionWarning, polymorphWarning, gammaAn, feldsparT, outsideLimits, ensemblePT, seeOf, testedOf, missingOxides, reeTwoPyroxene, REE_FIELDS, errText, plausible, PLAUSIBLE, DOMAINS: () => DOMAINS,
     prepare, evaluate, equilibriumTests, solvePT, monteCarloPT, analyticalErrors, perturbSample, mulberry32, stats,
     intersectionGeometry, classifyMineral, recommendModels, phasesPresent, copiedPhases, totalOk, sampleTotal, ferricOxygen
   };

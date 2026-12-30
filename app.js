@@ -23,12 +23,13 @@
     Ol: "Olivine", Pl: "Plagioclase", Kfs: "Alkali feldspar", Amp: "Amphibole", Sp: "Spinel", Ilm: "Ilmenite", Trace: "Trace-element data" };
   const PHASE_FIELDS = (ph) => ph === "Trace"
     ? ["Ti_zrc", "Ce_zrc", "U_zrc", "Zr_rt", "Zr_ttn", "Ti_qz", "Ti_bt_apfu", "XMg_bt", "aTiO2", "aSiO2"]
-    : ph === "Liq" ? L.LIQUID_OXIDES.concat(["H2O", "Fe3Fet", "Zr_ppm", "Ni_ppm"]) : ph === "Grt" ? L.MINERAL_OXIDES.concat(["Ni_ppm"]) : ph === "Ol" ? L.MINERAL_OXIDES.concat(["NiO"]) : L.MINERAL_OXIDES;
+    : ph === "Liq" ? L.LIQUID_OXIDES.concat(["H2O", "Fe3Fet", "Zr_ppm", "Ni_ppm"]) : ph === "Grt" ? L.MINERAL_OXIDES.concat(["Ni_ppm"]) : ph === "Ol" ? L.MINERAL_OXIDES.concat(["NiO"]) : ph === "Cpx" || ph === "Opx" ? L.MINERAL_OXIDES.concat(L.REE_FIELDS) : L.MINERAL_OXIDES;
+  const isReject = (ph, f, x) => x < 0 || (ph !== "Trace" && !/_ppm$/.test(f) && x > 100); // oxides are 0–100 wt%; trace elements in ppm have no upper limit
   const FIELD_LABEL = { Ti_zrc: "Ti in zircon (ppm)", Ce_zrc: "Ce in zircon (ppm)", U_zrc: "U in zircon, initial (ppm)", Zr_rt: "Zr in rutile (ppm)", Zr_ttn: "Zr in titanite (ppm)", Ti_qz: "Ti in quartz (ppm)",
     Ti_bt_apfu: "Ti in biotite (apfu, 22 O)", XMg_bt: "X_Mg biotite", aTiO2: "a(TiO2)", aSiO2: "a(SiO2)", Zr_ppm: "Zr (ppm)",
-    H2O: "H₂O (wt%)", Fe3Fet: "Fe³⁺/ΣFe", Ni_ppm: "Ni (ppm)" };
+    H2O: "H₂O (wt%)", Fe3Fet: "Fe³⁺/ΣFe", Ni_ppm: "Ni (ppm)", ...Object.fromEntries(L.REE_FIELDS.map((f) => [f, f.replace("_ppm", "")])) };
   // extra (non-oxide) fields are only shown where an equation of the selected system uses them
-  const FIELD_SYSTEMS = { Zr_ppm: ["liq_only"], Fe3Fet: ["liq_only", "ol_liq", "cpx_liq", "opx_liq"], Ni_ppm: ["grt_only", "ol_liq"], NiO: ["ol_liq"] };
+  const FIELD_SYSTEMS = { Zr_ppm: ["liq_only"], Fe3Fet: ["liq_only", "ol_liq", "cpx_liq", "opx_liq"], Ni_ppm: ["grt_only", "ol_liq"], NiO: ["ol_liq"], ...Object.fromEntries(L.REE_FIELDS.map((f) => [f, ["two_px"]])) };
   const TRACE_DEFAULTS = { aTiO2: 1, aSiO2: 1 };
   const SYSTEM_GROUPS = [
     ["Metamorphic rocks", ["grt_bt", "gasp", "grt_cpx", "grt_opx", "amp_plag"]],
@@ -88,6 +89,9 @@
       Sp: { TiO2: 14.9, Al2O3: 3.99, FeOt: 71.89, MnO: 4.39, MgO: 0.09 }, Ilm: { TiO2: 45.45, Al2O3: 0.35, FeOt: 44.74, MnO: 5.84, MgO: 0.12 } } },
     mtLiq: { label: "Magnetite in rhyolitic melt, 875 °C (Gardner et al., 1995, run G-16b-M)", system: "mt_liq", P: 2.5, T: 875, sample: {
       Sp: { TiO2: 8.16, Al2O3: 2.62, Cr2O3: 0.06, FeOt: 80.94, MnO: 0.37, MgO: 1.53 }, Liq: { SiO2: 70.83, TiO2: 0.31, Al2O3: 13.12, FeOt: 1.75, MnO: 0.06, MgO: 0.42, CaO: 1.65, Na2O: 4.49, K2O: 2.12 } } },
+    reeLherzolite: { label: "Spinel lherzolite with REE, Dreiser Weiher (Witt-Eickschen & O'Neill, 2005, DW210)", system: "two_px", P: 15, T: 930, sample: {
+      Cpx: { SiO2: 53.55, TiO2: 0.06, Al2O3: 3.82, Cr2O3: 0.75, FeOt: 2.39, MnO: 0.08, MgO: 16.45, CaO: 22.17, Na2O: 0.92, La_ppm: 15.443, Ce_ppm: 31.703, Nd_ppm: 10.537, Sm_ppm: 1.517, Eu_ppm: 0.436, Gd_ppm: 1.223, Dy_ppm: 1.298, Y_ppm: 8.3, Ho_ppm: 0.286, Er_ppm: 0.889, Yb_ppm: 0.883, Lu_ppm: 0.136 },
+      Opx: { SiO2: 55.57, TiO2: 0.02, Al2O3: 3.29, Cr2O3: 0.34, FeOt: 5.48, MnO: 0.14, MgO: 34.51, CaO: 0.45, Na2O: 0.03, La_ppm: 0.021, Ce_ppm: 0.074, Nd_ppm: 0.036, Sm_ppm: 0.012, Eu_ppm: 0.006, Gd_ppm: 0.016, Dy_ppm: 0.051, Y_ppm: 0.44, Ho_ppm: 0.013, Er_ppm: 0.065, Yb_ppm: 0.121, Lu_ppm: 0.026 } } },
     zircon: { label: "Trace-element thermometers (illustrative)", system: "trace", P: 10, T: 700, sample: {
       Trace: { Ti_zrc: 10, Ce_zrc: 20, U_zrc: 150, Zr_rt: 100, Zr_ttn: 300, Ti_qz: 50, Ti_bt_apfu: 0.3, XMg_bt: 0.5, aTiO2: 1, aSiO2: 1 } } }
   };
@@ -231,19 +235,20 @@
       state.sample[ph] = state.sample[ph] || (ph === "Trace" ? Object.assign({}, TRACE_DEFAULTS) : {});
       const fields = PHASE_FIELDS(ph).filter((f) => !FIELD_SYSTEMS[f] || FIELD_SYSTEMS[f].includes(state.system));
       const grid = el("div", { class: "grid-2col compact-grid" });
+      const ree = fields.some((f) => L.REE_FIELDS.includes(f)) ? el("div", { class: "grid-2col compact-grid" }) : null;
       for (const f of fields) {
         const inp = el("input", { type: "text", inputmode: "decimal", class: "text-input", "aria-label": `${PHASE_LABEL[ph]} ${f}` });
         const v = state.sample[ph][f];
         inp.value = v === undefined ? "" : String(v);
         inp.addEventListener("input", () => {
-          const x = toNum(inp.value), nan = inp.value.trim() !== "" && !Number.isFinite(x), out = Number.isFinite(x) && (x < 0 || (ph !== "Trace" && x > 100)), bad = nan || out;
-          inp.setAttribute("aria-invalid", bad); inp.title = nan ? "Not a number: use digits with a decimal point or comma" : out ? "Oxide values must be between 0 and 100 wt%" : "";
-          const msg = inp.nextElementSibling; if (msg) { msg.hidden = !bad; msg.textContent = out ? (ph === "Trace" ? "Must not be negative — ignored" : "Must be 0–100 wt% — ignored") : "Not a number — ignored"; }
+          const x = toNum(inp.value), nan = inp.value.trim() !== "" && !Number.isFinite(x), out = Number.isFinite(x) && isReject(ph, f, x), bad = nan || out;
+          inp.setAttribute("aria-invalid", bad); inp.title = nan ? "Not a number: use digits with a decimal point or comma" : out ? (x < 0 ? "Values must not be negative" : "Oxide values must be between 0 and 100 wt%") : "";
+          const msg = inp.nextElementSibling; if (msg) { msg.hidden = !bad; msg.textContent = out ? (ph === "Trace" || /_ppm$/.test(f) ? "Must not be negative — ignored" : "Must be 0–100 wt% — ignored") : "Not a number — ignored"; }
           if (Number.isFinite(x) && !out) state.sample[ph][f] = x; else delete state.sample[ph][f];
           $("presetSelect").value = ""; // no longer the example
           compute();
         });
-        grid.appendChild(el("div", { class: "form-group" }, [fieldLabel(f), inp, el("small", { class: "field-error", hidden: true, text: "Not a number — ignored" })]));
+        (L.REE_FIELDS.includes(f) ? ree : grid).appendChild(el("div", { class: "form-group" }, [fieldLabel(f), inp, el("small", { class: "field-error", hidden: true, text: "Not a number — ignored" })]));
       }
       const sum = el("span", { class: "badge", id: `sum_${ph}`, title: "Analytical total, wt%" });
       const catB = L.MINERAL_BASIS[PHASE_LABEL[ph]] ? el("span", { class: "badge", id: `cat_${ph}`, title: "Cations per formula unit with all Fe as Fe2+" }) : null;
@@ -277,7 +282,8 @@
       }
       const head = el("div", { class: "diag-header" }, [el("span", { class: "phase-tag" }, [el("span", { class: "phase-abbr", text: ph }), el("strong", { text: PHASE_LABEL[ph] })]), el("span", { class: "head-badges" }, [feSel, catB, sum, ph === "Trace" ? null : paste])]);
       const meter = ph === "Trace" ? null : el("div", { class: "sum-meter", id: `meter_${ph}` }, [el("span")]);
-      box.appendChild(el("div", { class: "card-highlight" }, [head, meter, grid]));
+      const reeBox = ree && el("details", { class: "ree-box", ...(L.REE_FIELDS.some((f) => state.sample[ph][f] > 0) ? { open: "" } : {}) }, [el("summary", { text: "Rare earth elements and Y (optional, ppm)" }), el("p", { class: "form-hint", text: "For the thermometer of Liang et al. (2013). Enter at least four elements in both pyroxenes, in the same unit." }), ree]);
+      box.appendChild(el("div", { class: "card-highlight" }, [head, meter, grid, reeBox]));
     }
     // phases kept from another system still feed the P–T pairs, tests and share link: say so and offer to drop them
     const extra = Object.keys(state.sample).filter((ph) => !L.SYSTEMS[state.system].phases.includes(ph) && Object.values(state.sample[ph]).some((v) => v > 0));
@@ -357,6 +363,8 @@
         try { v = L.evaluate(e.id, s, cond); } catch (err) { note = err.message; }
         if (!note && !Number.isFinite(v)) note = "undefined for this composition (e.g. log of a non-positive component)";
         else if (!note && !L.plausible(e.id, v)) note = "physically implausible — composition far outside the calibration of this equation";
+        if (note) { const m = L.missingOxides(e.id, state.sample, cond); if (m) note = `needs ${m.join(" and ")}, which ${m.length > 1 ? "are" : "is"} zero or not entered`; }
+        if (note && e.id === "T_Liang2013" && !L.reeTwoPyroxene(s)) note = "needs at least four rare earth elements (or Y) measured in both pyroxenes: open “Rare earth elements and Y” above";
         if (note && (state.T == null || state.P == null)) note = `needs ${state.T == null ? "a temperature" : "a pressure"}: the field above is empty`;
       }
       if (s && !note) nOk++;
@@ -930,7 +938,7 @@
         if (MISSING.test(v)) { nd.push(head[i]); v = ""; }
         const x = toNum(v);
         if (v !== "" && !Number.isFinite(x)) { bad.push(head[i]); return; }
-        if (v !== "" && (x < 0 || (m.ph !== "Trace" && x > 100))) { rng.push(head[i]); return; } // same 0–100 wt% rule as the calculator
+        if (v !== "" && isReject(m.ph, m.f, x)) { rng.push(head[i]); return; } // same 0–100 wt% rule as the calculator
         if (v !== "") (sample[m.ph] = sample[m.ph] || (m.ph === "Trace" ? Object.assign({}, TRACE_DEFAULTS) : {}))[m.f] = x;
       });
       for (const ph of Object.keys(sample)) if (!Object.values(sample[ph]).some((x) => x > 0)) delete sample[ph]; else if (ph !== "Trace") sample[ph] = totalIron(sample[ph]); // a phase of zeros is absent
@@ -1043,6 +1051,8 @@
     const t = String(h).trim().replace(UNIT, "").replace(/[₀-₉]/g, (c) => String(c.charCodeAt(0) - 0x2080));
     const fe = t.replace(/^(t|tot|total)[\s_-]*(?=fe)/i, "Σ").match(/^[Σ∑]?(feo|fe2o3)[\s_(]*(t|tot|total|\*)?\)?$/i); // the whole name must match, so "FeO error" is not iron
     if (fe) return (/^[Σ∑]/.test(fe[0]) || fe[2] ? { feo: "FeOt", fe2o3: "Fe2O3t" } : { feo: "FeO", fe2o3: "Fe2O3" })[fe[1].toLowerCase()];
+    const ppm = String(h).trim().match(/^([a-z]{1,2})[\s_([]*ppm[)\]]?$/i), tr = ppm && ["Zr_ppm", "Ni_ppm", ...L.REE_FIELDS].find((f) => f.toLowerCase() === `${ppm[1]}_ppm`.toLowerCase()); // Zr_ppm, "La (ppm)"
+    if (tr) return tr;
     return L.LIQUID_OXIDES.concat(["H2O", "NiO"]).find((o) => o.toLowerCase() === t.toLowerCase()) || null;
   }
   const FE2O3_TO_FEO = (2 * L.OX.FeOt.mw) / (2 * L.ATOMIC_WEIGHT.Fe + 3 * L.ATOMIC_WEIGHT.O);
@@ -1079,15 +1089,17 @@
   const phaseCode = (name) => { const t = String(name).trim().toLowerCase(), m = PHASE_ALIAS.find(([, re]) => re.test(t)); return m ? m[0] : null; };
   /** Pasted text → {field: value}: a header row + value row, a list of oxide names with values, or bare numbers in field order. {} when the layout is unclear: a wrong oxide is worse than none. */
   function parseOxidePaste(text, fields) {
+    const bare = fields.includes("La_ppm") && /(^|[\s,;])(La|Ce|Nd|Sm)(?=[\s,;]|$)/.test(text); // element symbols without a unit; a "Y" on its own is a stage coordinate
+    const key = (h) => oxKey(h) || (bare && L.REE_FIELDS.find((f) => f === `${String(h).trim()}_ppm`)) || null;
     const commas = text.match(/.?,.?/g) || [], decimal = commas.length && commas.every((c) => /\d,\d/.test(c)) && /[^\s,] +[^\s,]/.test(text); // "50,5 1,2"
     const spaced = !/[\t;]/.test(text) && (decimal || !commas.length), sep = /\t/.test(text) ? "\t" : /;/.test(text) ? ";" : spaced ? /\s+/ : ",";
     const rows = text.replace(/\s+$/, "").split(/\r?\n/).map((l) => (spaced ? l.trim().replace(/\s*[([]?wt\.?\s*%[)\]]?/gi, "") : l).split(sep).map((c) => c.trim())); // blank cells keep their place
-    const out = {}, put = (k, v) => { const x = toNum(v); if (k && !(k in out) && Number.isFinite(x) && x >= 0) out[k] = +x.toFixed(4); };
+    const out = {}, put = (k, v) => { const x = toNum(v); if (k && !(k in out) && Number.isFinite(x) && x >= 0) out[k] = +x.toPrecision(8); };
     const h = rows.findIndex((r) => r.filter(oxKey).length >= 2);
     if (h >= 0) {
-      const v = rows.slice(h + 1).find((r) => rows[h].some((c, i) => oxKey(c) && Number.isFinite(toNum(r[i]))));
-      if (v && !(spaced && v.length !== rows[h].length)) rows[h].forEach((c, i) => put(oxKey(c), v[i]));
-    } else if (rows.some((r) => r.length > 1 && oxKey(r[0]))) rows.forEach((r) => put(oxKey(r[0]), r[1]));
+      const v = rows.slice(h + 1).find((r) => rows[h].some((c, i) => key(c) && Number.isFinite(toNum(r[i]))));
+      if (v && !(spaced && v.length !== rows[h].length)) rows[h].forEach((c, i) => put(key(c), v[i]));
+    } else if (rows.some((r) => r.length > 1 && key(r[0]))) rows.forEach((r) => put(key(r[0]), r[1]));
     else if ((rows.length === 1 || rows.every((r) => r.length === 1)) && rows.flat().every((c) => c === "" || MISSING.test(c) || Number.isFinite(toNum(c)))) rows.flat().forEach((c, i) => put(fields[i], c));
     return totalIron(out);
   }
@@ -1353,7 +1365,7 @@
       for (const it of items) { if (!it.phase) continue; const k = it.sample || "Sample 1"; if (!groups.has(k)) groups.set(k, { P: "", T: "", ph: {} }); const g = groups.get(k); (g.ph[it.phase] = g.ph[it.phase] || []).push(it.comp); for (const c of ["P", "T"]) if (String(g[c]).trim() === "") g[c] = it[c] ?? ""; }
       const phs = [...new Set(items.map((it) => it.phase).filter(Boolean))], cols = phs.flatMap((p) => PHASE_FIELDS(p).filter((f) => oxKey(f)).map((f) => [p, f]));
       const wide = [["Sample"].concat(iP >= 0 ? [head[iP]] : [], iT >= 0 ? [head[iT]] : [], cols.map(([p, f]) => `${p}_${f}`))];
-      for (const [k, g] of groups) wide.push([k].concat(iP >= 0 ? [String(g.P)] : [], iT >= 0 ? [String(g.T)] : [], cols.map(([p, f]) => { const a = (g.ph[p] || []).map((c) => c[f]).filter(Number.isFinite); return a.length ? String(+(a.reduce((s, x) => s + x, 0) / a.length).toFixed(4)) : ""; })));
+      for (const [k, g] of groups) wide.push([k].concat(iP >= 0 ? [String(g.P)] : [], iT >= 0 ? [String(g.T)] : [], cols.map(([p, f]) => { const a = (g.ph[p] || []).map((c) => c[f]).filter(Number.isFinite); return a.length ? String(+(a.reduce((s, x) => s + x, 0) / a.length).toPrecision(8)) : ""; })));
       runBatch(wide);
     });
     prev.appendChild(go);
