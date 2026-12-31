@@ -1,7 +1,7 @@
 // Robustness check: random, degenerate and adversarial inputs (run: node test/fuzz.js).
 const L = require("../lithopt-core.js");
 const rng = L.mulberry32(7);
-const phases = ["Grt", "Bt", "Cpx", "Opx", "Liq", "Ol", "Pl", "Kfs", "Amp", "Sp", "Ilm"];
+const phases = ["Grt", "Bt", "Ms", "Cpx", "Opx", "Liq", "Ol", "Pl", "Kfs", "Amp", "Sp", "Ilm"];
 const issues = {};
 const note = (k, m) => { issues[k] = issues[k] || { n: 0, ex: m }; issues[k].n++; };
 function rnd(ph) {

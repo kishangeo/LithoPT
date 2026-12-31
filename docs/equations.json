@@ -1,5 +1,5 @@
 {
- "version": "4.10.0",
+ "version": "4.11.0",
  "systems": {
   "grt_bt": {
    "name": "Garnet–biotite (metapelite)",
@@ -35,6 +35,25 @@
     "Grt",
     "Bt",
     "Pl"
+   ]
+  },
+  "bt_ms": {
+   "name": "Biotite–muscovite–Al2SiO5–quartz (metapelite)",
+   "phases": [
+    "Bt",
+    "Ms"
+   ]
+  },
+  "bt_only": {
+   "name": "Biotite-only (metapelite: Ti)",
+   "phases": [
+    "Bt"
+   ]
+  },
+  "ms_only": {
+   "name": "Muscovite-only (metapelite: Ti)",
+   "phases": [
+    "Ms"
    ]
   },
   "grt_opx_pl": {
@@ -549,6 +568,66 @@
    "code": "(s, T) => {\n        const g = s.Grt.cat, n = 0.97 * g.Fe + g.Mg + g.Ca + g.Mn, F = 0.97 * g.Fe / n, M = g.Mg / n, C = g.Ca / n, N = g.Mn / n;\n        const q = (ff, mm, cc, nn, fm, fc, fn, mc, mn, cn) => ff * F * F + mm * M * M + cc * C * C + nn * N * N + fm * F * M + fc * F * C + fn * F * N + mc * M * C + mn * M * N + cn * C * N;\n        const a = q(0.337, -24.976, 9.67, -5.07, 1.4335, -20.014, -4.6665, -16.1735, -16.173, -5.4735), b = q(0.04, 0.102, -0.135, -5.19, -0.1515, 0.19, 0.1165, 0.3315, 0.137, 0.0035);\n        const c = q(-1304, 71786, -19932, 1002, 8082.5, 42472, 9122, 20191.5, 42769.5, 28282);\n        return (-8904.5 + 24.542 * T + 0.45 * 8.3144 * T * ln(C / F) + 0.15 * (a * T + c)) / (1 - 0.15 * b) / 1000;\n      }"
   },
   {
+   "id": "P_Wu2020_Sil",
+   "name": "Wu (2020) biotite–muscovite, sillimanite",
+   "system": "bt_ms",
+   "kind": "P",
+   "src": "Published",
+   "see": "±1.6–2.2 kbar",
+   "range": "Metapelites with quartz, ilmenite, rutile and sillimanite, 470–760 °C, 1–12 kbar; without rutile the result is an upper limit. Eq. 7, fitted to GASP pressures. The pressure follows mainly from the temperature and from the Al₂SiO₅ mineral, little from the micas: for rocks without garnet or plagioclase",
+   "doi": "10.1016/j.lithos.2020.105668",
+   "ref": null,
+   "code": "(s, T) => btMs(s, T, c)"
+  },
+  {
+   "id": "P_Wu2020_Ky",
+   "name": "Wu (2020) biotite–muscovite, kyanite",
+   "system": "bt_ms",
+   "kind": "P",
+   "src": "Published",
+   "see": "±1.6–2.3 kbar",
+   "range": "Metapelites with quartz, ilmenite, rutile and kyanite, 470–760 °C, 1–12 kbar; without rutile the result is an upper limit. Eq. 8, fitted to GASP pressures. The pressure follows mainly from the temperature and from the Al₂SiO₅ mineral, little from the micas: for rocks without garnet or plagioclase",
+   "doi": "10.1016/j.lithos.2020.105668",
+   "ref": null,
+   "code": "(s, T) => btMs(s, T, c)"
+  },
+  {
+   "id": "P_Wu2020_And",
+   "name": "Wu (2020) biotite–muscovite, andalusite",
+   "system": "bt_ms",
+   "kind": "P",
+   "src": "Published",
+   "see": "±1.6–2.8 kbar",
+   "range": "Metapelites with quartz, ilmenite, rutile and andalusite, 470–760 °C, 1–12 kbar; without rutile the result is an upper limit. Eq. 6, fitted to GASP pressures. The pressure follows mainly from the temperature and from the Al₂SiO₅ mineral, little from the micas: for rocks without garnet or plagioclase",
+   "doi": "10.1016/j.lithos.2020.105668",
+   "ref": null,
+   "code": "(s, T) => btMs(s, T, c)"
+  },
+  {
+   "id": "T_WuChen2015_Bt",
+   "name": "Ti-in-biotite, Wu & Chen (2015)",
+   "system": "bt_only",
+   "kind": "T",
+   "src": "Published",
+   "see": "±50–60 °C",
+   "range": "Metapelites with ilmenite or rutile, 450–840 °C, 1–19 kbar; biotite X(Ti) 0.02–0.14. Error: the authors’ value, then the scatter against garnet–biotite temperatures (55 °C, 289 rocks) combined with the 25 °C of those temperatures. Below 1 kbar biotite takes up more Ti and the result is too high (Ariza-Acero et al., 2026)",
+   "doi": "10.1007/s11434-014-0674-y",
+   "ref": null,
+   "code": "(s, P) => { const [F, M, , Ti] = biotiteSites(s); return Math.exp(6.313 + 0.224 * ln(Ti) - 0.288 * ln(F) - 0.449 * ln(M) + 0.015 * P) + 273.15; }"
+  },
+  {
+   "id": "T_WuChen2015_Ms",
+   "name": "Ti-in-muscovite, Wu & Chen (2015)",
+   "system": "ms_only",
+   "kind": "T",
+   "src": "Published",
+   "see": "±65–75 °C",
+   "range": "Metapelites with ilmenite and kyanite, sillimanite or andalusite, 450–800 °C, 1–14 kbar. Error: the authors’ value, then the scatter against garnet–biotite temperatures (70 °C, 256 rocks) combined with the 25 °C of those temperatures",
+   "doi": "10.1016/j.lithos.2014.11.008",
+   "ref": null,
+   "code": "(s, P) => { const m = s.Ms.cat; return Math.exp(7.258 + 0.289 * ln(m.Ti) + 0.158 * m.Mg / (m.Fe + m.Mg) + 0.031 * ln(pos(P))) + 273.15; }"
+  },
+  {
    "id": "P_Eckert1991_Opx",
    "name": "Eckert et al. (1991) garnet–orthopyroxene–plagioclase–quartz",
    "system": "grt_opx_pl",
@@ -794,8 +873,8 @@
    "system": "trace",
    "kind": "T",
    "src": "Published",
-   "see": "±24 °C",
-   "range": "Graphitic peraluminous metapelites with ilmenite/rutile, 3–6 kbar, 480–800 °C; Ti 0.04–0.6 apfu, X_Mg 0.275–1 (22 O)",
+   "see": "±24–52 °C",
+   "range": "Graphitic peraluminous metapelites with ilmenite/rutile, 3–6 kbar, 480–800 °C; Ti 0.04–0.6 apfu, X_Mg 0.275–1 (22 O). Error: the authors’ value, then the scatter against garnet–biotite temperatures of 129 metapelites, not all graphitic",
    "doi": "10.2138/am.2005.1498",
    "ref": null,
    "code": "(s) => { const t = s.Trace; return Math.pow((ln(t.Ti_bt_apfu) + 2.3594 + 1.7283 * t.XMg_bt ** 3) / 4.6482e-9, 0.333) + 273.15; }"

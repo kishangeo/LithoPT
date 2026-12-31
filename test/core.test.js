@@ -343,7 +343,7 @@ near(L.evaluate("T_Montierth1995", L.prepare({ Liq: { SiO2: 51, TiO2: 2.2, Al2O3
     Liq: { SiO2: 72.0, TiO2: 0.3, Al2O3: 14.0, FeOt: 2.0, MgO: 0.5, CaO: 1.5, Na2O: 3.8, K2O: 4.2 }
   };
   for (const [ph, comp] of Object.entries(A)) { assert.strictEqual(L.classifyMineral(comp).phase, ph, "classifyMineral " + ph); passed++; }
-  assert.strictEqual(L.classifyMineral(A.Ms).supported, false, "muscovite has no equations"); passed++;
+  assert.ok(Object.keys(A).every((k) => L.classifyMineral(A[k]).supported)); passed++;
   for (const c of [{ SiO2: 99.8 }, { SiO2: 30.65, TiO2: 40.75, CaO: 28.6 }, { SiO2: 27.5, Al2O3: 54.5, FeOt: 13.5, MgO: 2 }, { SiO2: 26, Al2O3: 22, FeOt: 22, MgO: 18 }]) { assert.strictEqual(L.classifyMineral(c).phase, null, "quartz, titanite, staurolite and chlorite are not a melt"); passed++; }
 
   const pelite = { Grt: A.Grt, Bt: A.Bt, Pl: A.Pl }, opt = { Pmin: 0, Pmax: 70, eqOpt: { gammaGrs: 1, gammaAn: 1 } };
@@ -458,6 +458,20 @@ near(L.evaluate("T_Montierth1995", L.prepare({ Liq: { SiO2: 51, TiO2: 2.2, Al2O3
     { // Metapelite: with biotite the barometer that needs no Al2SiO5 mineral comes first; without biotite GASP stays, with its condition
       const M = { Grt: { SiO2: 37.5, Al2O3: 21.2, FeOt: 33, MnO: 1.5, MgO: 4, CaO: 2.5 }, Bt: { SiO2: 35.5, TiO2: 2.2, Al2O3: 19, FeOt: 19, MgO: 10, K2O: 9.2, Na2O: 0.2 }, Pl: { SiO2: 61, Al2O3: 24.3, CaO: 5.8, Na2O: 8.2, K2O: 0.1 } };
       const q = L.recommendModels(M, { P_kbar: 7, T_K: 930, Pmin: 0, Pmax: 70 }), g = q.barometers.find((x) => x.id === "P_Koziol1988_GASP"); assert.ok(/^P_Wu2004/.test(q.pairs[0].P), q.pairs[0].P); assert.ok(/upper limit/.test(g.why.join(" "))); }
+    { // Micas: sillimanite schist 7A with the oxides of the calculator of Wu (2020): 596.1 °C, 4.72 kbar. No pressure is chosen until the Al2SiO5 mineral is known
+      const m = { Bt: { SiO2: 39.4, TiO2: 2.2, Al2O3: 18.9, FeOt: 17.5, MnO: 0.06, MgO: 10, Na2O: 0.26, K2O: 8.7 }, Ms: { SiO2: 45.8, TiO2: 0.66, Al2O3: 36.5, FeOt: 1, MnO: 0.01, MgO: 0.19, CaO: 0.02, Na2O: 1.2, K2O: 9.4 } }, o = { Pmin: 0, Pmax: 70 }, best = (x) => L.recommendModels(x, o).pairs[0];
+      const s = L.prepare(m), c = s.Ms.cat; assert.ok(Math.abs(L.evaluate("T_WuChen2015_Bt", s, { P_kbar: 4.8368 }) - 273.15 - 596.13) < 0.05); assert.ok(Math.abs(L.evaluate("P_Wu2020_Sil", s, { T_K: 869.28 }) - 4.722) < 0.005);
+      assert.ok(Math.abs(L.evaluate("T_WuChen2015_Ms", s, { P_kbar: 5 }) - 273.15 - Math.E ** 7.258 * c.Ti ** 0.289 * 5 ** 0.031 * Math.E ** (0.158 * c.Mg / (c.Mg + c.Fe))) < 1e-9);
+      assert.strictEqual(best(m), undefined); assert.ok(/which Al₂SiO₅ mineral/.test(L.limitWarning("P_Wu2020_Ky", s))); assert.strictEqual(best({ ...m, Al2SiO5: "none" }), undefined);
+      for (const [k, id] of [["ky", "Ky"], ["sil", "Sil"], ["and", "And"]]) { const q = best({ ...m, Al2SiO5: k }); assert.strictEqual(q.P, `P_Wu2020_${id}`); if (k !== "and") assert.strictEqual(q.T, "T_WuChen2015_Bt"); }
+      const mc = (a, t, p, id) => { const r = L.mineralCheck(a, t + 273.15, p, id); return r && (r.ok ? "in" : r.far ? "far" : "near"); }; // triple point 550 °C, 4.5 kbar
+      for (const [a, t, p, w] of [["sil", 600, 5, "in"], ["sil", 652, 6.8, "near"], ["sil", 700, 9, "far"], ["sil", 540, 4.4, "near"], ["sil", 500, 3, "far"], ["ky", 600, 5.6, "in"], ["ky", 600, 5, "near"], ["ky", 700, 5, "far"], ["and", 500, 3, "in"], ["and", 600, 4, "near"], ["and", 500, 5.2, "far"], ["and", 850, 2, "far"], ["none", 600, 5, null], [undefined, 600, 5, null]]) assert.strictEqual(mc(a, t, p), w, [a, t, p].join());
+      assert.ok(/no test here/.test(L.mineralCheck("sil", 873.15, 5, "P_Wu2020_Sil").text)); assert.ok(/kyanite field, 2.6 kbar above the sillimanite field/.test(L.mineralCheck("sil", 923.15, 9.17).text));
+      assert.ok(/andalusite field.*sillimanite/.test(L.polymorphWarning("P_Wu2020_Sil", 850, 2))); assert.strictEqual(L.polymorphWarning("P_Wu2020_Ky", 850, 7), null); assert.strictEqual(L.polymorphWarning("P_Wu2020_And", 750, 2), null);
+      const g = { Grt: { SiO2: 37.5, Al2O3: 21.2, FeOt: 33, MnO: 1.5, MgO: 4, CaO: 2.5 }, Pl: { SiO2: 61, Al2O3: 24.3, CaO: 5.8, Na2O: 8.2, K2O: 0.1 } }, all = { ...m, ...g, Al2SiO5: "sil" }; // garnet comes first, and GASP is the one for sillimanite
+      assert.ok(/^P_Wu2004/.test(best(all).P) && !/WuChen/.test(best(all).T)); assert.strictEqual(best({ ...m, Grt: g.Grt, Al2SiO5: "sil" }).P, "P_Wu2019");
+      const ids = (x) => L.ensemblePT(x, o).pairs.map((q) => q.P); assert.ok(ids(all).includes("P_Koziol1988_GASP_sil") && !ids(all).includes("P_Koziol1988_GASP")); assert.ok(!ids({ ...g, Bt: m.Bt, Al2SiO5: "none" }).some((q) => /GASP/.test(q)));
+      assert.ok(/melt entered/.test(L.limitWarning("T_WuChen2015_Bt", L.prepare({ ...m, Liq: A.Liq })))); assert.ok(/made for metapelites/.test(L.limitWarning("T_WuChen2015_Bt", L.prepare({ ...m, Amp: A.Amp })))); }
     // Nakamura (2009): values of a second, separate typing of the printed equation, and the two limits
     { const s = (Ca, Mg, Fe, Mn, Al, F, M) => ({ Grt: { XGrs: Ca / 3, cat: { Ca, Mg, Fe, Mn } }, Cpx: { cat: { Al, Fe: F, Mg: M } } }), e = L.EQ.T_Nakamura2009;
       const a = s(0.75, 1.35, 0.85, 0.05, 0.4, 0.1, 0.5), b = s(1.32, 0.6, 1.05, 0.03, 0.35, 0.2, 0.45);

@@ -1,9 +1,9 @@
 {
  "count": {
   "experiments": 34,
-  "author": 83,
+  "author": 87,
   "independent": 41,
-  "printed": 17
+  "printed": 18
  },
  "equations": {
   "T_FerrySpear1978": {
@@ -151,6 +151,36 @@
    "level": "author",
    "source": [
     "Wu (2019), Table S1"
+   ]
+  },
+  "P_Wu2020_Sil": {
+   "level": "author",
+   "source": [
+    "Wu (2020), Table S1"
+   ]
+  },
+  "P_Wu2020_Ky": {
+   "level": "author",
+   "source": [
+    "Wu (2020), Table S1"
+   ]
+  },
+  "P_Wu2020_And": {
+   "level": "author",
+   "source": [
+    "Wu (2020), Table S1"
+   ]
+  },
+  "T_WuChen2015_Bt": {
+   "level": "author",
+   "source": [
+    "Wu (2020), Table S1"
+   ]
+  },
+  "T_WuChen2015_Ms": {
+   "level": "printed",
+   "source": [
+    "printed equation"
    ]
   },
   "P_Eckert1991_Opx": {

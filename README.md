@@ -10,7 +10,7 @@ Browser-based thermobarometry with source-verified equations, calibration-domain
 
 LithoPT is an open-source thermobarometry program that runs entirely in the web browser. It takes oxide analyses (wt%) of coexisting phases and computes:
 
-- temperatures, pressures, melt water contents and oxygen fugacity from 175 published equations in 26 equilibrium systems: mineral–mineral exchange and net-transfer equilibria (garnet–biotite, garnet–pyroxene, garnet–pyroxene–plagioclase–quartz, garnet–hornblende–plagioclase–quartz, garnet–biotite–plagioclase–quartz, GASP, two-pyroxene, olivine–spinel, magnetite–ilmenite), mineral–melt and melt-only equations (clinopyroxene, orthopyroxene, olivine, amphibole, plagioclase, alkali feldspar), amphibole and amphibole–plagioclase thermobarometers, two-feldspar, trace-element and Ni-in-garnet thermometers;
+- temperatures, pressures, melt water contents and oxygen fugacity from 180 published equations in 29 equilibrium systems: mineral–mineral exchange and net-transfer equilibria (garnet–biotite, garnet–pyroxene, garnet–pyroxene–plagioclase–quartz, garnet–hornblende–plagioclase–quartz, garnet–biotite–plagioclase–quartz, GASP, biotite–muscovite, two-pyroxene, olivine–spinel, magnetite–ilmenite), mineral–melt and melt-only equations (clinopyroxene, orthopyroxene, olivine, amphibole, plagioclase, alkali feldspar), amphibole and amphibole–plagioclase thermobarometers, two-feldspar, Ti-in-mica, trace-element and Ni-in-garnet thermometers;
 - Fe–Mg equilibrium tests for mineral–melt pairs and a calibration-domain check that flags analyses unlike an equation's calibration data;
 - intersections of any compatible thermometer–barometer pair;
 - model-choice uncertainty from all compatible thermometer × barometer pairs;
@@ -53,6 +53,14 @@ The calibration-domain check (shrinkage Mahalanobis D² of an analysis from an e
 4. Open *P–T & Monte Carlo*, pick one thermometer and one barometer, and press *Solve P–T* for the intersection and its correlated uncertainty. *Run model ensemble* solves all compatible pairs.
 5. *Share* gives a link that reproduces the calculation exactly, and the list of papers to cite.
 6. *Interpretation report* (below the results in either tab) explains the result in words and downloads it as Markdown or prints it to PDF.
+
+### New in 4.11.0
+
+- **Metapelites without garnet or plagioclase**: muscovite is a new mineral in the app, with five equations in three new systems: Ti-in-biotite (Wu & Chen, [2015](https://doi.org/10.1007/s11434-014-0674-y)), Ti-in-muscovite (Wu & Chen, [2015](https://doi.org/10.1016/j.lithos.2014.11.008)) and the biotite–muscovite barometer of Wu ([2020](https://doi.org/10.1016/j.lithos.2020.105668)), one equation each for rocks with andalusite, sillimanite and kyanite. A sillimanite schist is a new example.
+- **What this barometer can and cannot do.** For the same rock its three equations give pressures typically 5 kbar apart (298 rocks of the author's table), and the analyses do not show which one is right. LithoPT therefore asks which Al₂SiO₅ mineral you see in the rock and gives no automatic pressure without it. The pressure then follows mainly from the temperature; the micas add little. With biotite and muscovite alone, the recommended pair misses garnet–biotite and GASP by 67 °C and 1.9 kbar (RMSE, 277 rocks, most of them calibration rocks). With garnet, the garnet barometers come first.
+- **The Al₂SiO₅ mineral can be entered** (Calculator, metapelite systems; column `Al2SiO5` in batch files). The automatic choice and the ensemble then use only the equation made for that mineral, and no GASP if the rock has none.
+- **New check for metapelites:** with the mineral entered, the P–T tab, the report and batch files say whether the result lies in the field of that mineral, and warn when it misses by more than 1 kbar. Of 575 metapelites with a known mineral only 0.5–3 % miss by that much, so a warning deserves attention.
+- **Larger error for Ti-in-biotite of Henry et al.** ([2005](https://doi.org/10.2138/am.2005.1498)): 24–52 °C instead of 24 °C. On 129 metapelites within its limits it differs from garnet–biotite temperatures by 52 °C (RMSE). An independent test found about 50 °C as well (Hartmeier et al., [2025](https://doi.org/10.1111/jmg.70004)).
 
 ### New in 4.10.0
 
@@ -294,7 +302,7 @@ Headers with other units (`P (GPa)`, `T_K`) are converted. Iron can be `FeOt`, `
 
 ## Citing
 
-> Tiwari, K. (2026). LithoPT: browser-based thermobarometry with calibration-domain diagnostics and model-choice uncertainty (Version v4.10.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24341232
+> Tiwari, K. (2026). LithoPT: browser-based thermobarometry with calibration-domain diagnostics and model-choice uncertainty (Version v4.11.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24341232
 
 Cite LithoPT **and** the original publication of every equation you use. The *Equations & references* tab lists each one with its DOI, and the Share dialog builds the citation list for your calculation.
 

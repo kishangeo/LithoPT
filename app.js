@@ -19,7 +19,7 @@
     return n;
   };
 
-  const PHASE_LABEL = { Grt: "Garnet", Bt: "Biotite", Cpx: "Clinopyroxene", Opx: "Orthopyroxene", Liq: "Melt (glass)",
+  const PHASE_LABEL = { Grt: "Garnet", Bt: "Biotite", Ms: "Muscovite", Cpx: "Clinopyroxene", Opx: "Orthopyroxene", Liq: "Melt (glass)",
     Ol: "Olivine", Pl: "Plagioclase", Kfs: "Alkali feldspar", Amp: "Amphibole", Sp: "Spinel", Ilm: "Ilmenite", Trace: "Trace-element data" };
   const PHASE_FIELDS = (ph) => ph === "Trace"
     ? ["Ti_zrc", "Ce_zrc", "U_zrc", "Zr_rt", "Zr_ttn", "Ti_qz", "Ti_bt_apfu", "XMg_bt", "aTiO2", "aSiO2"]
@@ -32,7 +32,7 @@
   const FIELD_SYSTEMS = { Zr_ppm: ["liq_only"], Fe3Fet: ["liq_only", "ol_liq", "cpx_liq", "opx_liq"], Ni_ppm: ["grt_only", "ol_liq"], NiO: ["ol_liq"], ...Object.fromEntries(L.REE_FIELDS.map((f) => [f, ["two_px", "grt_cpx"]])) };
   const TRACE_DEFAULTS = { aTiO2: 1, aSiO2: 1 };
   const SYSTEM_GROUPS = [
-    ["Metamorphic rocks", ["grt_bt", "gasp", "grt_bt_pl", "grt_cpx", "grt_opx", "grt_cpx_pl", "grt_opx_pl", "grt_amp_pl", "amp_plag"]],
+    ["Metamorphic rocks", ["grt_bt", "gasp", "grt_bt_pl", "bt_ms", "bt_only", "ms_only", "grt_cpx", "grt_opx", "grt_cpx_pl", "grt_opx_pl", "grt_amp_pl", "amp_plag"]],
     ["Mantle rocks and meteorites", ["two_px", "ol_sp", "grt_only"]],
     ["Magmas: mineral + melt", ["mt_liq", "cpx_liq", "opx_liq", "ol_liq", "amp_liq", "plag_liq", "kfs_liq"]],
     ["Magmas: minerals only", ["cpx_only", "opx_only", "amp_only", "two_fsp", "fe_ti"]],
@@ -42,10 +42,13 @@
   const state = { system: "grt_bt", P: 5, T: 800, sample: {}, opt: { gammaGrs: 1, cpxFe2: "total" } };
 
   const PRESETS = {
-    pelite: { label: "Metapelite: Grt–Bt–Pl–Ky–Qz", system: "grt_bt", P: 6, T: 650, sample: {
+    pelite: { label: "Metapelite: Grt–Bt–Pl–Ky–Qz", system: "grt_bt", P: 6, T: 650, sample: { Al2SiO5: "ky",
       Grt: { SiO2: 37.52, TiO2: 0.05, Al2O3: 21.4, Cr2O3: 0.02, FeOt: 29.8, MnO: 1.85, MgO: 4.2, CaO: 4.5, Na2O: 0.03, K2O: 0.01 },
       Bt: { SiO2: 35.8, TiO2: 2.85, Al2O3: 18.5, FeOt: 18.2, MnO: 0.15, MgO: 11.2, CaO: 0.08, Na2O: 0.25, K2O: 9.4 },
       Pl: { SiO2: 60.1, Al2O3: 25.0, CaO: 6.6, Na2O: 7.6, K2O: 0.15 } }, pt: ["T_FerrySpear1978", "P_Koziol1988_GASP"] },
+    twoMica: { label: "Sillimanite schist: Bt–Ms (Pigage, 1976, 7A; in Wu, 2020)", system: "bt_ms", P: 4.7, T: 596, pt: ["T_WuChen2015_Bt", "P_Wu2020_Sil"], sample: { Al2SiO5: "sil",
+      Bt: { SiO2: 39.4, TiO2: 2.2, Al2O3: 18.9, FeOt: 17.5, MnO: 0.06, MgO: 10.0, Na2O: 0.26, K2O: 8.7 },
+      Ms: { SiO2: 45.8, TiO2: 0.66, Al2O3: 36.5, FeOt: 1.0, MnO: 0.01, MgO: 0.19, CaO: 0.02, Na2O: 1.2, K2O: 9.4 } } },
     lherzolite: { label: "Garnet lherzolite: Cpx–Opx–Grt (illustrative)", system: "two_px", P: 30, T: 1100, sample: {
       Cpx: { SiO2: 52.4, TiO2: 0.35, Al2O3: 4.1, Cr2O3: 0.9, FeOt: 3.1, MnO: 0.09, MgO: 16.2, CaO: 20.3, Na2O: 1.2, K2O: 0.01 },
       Opx: { SiO2: 56.8, TiO2: 0.08, Al2O3: 0.9, Cr2O3: 0.3, FeOt: 6.1, MnO: 0.13, MgO: 34.1, CaO: 0.85, Na2O: 0.12 },
@@ -229,6 +232,15 @@
     if (state.system === "gasp") {
       box.appendChild(el("p", { class: "form-hint", text: "GASP activities: a(Grs) = (γ·X_Grs)³, a(An) = γ·X_An. Leave γ An blank to calculate it with the feldspar model of Fuhrman & Lindsley (1988). γ An = 1 (ideal mixing) gives pressures about 1–2 kbar too high in natural metapelites." }));
       box.append(optField("gammaGrs", "γ Grs (garnet)", "0.05"), optField("gammaAn", "γ An (plagioclase)", "0.05", "calculated"));
+    }
+    if (["gasp", "bt_ms", "ms_only", "grt_bt", "grt_bt_pl"].includes(state.system)) {
+      const sel = el("select", { class: "select-input" }, [el("option", { value: "", text: "not entered" })].concat(Object.entries(L.AL2SIO5).map(([k, t]) => el("option", { value: k, text: t }))));
+      sel.value = state.sample.Al2SiO5 || "";
+      sel.addEventListener("change", () => { if (sel.value) state.sample.Al2SiO5 = sel.value; else delete state.sample.Al2SiO5; compute(); });
+      box.appendChild(el("div", { class: "form-group" }, [el("label", { text: "Al₂SiO₅ mineral seen in the rock" }), sel]));
+      box.appendChild(el("p", { class: "form-hint", text: state.system === "gasp" ? "With it, the automatic choice and the ensemble use only the equation made for that mineral, and none if the rock has no Al₂SiO₅ mineral. The P–T tab then says whether the result lies in the field of the mineral."
+        : state.system !== "bt_ms" ? "Optional. The P–T tab then says whether the result lies in the field of this mineral, a test that does not depend on the analyses."
+        : "Needed for a pressure: for the same rock the equations for andalusite, sillimanite and kyanite differ by about 5 kbar, and the analyses do not show which one is right. If the rock has two of them, use the mean of both results, as Wu (2020) did." }));
     }
     if (state.system === "grt_only") box.appendChild(optField("niOl", "Ni in coexisting olivine (ppm), for Canil (1999) and Sudholz et al. (2021)", "100"));
     if (state.system === "cpx_only") box.appendChild(optField("meltH2O", "H₂O in the coexisting melt (wt%), for Wang et al. (2021) eq. 2", "0.1", String((state.sample.Liq && state.sample.Liq.H2O) || 0))); // blank: H2O of the entered melt, else 0
@@ -431,6 +443,7 @@
       const parts = [];
       if (s.Grt) parts.push(`Grt: Alm ${fmt(s.Grt.XAlm, 3)}, Prp ${fmt(s.Grt.XPrp, 3)}, Grs ${fmt(s.Grt.XGrs, 3)}, Sps ${fmt(s.Grt.XSps, 3)}`);
       if (s.Bt) parts.push(`Bt: X_Mg ${fmt(s.Bt.XMg, 3)}, Ti ${fmt(s.Bt.cat.Ti, 3)} apfu (22 O)`);
+      if (s.Ms) parts.push(`Ms (11 O): Si ${fmt(s.Ms.cat.Si, 3)}, Al ${fmt(s.Ms.cat.Al, 3)}, Ti ${fmt(s.Ms.cat.Ti, 3)}`);
       if (s.Cpx) parts.push(`Cpx (6 O): Ca ${fmt(s.Cpx.cat.Ca, 3)}, Na ${fmt(s.Cpx.cat.Na, 3)}, Al_VI ${fmt(s.Cpx.cat.Al_VI, 3)}, Fe3+ (Lindsley) ${fmt(s.Cpx.Fe3_Lindsley, 3)}`);
       if (s.Opx) parts.push(`Opx (6 O): Ca ${fmt(s.Opx.cat.Ca, 3)}, Al ${fmt(s.Opx.cat.Al, 3)}, Mg/(Mg+Fe) ${fmt(s.Opx.cat.Mg / (s.Opx.cat.Mg + s.Opx.cat.Fe), 3)}`);
       if (s.Pl) parts.push(`Pl: An ${fmt(s.Pl.An, 3)}, Ab ${fmt(s.Pl.Ab, 3)}`);
@@ -489,6 +502,7 @@
     const tId = $("ptThermo").value, pId = $("ptBaro").value;
     const box = $("ptSummary");
     box.textContent = "";
+    if (ptAuto && /^P_Wu2020/.test(pId) && !state.sample.Al2SiO5) { lastPt = null; box.appendChild(el("p", { class: "alert-box alert-warning", text: `No pressure yet: ${L.limitWarning(pId, prepared())}.` })); drawPt(); return; }
     if (!tId || !pId) { box.appendChild(el("p", { text: "Enter the phases required by at least one thermometer and one barometer in the Calculator tab." })); return; }
     const opt = { Pmin: readNum("ptPmin") ?? 0, Pmax: readNum("ptPmax") ?? 70, eqOpt: JSON.parse(JSON.stringify(state.opt)) }; // a copy: the curves keep the options of the solution
     let det;
@@ -527,9 +541,13 @@
     row($("mcCal").checked ? "Errors of the equations (included above)" : "Errors of the equations (not included above)", `T ${L.errText(eT)}; P ${L.errText(eP)}`);
     if (mc && mc.T_C) row("Which ± to report", $("mcCal").checked ? "the σ above: it combines analytical and calibration error" : "switch on “Also propagate calibration error” and report that σ; the σ above is analytical error only");
     row("The real error can be larger", L.testedOf(eT) && L.testedOf(eP) ? "measured errors come from experiments on magmas, mostly hydrous, at up to 20 kbar; other compositions and higher pressures can give larger errors" : "published errors come from the data chosen by each equation's authors; for other samples, above all for pressure, the real error is often larger");
+    const pw = L.polymorphWarning(pId, det.T_K, det.P_kbar);
+    const seen = L.mineralCheck(state.sample.Al2SiO5, det.T_K, det.P_kbar, pId);
+    if (seen) row(`${seen.far ? "⚠ " : ""}Al₂SiO₅ mineral of the rock`, seen.text);
+    if (pw && !(seen && !seen.ok) && eP.system !== "gasp") row("⚠ Al₂SiO₅ polymorph", `${pw}; T or P is off, or the mineral outlived a change of conditions`);
     if (eP.system === "gasp") {
-      const pw = L.polymorphWarning(pId, det.T_K, det.P_kbar), gA = state.opt.gammaAn || L.gammaAn(prep.Pl, det.T_K, det.P_kbar), gG = state.opt.gammaGrs || 1, ideal = gA === 1 && gG === 1, at = (k, g) => L.evaluate(pId, prep, { T_K: det.T_K, opt: { ...state.opt, gammaAn: gA, [k]: 1.1 * g } }) - det.P_kbar;
-      if (pw) row("⚠ Al₂SiO₅ polymorph", `${pw}; choose the other GASP equation, or check the thermometer`);
+      const gA = state.opt.gammaAn || L.gammaAn(prep.Pl, det.T_K, det.P_kbar), gG = state.opt.gammaGrs || 1, ideal = gA === 1 && gG === 1, at = (k, g) => L.evaluate(pId, prep, { T_K: det.T_K, opt: { ...state.opt, gammaAn: gA, [k]: 1.1 * g } }) - det.P_kbar;
+      if (pw && !(seen && !seen.ok)) row("⚠ Al₂SiO₅ polymorph", `${pw}; choose the other GASP equation, or check the thermometer`);
       row(`${ideal ? "⚠ " : ""}Activities (GASP)`, `${ideal ? "ideal mixing (both γ = 1), which gives pressures about 1–2 kbar too high in natural metapelites; clear γ An in the Calculator, GASP system, to calculate it. " : `γ An ${fmt(gA, 2)} (${state.opt.gammaAn ? "entered" : "Fuhrman & Lindsley, 1988"}), γ Grs ${fmt(gG, 2)}. `}At this temperature, 10 % more γ An changes P by ${fmt(at("gammaAn", gA), 2)} kbar and 10 % more γ Grs by +${fmt(at("gammaGrs", gG), 2)} kbar`);
     }
     try {
@@ -948,10 +966,11 @@
     for (const r of rows.slice(1)) {
       if (!await step(batchRows.length)) return;
       if (!map.some((m, i) => m && m.k !== "Sample" && String(r[i] ?? "").trim() !== "")) { nEmpty++; continue; }
-      const sample = {}, meta = { Sample: "", P_kbar: 0, T_C: 0 }, bad = [], nd = [], rng = [], given = new Set();
+      const sample = {}, meta = { Sample: "", P_kbar: 0, T_C: 0 }, bad = [], nd = [], rng = [], given = new Set(); let alSi;
       map.forEach((m, i) => {
         if (!m) return;
         let v = String(r[i] ?? "").trim();
+        if (m.k === "Al2SiO5") { if (v !== "" && !MISSING.test(v)) { alSi = /^ky/i.test(v) ? "ky" : /^(sil|fib)/i.test(v) ? "sil" : /^and/i.test(v) ? "and" : /^(none|no|absent)$/i.test(v) ? "none" : null; if (!alSi) bad.push(head[i]); } return; }
         if (m.k) { if (m.k === "Sample") meta.Sample = v; else if (v !== "" && !MISSING.test(v)) { const x = toNum(v); if (Number.isFinite(x)) { meta[m.k] = m.conv(x); given.add(m.k); } else bad.push(head[i]); } return; }
         if (MISSING.test(v)) { nd.push(head[i]); v = ""; }
         const x = toNum(v);
@@ -973,6 +992,7 @@
       batchSamples.push(bad.length ? null : { name: meta.Sample, P: meta.P_kbar, T: meta.T_C, sample });
       if (bad.length) { skip(`non-numeric value in ${bad.join(", ")}; row skipped`); continue; }
       if (!Object.keys(sample).length) { batchSamples[batchSamples.length - 1] = null; skip("no analysis in this row"); continue; }
+      if (alSi) { sample.Al2SiO5 = alSi; out.Al2SiO5 = L.AL2SIO5[alSi]; }
       let s;
       try { s = L.prepare(withOpt(sample)); } catch (e) { skip(e.message); continue; }
       let unsolved = false;
@@ -1042,6 +1062,8 @@
         if (late.length) out["P–T from"] += `, except ΔFMQ, calculated at ${at.toFixed(0)} °C (${at === pair ? "oxide pair" : "median"})`;
       }
       for (const t of L.equilibriumTests(s, { T_K: unsolved ? NaN : meta.T_C + 273.15, P_kbar: meta.P_kbar })) out[t.name] = `${t.value.toFixed(3)} (${t.pass ? "pass" : "fail"})`;
+      const seen = missingCond.length && !unsolved && out["P–T from"] && !/^not solved/.test(out["P–T from"]) && L.mineralCheck(alSi, meta.T_C + 273.15, meta.P_kbar);
+      if (seen && seen.far) check.push(seen.text);
       if (check.length) out.Check = check.join("; ");
       if (beyond.length) out["Outside limits"] = beyond.join(", ");
       batchRows.push(out);
@@ -1086,6 +1108,7 @@
   /** Column header of a one-row-per-sample table → { k, conv } for the sample name, P or T, { ph, f } for an oxide, or null. */
   function colKey(h) {
     if (NAME_COL.test(h)) return { k: "Sample" };
+    if (/^(al2sio5|aluminosilicate|al-silicate)$/i.test(h)) return { k: "Al2SiO5" };
     const c = h.match(/^(P|T|pressure|temp\.?|temperature)[\s_,]*[([]?\s*(kbar|kb|GPa|MPa|(?:°|º|o|deg\.?)?\s?C|K)\s*[)\]]?$/i), u = c && c[2].toLowerCase().replace(/^(°|º|o|deg\.?)?\s?c$/, "c").replace(/^kb$/, "kbar");
     if (c && /^p/i.test(c[1]) === /bar|pa/.test(u)) return /bar|pa/.test(u) ? { k: "P_kbar", conv: (x) => +(x * { kbar: 1, gpa: 10, mpa: 0.01 }[u]).toFixed(6) } : { k: "T_C", conv: (x) => (u === "k" ? +(x - 273.15).toFixed(4) : x) };
     const [ph, ...rest] = h.split("_"), f = rest.join("_");
@@ -1101,7 +1124,7 @@
   const PHASE_ALIAS = [
     ["Amp", /^(amp|hbl|hb)(?![a-z])|^amph|hornbl|pargasit|hastingsit|edenit|tschermakit|kaersutit|^alkali[ -]*amph/], ["Grt", /^(grt|gt)|garnet|^(almandin|pyrope|grossular|spessartin|andradit)/],
     ["Kfs", /^(kfs|ksp|san|afs)(?![a-z])|^k-?[ ]?(feld|spar|fsp)|^alkali|^(sanidin|orthoclas|microclin|anorthoclas)/], ["Pl", /^(pl|plg)(?![a-z])|plagiocl|^plag|^(albit|oligoclas|andesin|labradorit|bytownit|anorthit)/],
-    ["Bt", /^bt(?![a-z])|^bio|^phlogopit/], ["Opx", /^opx|orthopyrox|^(enst|bronzit|hypersthen|ferrosilit)/], ["Cpx", /^cpx|clinopyrox|^(omph|diops|aug|hedenbergit|jadeit)/],
+    ["Bt", /^bt(?![a-z])|^bio|^phlogopit/], ["Ms", /^(ms|mus|wm|phe|phg)(?![a-z])|muscovit|phengit|^sericit|white mica/], ["Opx", /^opx|orthopyrox|^(enst|bronzit|hypersthen|ferrosilit)/], ["Cpx", /^cpx|clinopyrox|^(omph|diops|aug|hedenbergit|jadeit)/],
     ["Ol", /^ol(?![a-z])|^oliv|^(forsterit|fayalit)/], ["Ilm", /^(ilm|hem)(?![a-z])|ilmenit|^hematit/], ["Sp", /^(sp|spl|chr|crt|mt|mag|timt|ti-mt|tmt|usp|ulv)(?![a-z])|spinel|magnetit|chromit|^(hercynit|ulv[oö])/],
     ["Liq", /^(liq|gl|wr)(?![a-z])|^(liquid|melt|whole)|glass/]];
   const phaseCode = (name) => { const t = String(name).trim().toLowerCase(), m = PHASE_ALIAS.find(([, re]) => re.test(t)); return m ? m[0] : null; };
@@ -1776,6 +1799,7 @@
       clean[ph] = {};
       for (const f of PHASE_FIELDS(ph)) if (Number.isFinite(comp[f])) clean[ph][f] = comp[f];
     }
+    if (obj.sample && Object.hasOwn(L.AL2SIO5, obj.sample.Al2SiO5)) clean.Al2SiO5 = obj.sample.Al2SiO5;
     // options come from untrusted links/files: accept only known keys with the expected type
     const o = obj.opt && typeof obj.opt === "object" ? obj.opt : {}, opt = { gammaGrs: 1, cpxFe2: "total" };
     for (const [k, [lo, hi]] of Object.entries(OPT_NUM)) if (Number.isFinite(o[k]) && o[k] >= lo && o[k] <= hi) opt[k] = o[k];

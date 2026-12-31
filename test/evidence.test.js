@@ -533,6 +533,22 @@ for (const [zr, p, ref] of [[112, 10, 750], [129, 10, 758], [59, 10, 718], [60, 
     2.2930 .3580 .2600 .1030 569 5.475
     2.1570 .6240 .1680 .0510 691 6.309`)) direct("P_Wu2019", { Grt: { cat: { Fe, Mg, Ca, Mn } } }, T + K, P, 0.005, "Wu (2019), Table S1");
 }
+{ // Wu (2020), Lithos 372–373, 105668 (CC BY), Table S1. Al2SiO5 mineral (0 andalusite, 1 sillimanite, 2 kyanite); Si Ti Al Fe Mg Na K of biotite, then of muscovite (11 O); garnet–biotite T and the biotite–muscovite P at it;
+  // T of Ti in biotite (Wu & Chen, 2015) and its pressure. Lowest, middle and highest pressure for each mineral. The author's spreadsheet (Table S3) leaves out the K ratio that the paper prints: up to 0.1 kbar
+  for (const [al, bSi, bTi, bAl, bFe, bMg, bNa, bK, Si, Ti, Al, Fe, Mg, Na, K_, T, P, Tt, Pt] of table(`
+    0 2.6716 0.1383 1.7178 1.2006 1.1179 0.0497 0.9134 2.9868 0.0455 2.8292 0.1563 0.0471 0.1479 0.8285 537.0 1.035 567.5 1.848
+    0 2.6813 0.1058 1.7908 1.2816 1.0107 0.0267 0.8590 3.0293 0.0298 2.8890 0.0435 0.0436 0.1324 0.7897 572.0 3.513 561.8 3.229
+    0 2.7248 0.0892 1.7305 1.1655 1.1272 0.0448 0.8999 3.0439 0.0222 2.8338 0.0695 0.0615 0.1142 0.8541 594.0 4.120 518.1 2.066
+    1 2.6925 0.0725 1.7610 1.2897 1.1147 0.0282 0.8074 3.0713 0.0252 2.8257 0.0516 0.0480 0.1604 0.7724 546.0 3.178 489.7 2.036
+    1 2.6852 0.1481 1.7562 1.2155 1.0125 0.0552 0.8645 3.2888 0.0289 2.4505 0.0807 0.1489 0.1128 0.7947 613.0 4.684 625.3 4.947
+    1 2.7735 0.0736 1.7601 1.3621 0.7911 0.0148 1.0028 3.1530 0.0406 2.6921 0.0611 0.0658 0.0306 0.8579 724.0 7.347 562.4 4.081
+    2 2.7667 0.0910 1.6187 0.9192 1.4944 0.0597 0.8204 3.0641 0.0250 2.8155 0.0444 0.0752 0.2600 0.6937 471.0 4.731 532.1 6.411
+    2 2.7650 0.0765 1.6049 0.9886 1.4824 0.0475 0.8265 3.1098 0.0198 2.6704 0.1431 0.1054 0.2547 0.7166 602.0 7.596 496.1 5.261
+    2 2.7920 0.2120 1.5170 0.7710 1.4640 0.0130 0.3920 3.1830 0.0810 2.5090 0.0680 0.1650 0.0420 0.8990 617.0 11.323 745.4 13.734`)) {
+    const s = { Bt: { cat: { Si: 2 * bSi, Ti: 2 * bTi, Al: 2 * bAl, Fe: 2 * bFe, Mg: 2 * bMg, Na: 2 * bNa, K: 2 * bK } }, Ms: { cat: { Si, Ti, Al, Fe, Mg, Na, K: K_ } } };
+    direct("P_Wu2020_" + ["And", "Sil", "Ky"][al], s, T + K, P, 0.01, "Wu (2020), Table S1"); direct("T_WuChen2015_Bt", s, Pt, Tt, 0.1, "Wu (2020), Table S1");
+  }
+}
 { // Ganguly et al. (1996), Fig. 10a: 12 granulites of the Ruby Range at 6 kbar. X(Ca), X(Mn) of garnet and Kd from the Ellis & Green and Krogh temperatures of their Fig. 10b; garnet Mg/(Mg + Fe) set to 0.2 (0.15–0.3 changes T by 5 °C).
   // With the sign of W(FeCa) as printed in their eq. 8 the last sample would be 60 °C too high
   for (const [Ca, Mn, kd, T] of table(`

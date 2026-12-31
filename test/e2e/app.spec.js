@@ -2,7 +2,7 @@
 const { test, expect } = require("@playwright/test");
 const L = require("../../lithopt-core.js");
 
-const PRESETS = ["pelite", "lherzolite", "reeLherzolite", "eclogite", "granulite", "charnockite", "amphibolite", "spinel", "chondrite", "basalt", "phonolite", "amphibole", "mantleGrt", "granite", "zircon", "olNi", "ampLiq", "ampPlag", "feTi", "mtLiq"];
+const PRESETS = ["pelite", "twoMica", "lherzolite", "reeLherzolite", "eclogite", "granulite", "charnockite", "amphibolite", "spinel", "chondrite", "basalt", "phonolite", "amphibole", "mantleGrt", "granite", "zircon", "olNi", "ampLiq", "ampPlag", "feTi", "mtLiq"];
 
 test.beforeEach(async ({ page }) => {
   const errors = [];
@@ -171,6 +171,27 @@ test("GASP: activity effect is shown, and a solution in the other Al2SiO5 field 
   const P = () => page.evaluate(() => document.querySelector("#ptSummary .kpi-P strong").textContent.replace(/[^0-9.]/g, "")), model = +(await P());
   await page.click('[data-tab="tab-calc"]'); await page.selectOption("#systemSelect", "gasp"); await page.getByLabel("γ An (plagioclase)").fill("1");
   await page.click('[data-tab="tab-pt"]'); await page.click("#runPtBtn"); await expect(sum).toContainText("ideal mixing"); expect(+(await P())).toBeGreaterThan(model + 1);
+});
+
+test("two-mica schist: no pressure without the Al2SiO5 mineral; the choice is kept in links, report and batch files", async ({ page }) => {
+  await page.selectOption("#presetSelect", "twoMica"); const al = page.getByLabel("Al₂SiO₅ mineral seen in the rock"), sum = page.locator("#ptSummary");
+  await expect(al).toHaveValue("sil"); await page.click('[data-tab="tab-pt"]'); await page.click("#runPtBtn"); await expect(sum).toContainText("594.9 °C"); await expect(sum).toContainText("4.69 kbar");
+  const snap = await page.evaluate(() => window.LithoPTApp.snapshot()); expect(snap.sample.Al2SiO5).toBe("sil");
+  await page.click('[data-tab="tab-calc"]'); await al.selectOption(""); await expect(page.locator("#resultsBody")).toContainText("which Al₂SiO₅ mineral the rock has");
+  await page.click('[data-tab="tab-batch"]');
+  const csv = "Sample,Al2SiO5,Bt_SiO2,Bt_TiO2,Bt_Al2O3,Bt_FeOt,Bt_MgO,Bt_Na2O,Bt_K2O,Ms_SiO2,Ms_TiO2,Ms_Al2O3,Ms_FeOt,Ms_MgO,Ms_Na2O,Ms_K2O\n" + ["a,Sil", "b,", "c,kyanite", "d,rubbish"].map((x) => `${x},39.4,2.2,18.9,17.5,10,.26,8.7,45.8,.66,36.5,1,.19,1.2,9.4`).join("\n");
+  await page.setInputFiles("#csvFileInput", { name: "m.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  const row = (i) => page.locator("#batchTable tbody tr").nth(i);
+  await expect(row(0)).toContainText("Wu (2020) biotite–muscovite, sillimanite"); await expect(row(1)).toContainText("not solved"); await expect(row(2)).toContainText("Wu (2020) biotite–muscovite, kyanite"); await expect(row(3)).toContainText("non-numeric value in Al2SiO5");
+  await row(1).getByRole("button").first().click(); await expect(al).toHaveValue(""); await page.click('[data-tab="tab-pt"]'); await page.click("#runPtBtn"); await expect(sum).toContainText("No pressure yet");
+  await page.click('[data-tab="tab-batch"]'); await row(2).getByRole("button").first().click(); await expect(al).toHaveValue("ky"); expect(page.errors).toEqual([]);
+});
+
+test("metapelite: the result is compared with the Al2SiO5 mineral entered", async ({ page }) => {
+  await page.selectOption("#presetSelect", "pelite"); const al = page.getByLabel("Al₂SiO₅ mineral seen in the rock"), sum = page.locator("#ptSummary");
+  await expect(al).toHaveValue("ky"); await page.click('[data-tab="tab-pt"]'); await page.click("#runPtBtn"); await expect(sum).toContainText("like the mineral entered");
+  await page.click('[data-tab="tab-calc"]'); await al.selectOption("and"); await page.click('[data-tab="tab-pt"]'); await page.click("#runPtBtn"); await expect(sum).toContainText("⚠ Al₂SiO₅ mineral of the rock"); await expect(sum).toContainText("kbar above the andalusite field");
+  expect(page.errors).toEqual([]);
 });
 
 test("ensemble: disagreeing barometers raise a warning and can be left out", async ({ page }) => {

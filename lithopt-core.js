@@ -1,5 +1,5 @@
 /**
- * LithoPT core engine v4.10.0
+ * LithoPT core engine v4.11.0
  * Author: Kishan Tiwari <kishantiwari@iitkgp.ac.in>
  *
  * Pure, DOM-free calculation library: stoichiometry, mineral components, thermobarometric
@@ -19,7 +19,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const VERSION = "4.10.0";
+  const VERSION = "4.11.0";
   const R = 8.314462618; // J mol⁻¹ K⁻¹ (CODATA 2018)
   const ln = Math.log, log10 = Math.log10;
 
@@ -86,6 +86,7 @@
       XCa_FMC: c.Ca / fmc, MgNo: c.Mg / (c.Mg + c.Fe), XAl: c.Al / (c.Al + c.Cr), XCr: c.Cr / (c.Al + c.Cr)
     };
   }
+  function muscovite(comp) { return { cat: cationsPerOxygen(comp, 11) }; }
   function biotite(comp) { const c = cationsPerOxygen(comp, 22); return { cat: c, XMg: c.Mg / (c.Mg + c.Fe) }; }
   function pyroxene(comp) { // 6 O; tetrahedral Al fills Si to 2
     const c = cationsPerOxygen(comp, 6);
@@ -152,7 +153,7 @@
   const MINERAL_BASIS = {
     Garnet: { nOx: 12, nCat: 8 }, Clinopyroxene: { nOx: 6, nCat: 4 }, Orthopyroxene: { nOx: 6, nCat: 4 },
     Olivine: { nOx: 4, nCat: 3 }, Spinel: { nOx: 4, nCat: 3 }, Ilmenite: { nOx: 3, nCat: 2 }, Plagioclase: { nOx: 8, nCat: 5 },
-    "Alkali feldspar": { nOx: 8, nCat: 5 }, Biotite: { nOx: 22, nCat: null }, Amphibole: { nOx: 23, nCat: null }
+    "Alkali feldspar": { nOx: 8, nCat: 5 }, Biotite: { nOx: 22, nCat: null }, Muscovite: { nOx: 11, nCat: null }, Amphibole: { nOx: 23, nCat: null }
   };
   /** Structural formula; Droop Fe3+ only where the ideal cation total is fixed. */
   function structuralFormula(mineral, comp) {
@@ -174,6 +175,9 @@
     grt_opx: { name: "Garnet–orthopyroxene", phases: ["Grt", "Opx"] },
     gasp: { name: "GASP (garnet–Al2SiO5–plagioclase–quartz)", phases: ["Grt", "Pl"] },
     grt_bt_pl: { name: "Garnet–biotite–plagioclase–quartz (metapelite)", phases: ["Grt", "Bt", "Pl"] },
+    bt_ms: { name: "Biotite–muscovite–Al2SiO5–quartz (metapelite)", phases: ["Bt", "Ms"] },
+    bt_only: { name: "Biotite-only (metapelite: Ti)", phases: ["Bt"] },
+    ms_only: { name: "Muscovite-only (metapelite: Ti)", phases: ["Ms"] },
     grt_opx_pl: { name: "Garnet–orthopyroxene–plagioclase–quartz (granulite)", phases: ["Grt", "Opx", "Pl"] },
     grt_cpx_pl: { name: "Garnet–clinopyroxene–plagioclase–quartz (granulite)", phases: ["Grt", "Cpx", "Pl"] },
     grt_amp_pl: { name: "Garnet–hornblende–plagioclase–quartz (garnet amphibolite)", phases: ["Grt", "Amp", "Pl"] },
@@ -207,7 +211,7 @@
     return { c13, c23: cationsPerOxygen(comp, 23), MgNo: cat.Mg / (cat.Mg + cat.Fe) };
   }
   const PHASE_MODEL = {
-    Grt: garnet, Bt: biotite, Cpx: clinopyroxene, Opx: orthopyroxene, Pl: feldspar, Kfs: feldspar, Ol: olivine, Sp: spinel, Ilm: ilmenite, Liq: liquid, Amp: amphibole,
+    Grt: garnet, Bt: biotite, Ms: muscovite, Cpx: clinopyroxene, Opx: orthopyroxene, Pl: feldspar, Kfs: feldspar, Ol: olivine, Sp: spinel, Ilm: ilmenite, Liq: liquid, Amp: amphibole,
     Trace: (t) => Object.assign({}, t)
   };
 
@@ -398,8 +402,16 @@
   }
   /** Garnet X(Fe, Mg, Ca, Mn) and biotite X(Fe, Mg, Al(VI), Ti) with the ferric iron assumed by Holdaway (2000): 3 % of Fe in garnet, 11.6 % in biotite. */
   function holdawaySites(s) {
-    const c = s.Grt.cat, b = s.Bt.cat, g = [0.97 * c.Fe, c.Mg, c.Ca, c.Mn], t = [0.884 * b.Fe, b.Mg, Math.max(0, b.Al - Math.max(0, 8 - b.Si)), b.Ti], n = (a) => { const z = a.reduce((p, v) => p + v, 0); return a.map((v) => v / z); };
-    return { g: n(g), b: n(t) };
+    const c = s.Grt.cat, g = [0.97 * c.Fe, c.Mg, c.Ca, c.Mn];
+    return { g: shares(g), b: biotiteSites(s) };
+  }
+  const shares = (a) => { const z = a.reduce((p, v) => p + v, 0); return a.map((v) => v / z); };
+  const biotiteSites = (s) => { const b = s.Bt.cat; return shares([0.884 * b.Fe, b.Mg, Math.max(0, b.Al - Math.max(0, 8 - b.Si)), b.Ti]); };
+  /** Biotite–muscovite barometer, Wu (2020) eqs 6–8 (bar, K): annite + 3 rutile + Al2SiO5 = 3 ilmenite + quartz + muscovite. */
+  function btMs(s, T, [a, b, c, d, e, g]) {
+    const [F, M, A, Ti] = biotiteSites(s), t = s.Bt.cat, m = s.Ms.cat, q = 1 - F, bSi = t.Si / 2;
+    const lnK = ln(m.K * ((m.Si + m.Al - 4) / 2) ** 2 * (4 - m.Si) * m.Si ** 3) - ln(t.K / 2 * F ** 3 * (4 - bSi) * bSi ** 3);
+    return (a + b * T + (A + Ti) * (c * A + d * Ti) + e * A * Ti + g * (T * (-8.314 * lnK - q * (3.68 * M + 238.585 * A + 370.39 * Ti)) + q * (5333 * M + 209850 * A + 310990 * Ti))) / 1000;
   }
   /** Garnet–biotite–plagioclase–quartz barometer, Wu et al. (2004) eq. 16 (Mg) or 17 (Fe). P (bar) enters the right side through small excess volumes. */
   function gbpq(s, T, fe) {
@@ -454,8 +466,26 @@
   const GRANULITE = { trange: [690, 950], tnote: "the temperatures of the granulites Newton & Perkins (1982) applied it to",
     // garnet: the range for which they justify the mixing model, and their exclusion of Mn ≥ Mg/3; plagioclase: anorthite activity probably too low below An20 (Eckert et al., 1991)
     limit: (s) => outOf([["garnet X(Mg)", s.Grt.XPrp, 0.05, 0.4], ["garnet X(Ca)", s.Grt.XGrs, 0.05, 0.4], ["garnet Mn/Mg", s.Grt.cat.Mn / s.Grt.cat.Mg, -Infinity, 0.33], ["plagioclase X(An)", s.Pl.An, 0.2, Infinity]]) };
+  /** Stable Al2SiO5 mineral after Pattison (1992), the lines drawn on the P–T diagram. */
+  const al2sio5Field = (T_K, P) => { const d = T_K - 823.15; return P > 4.5 + (d < 0 ? 0.0115 : 0.0207) * d ? "ky" : d > 0 && P > 4.5 - 0.016 * d ? "sil" : "and"; };
+  /** Does a P–T point lie in the field of the Al2SiO5 mineral entered for the rock? null if none is entered; `far`: more than 1 kbar (or 25 °C) outside. */
+  function mineralCheck(al, T_K, P, pId) {
+    if (!["ky", "sil", "and"].includes(al)) return null;
+    const f = al2sio5Field(T_K, P), n = AL2SIO5; if (f === al) return { ok: true, far: false, text: `the P–T lies in the ${n[al]} field, like the mineral entered` + (/^P_Wu2020/.test(pId) ? "; this is no test here, because the barometer was fitted to rocks with this mineral" : "") };
+    const d = T_K - 823.15, up = 4.5 + (d < 0 ? 0.0115 : 0.0207) * d, low = 4.5 - 0.016 * d;
+    let far, by;
+    if (al === "sil" && d <= 0) { const need = P > 4.5 ? (P - 4.5) / 0.0207 : (4.5 - P) / 0.016; far = need - d > 25; by = `${(need - d).toFixed(0)} °C below`; } // no sillimanite at this T
+    else if (al === "and" && low <= 0) { far = true; by = "too hot for"; }
+    else { const x = al === "ky" ? P - up : al === "and" ? P - (d < 0 ? up : low) : f === "ky" ? P - up : P - low; far = Math.abs(x) > 1; by = `${Math.abs(x).toFixed(1)} kbar ${x > 0 ? "above" : "below"}`; }
+    return { ok: false, far, text: `the P–T lies in the ${n[f]} field, ${by} the ${n[al]} field; ` + (far ? "of 575 metapelites with known mineral, only 1–3 % miss by that much. Check the analyses, equilibrium and the thermometer, or whether the mineral outlived a change of conditions" : "a miss of up to 1 kbar or 25 °C is within the usual error") };
+  }
   /** Why a GASP solution contradicts the Al2SiO5 polymorph its equation assumes (kyanite–sillimanite line of Pattison, 1992), else null. */
   function polymorphWarning(pId, T_K, P) {
+    const w = /^P_Wu2020_(\w+)$/.exec(pId);
+    if (w) { // the lines drawn on the P–T diagram
+      const f = al2sio5Field(T_K, P), a = w[1].toLowerCase();
+      return f === a ? null : `the solution lies in the ${AL2SIO5[f]} field, but this equation is for rocks with ${AL2SIO5[a]}`;
+    }
     if (!/^P_Koziol1988_GASP/.test(pId)) return null;
     const ky = P > 4.5 + 0.0207 * (T_K - 273.15 - 550), assumed = pId === "P_Koziol1988_GASP";
     return ky === assumed ? null : `the solution lies in the ${ky ? "kyanite" : "sillimanite (or andalusite)"} field, but this equation assumes ${assumed ? "kyanite" : "sillimanite"}`;
@@ -649,6 +679,23 @@
         return (-8904.5 + 24.542 * T + 0.45 * 8.3144 * T * ln(C / F) + 0.15 * (a * T + c)) / (1 - 0.15 * b) / 1000;
       } },
 
+    // ---- Micas of metapelites. Formulas on 11 O with all Fe as FeO, then 11.6 % of the Fe of biotite as Fe3+ ----
+    // Error: the author's value, then the scatter against GASP (author's Table S1; andalusite: 11 rocks only, so each study was left out in turn) combined with the 2 kbar of GASP itself
+    ...[["Sil", "sillimanite", 7, "±1.6–2.2 kbar", [-14151.6, 19.402, 34932.2, -61027.8, 85560.6, -0.019]], ["Ky", "kyanite", 8, "±1.6–2.3 kbar", [-8474.4, 14.218, 25533.6, 537299.4, -810677.0, -0.165]],
+      ["And", "andalusite", 6, "±1.6–2.8 kbar", [-22195.5, 27.819, 112956.5, -393690.1, 227396.2, 0.015]]].map(([k, al, eq, see, c]) => ({ id: "P_Wu2020_" + k, system: "bt_ms", kind: "P", src: PUB, name: `Wu (2020) biotite–muscovite, ${al}`, doi: "10.1016/j.lithos.2020.105668", see,
+      range: `Metapelites with quartz, ilmenite, rutile and ${al}, 470–760 °C, 1–12 kbar; without rutile the result is an upper limit. Eq. ${eq}, fitted to GASP pressures. The pressure follows mainly from the temperature and from the Al₂SiO₅ mineral, little from the micas: for rocks without garnet or plagioclase`,
+      trange: [470, 760], tnote: "the temperatures of its calibration data", prange: [1, 12],
+      limit: (s) => { const b = s.Bt.cat, m = s.Ms.cat; return outOf([["muscovite Si (11 O)", m.Si, 2.94, 3.33], ["muscovite Al(VI) (11 O)", m.Si + m.Al - 4, 1.35, 1.98], ["muscovite K (11 O)", m.K, 0.53, 0.99], ["biotite Ti (11 O)", b.Ti / 2, 0.02, 0.28], ["biotite Al(VI) (11 O)", (b.Si + b.Al) / 2 - 4, 0.25, 0.64], ["biotite Fe (11 O)", b.Fe / 2, 0.75, 1.86], ["biotite Mg (11 O)", b.Mg / 2, 0.38, 1.67]]); },
+      fn: (s, T) => btMs(s, T, c) })),
+    { id: "T_WuChen2015_Bt", system: "bt_only", kind: "T", src: PUB, name: "Ti-in-biotite, Wu & Chen (2015)", doi: "10.1007/s11434-014-0674-y", see: "±50–60 °C", prange: [1, 19],
+      range: "Metapelites with ilmenite or rutile, 450–840 °C, 1–19 kbar; biotite X(Ti) 0.02–0.14. Error: the authors’ value, then the scatter against garnet–biotite temperatures (55 °C, 289 rocks) combined with the 25 °C of those temperatures. Below 1 kbar biotite takes up more Ti and the result is too high (Ariza-Acero et al., 2026)",
+      limit: (s) => outOf([["biotite X(Ti)", biotiteSites(s)[3], 0.02, 0.14]]),
+      fn: (s, P) => { const [F, M, , Ti] = biotiteSites(s); return Math.exp(6.313 + 0.224 * ln(Ti) - 0.288 * ln(F) - 0.449 * ln(M) + 0.015 * P) + 273.15; } },
+    { id: "T_WuChen2015_Ms", system: "ms_only", kind: "T", src: PUB, name: "Ti-in-muscovite, Wu & Chen (2015)", doi: "10.1016/j.lithos.2014.11.008", see: "±65–75 °C", prange: [1, 14],
+      range: "Metapelites with ilmenite and kyanite, sillimanite or andalusite, 450–800 °C, 1–14 kbar. Error: the authors’ value, then the scatter against garnet–biotite temperatures (70 °C, 256 rocks) combined with the 25 °C of those temperatures",
+      limit: (s) => { const m = s.Ms.cat; return outOf([["muscovite Ti (11 O)", m.Ti, 0.01, 0.07], ["muscovite Fe (11 O)", m.Fe, 0.03, 0.16], ["muscovite Mg (11 O)", m.Mg, 0.01, 0.32], ["muscovite Mg/(Mg + Fe)", m.Mg / (m.Mg + m.Fe), 0.05, 0.73]]); },
+      fn: (s, P) => { const m = s.Ms.cat; return Math.exp(7.258 + 0.289 * ln(m.Ti) + 0.158 * m.Mg / (m.Fe + m.Mg) + 0.031 * ln(pos(P))) + 273.15; } },
+
     // ---- Granulites: anorthite + pyroxene = garnet + quartz (Eckert et al., 1991, eqs 8 and 9, with the activities of Newton & Perkins, 1982, eqs 7–11) ----
     { id: "P_Eckert1991_Opx", system: "grt_opx_pl", kind: "P", src: PUB, name: "Eckert et al. (1991) garnet–orthopyroxene–plagioclase–quartz", doi: null, ref: "Am. Mineral. 76, 148–160", see: "±1.55 kbar",
       range: "Granulites and charnockites with quartz. The error covers enthalpy and entropy only, not the activity models. All Fe as Fe²⁺", ...GRANULITE,
@@ -720,8 +767,8 @@
     { id: "T_Hayden2008_ZrTtn", system: "trace", kind: "T", src: PUB, name: "Zr-in-titanite, Hayden et al. (2008)", doi: "10.1007/s00410-007-0256-y", see: "±20 °C", prange: [2, 24],
       range: "Titanite + rutile/zircon/quartz buffered; 2–24 kbar", inputs: ["Zr_ttn", "aTiO2", "aSiO2"],
       fn: (s, P) => { const t = s.Trace; return (7708 + 960 * P / 10) / (10.52 - log10(t.Zr_ttn) - log10(t.aTiO2) - log10(t.aSiO2)) + 0.15; } },
-    { id: "T_Henry2005_TiBt", system: "trace", kind: "T", src: PUB, name: "Ti-in-biotite, Henry et al. (2005)", doi: "10.2138/am.2005.1498", see: "±24 °C", prange: [3, 6], pnote: "has no pressure term", limit: (s) => outOf([["biotite Ti (22 O)", s.Trace.Ti_bt_apfu, 0.04, 0.6], ["biotite X(Mg)", s.Trace.XMg_bt, 0.275, 1]]),
-      range: "Graphitic peraluminous metapelites with ilmenite/rutile, 3–6 kbar, 480–800 °C; Ti 0.04–0.6 apfu, X_Mg 0.275–1 (22 O)", inputs: ["Ti_bt_apfu", "XMg_bt"],
+    { id: "T_Henry2005_TiBt", system: "trace", kind: "T", src: PUB, name: "Ti-in-biotite, Henry et al. (2005)", doi: "10.2138/am.2005.1498", see: "±24–52 °C", prange: [3, 6], pnote: "has no pressure term", limit: (s) => outOf([["biotite Ti (22 O)", s.Trace.Ti_bt_apfu, 0.04, 0.6], ["biotite X(Mg)", s.Trace.XMg_bt, 0.275, 1]]),
+      range: "Graphitic peraluminous metapelites with ilmenite/rutile, 3–6 kbar, 480–800 °C; Ti 0.04–0.6 apfu, X_Mg 0.275–1 (22 O). Error: the authors’ value, then the scatter against garnet–biotite temperatures of 129 metapelites, not all graphitic", inputs: ["Ti_bt_apfu", "XMg_bt"],
       fn: (s) => { const t = s.Trace; return Math.pow((ln(t.Ti_bt_apfu) + 2.3594 + 1.7283 * t.XMg_bt ** 3) / 4.6482e-9, 0.333) + 273.15; } },
     { id: "T_Thomas2010_TiQz", system: "trace", kind: "T", src: PUB, name: "Ti-in-quartz, Thomas et al. (2010)", doi: "10.1007/s00410-010-0505-3", see: "±20–140 °C", prange: [5, 20],
       range: "5–20 kbar, 700–940 °C experiments", inputs: ["Ti_qz", "aTiO2"],
@@ -1642,6 +1689,7 @@
   // Pyroxenes of peridotite: these limits hold for all 47 mantle experiments of Brey et al. (1990) and Taylor (1998) and for 4 of 240 magmatic pairs
   const mantlePyroxenes = (s) => !!(s.Cpx && s.Opx) && s.Opx.cat.Mg / (s.Opx.cat.Mg + s.Opx.cat.Fe) > 0.87 && num(s.raw.Cpx.Cr2O3) > 0.5;
   const NOT_WITH_GARNET = new Set(["P_Put2008_eq29c", "P_Put2008_eq32a", "P_Put2008_eq38", "P_Put2008_eq39", "P_Wang2021_eq1", "T_Put2008_eq32d", "T_Put2008_eq36", "T_Put2008_eq37", "T_Wang2021_eq2"]);
+  const AL2SIO5 = { ky: "kyanite", sil: "sillimanite", and: "andalusite", none: "none" };
   /** Why an equation made for other rocks is known to fail for this prepared sample, else null. The automatic choice and the ensemble leave such equations out, like restricted ones. */
   function knownToFail(eqId, s) {
     const e = EQ[eqId]; if (!s || !s.raw) return null;
@@ -1649,9 +1697,15 @@
       const x = s.Cpx.cat.Cr / (s.Cpx.cat.Cr + s.Cpx.cat.Al), why = s.Liq ? "melt entered" : x < 0.06 ? `clinopyroxene Cr/(Cr + Al) ${x.toFixed(2)}` : null;
       return why && `${why}: made for Cr-diopside of garnet peridotite, this equation has errors of 100 °C and 10 kbar or more for eclogites and magmas`;
     }
+    // The Al2SiO5 mineral seen in the rock (sample.Al2SiO5). For the same rock the three equations of Wu (2020) lie 5 kbar apart (median of 298 rocks; 5–95 %: 3–9), and two or three of them fall into their own field in 289, so the pressure cannot tell which mineral it was
+    const need = eqId === "T_WuChen2015_Ms" ? "any" : /^P_(Koziol1988_GASP$|Wu2020_Ky)/.test(eqId) ? "ky" : /^P_(Koziol1988_GASP_sil$|Wu2020_Sil)/.test(eqId) ? "sil" : eqId === "P_Wu2020_And" ? "and" : null, seen = s.raw.Al2SiO5;
+    if (need && seen === "none") return `no Al₂SiO₅ mineral in the rock, which this equation needs${/GASP/.test(eqId) ? ": its pressure is only an upper limit" : ""}`;
+    if (need && need !== "any" && seen && seen !== need && !(seen === "and" && /GASP_sil$/.test(eqId))) return `you entered ${AL2SIO5[seen]}, but this equation is for rocks with ${AL2SIO5[need]}`;
+    if (!seen && /^P_Wu2020/.test(eqId)) return "say in the Calculator, system Biotite–muscovite, which Al₂SiO₅ mineral the rock has: for the same rock the three equations of Wu (2020) differ by about 5 kbar";
     const mafic = s.Cpx ? "clinopyroxene" : s.Amp ? "amphibole" : s.Opx ? "orthopyroxene" : null;
     if (mafic && /^P_Koziol1988_GASP/.test(eqId)) return `${mafic} present: GASP needs kyanite or sillimanite, which such rocks rarely contain; use it only if you have seen one of them`;
-    if (mafic && /^P_Wu20(04|19)/.test(eqId)) return `${mafic} present: this barometer was made for metapelites`;
+    if (mafic && /^(P_Wu20(04|19|20)|T_WuChen2015)/.test(eqId)) return `${mafic} present: this ${e.kind === "P" ? "barometer" : "thermometer"} was made for metapelites`;
+    if (s.Liq && /^(P_Wu2020|T_WuChen2015)/.test(eqId)) return "melt entered: this equation was made for metapelites, not for micas of magmas";
     // Six garnet amphibolites (Kohn & Spear, 1990, Table 2; 520–600 °C, 3.8–9 kbar): thermometers 250–380 °C too high, barometers wrong by 2–17 kbar (RMSE); Liao et al. (2021), made for metamorphic rocks too: 32 °C
     if (s.Grt && !s.Liq && (e.system === "amp_only" || eqId === "P_Molina2015") && eqId !== "T_Liao2021") return `garnet present, no melt entered: made for magmas, this equation gives ${e.kind === "P" ? "wrong pressures (errors of 2–17 kbar)" : "temperatures 250–380 °C too high"} for garnet amphibolites`;
     // 80 runs of Harley (1984) up to 20 kbar, orthopyroxene Mg# 0.19–0.73: these barometers read 1–2 kbar too high at Mg# 0.62–0.80 and 9–10 kbar below 0.35, the thermometer 147 °C too low. Mantle runs have 0.87–0.96
@@ -1816,7 +1870,7 @@
       ambiguous: !!(best.phase !== "Liq" && cands[1] && cands[0].score - cands[1].score < 0.1), candidates: cands.slice(0, 3) };
   }
 
-  const TOTAL_OK = { Sp: [97, 102], Ilm: [97, 102], Bt: [92, 98], Amp: [95, 99.5], Liq: [0, 102] }; // others 98.5–101.5
+  const TOTAL_OK = { Sp: [97, 102], Ilm: [97, 102], Bt: [92, 98], Ms: [92, 97], Amp: [95, 99.5], Liq: [0, 102] }; // others 98.5–101.5
   const sampleTotal = (c) => MINERAL_OXIDES.concat(["P2O5", "H2O"]).reduce((a, o) => a + num(c[o]), 0);
   /** Pairs of phases with identical analyses, usually a row or column pasted twice. */
   function copiedPhases(sample) {
@@ -1873,10 +1927,11 @@
       // (90 %) than GASP (83 %) and the garnet-only barometer of Wu (2019) (85 %); triple point and slopes of Pattison (1992). The two others give up their precision score
       // Fe–Mg exchange in granulites with orthopyroxene: 84–121 °C below Al in orthopyroxene on average in 281 aluminous and intermediate ones, 13 °C in 133 mafic ones, which have clinopyroxene or amphibole (Pattison et al., 2003, Table 7)
       const reset = s.Grt && s.Opx && !s.Cpx && !s.Amp && !s.Liq && s.Opx.cat.Mg < 0.85 * (s.Opx.cat.Mg + s.Opx.cat.Fe) && e.kind === "T" && (e.system === "grt_bt" || (e.system === "grt_opx" && !OPX_AL.test(e.id)));
-      const second = (gasp && s.Bt) || (e.id === "P_Wu2019" && s.Pl) || reset, prec = (melt && lw) || second ? 0 :
+      const second = (gasp && s.Bt) || (e.id === "P_Wu2019" && s.Pl) || (e.system === "bt_ms" && s.Grt) || reset, prec = (melt && lw) || second ? 0 :
         !Number.isFinite(seAbs) ? 5 : e.kind === "T" ? 15 * lin(seAbs, 25, 75) : e.kind === "P" ? 15 * lin(seAbs, 1, 4) : 10;
       if (melt) why.push("⚠ assumes the melt was saturated in the phase concerned");
       if (reset) why.push("⚠ Fe–Mg exchange goes on during slow cooling: in 281 granulites it gave on average 84–121 °C less than Al in orthopyroxene (Pattison et al., 2003)");
+      if (e.system === "bt_ms") why.push("⚠ the pressure follows mainly from the temperature and the Al₂SiO₅ mineral you chose; without rutile in the rock it is an upper limit");
       if (gasp) why.push("⚠ needs kyanite or sillimanite in the rock; without one the pressure is only an upper limit");
       why.push(`· calibrated for: ${e.range}`);
       const health = (badTot.length ? 0 : 10) + (failed.length ? 0 : 10), raw = 25 + dom + health + prec, lost = dom + (melt ? prec : 0); // points lost outside the stated range; melt-only equations have no domain score, so they lose the precision score
@@ -1900,8 +1955,8 @@
       best = Math.max(best, pairs[pairs.length - 1].score);
     }
     pairs.sort((a, b) => b.score - a.score || a.i - b.i);
-    // Scores this close often differ only by the intersection angle: among thermometers of the same system as the best pair, with the same barometer, the one with the smallest error goes first.
-    const err = (q) => { const e = errOf(EQ[q.T]); return e ? e.abs ?? e.rel * q.T_C : Infinity; }, first = pairs.filter((q) => q.P === pairs[0].P && EQ[q.T].system === EQ[pairs[0].T].system && q.score >= pairs[0].score - NEAR).reduce((a, q) => (a && err(a) <= err(q) ? a : q), null);
+    // Scores this close often differ only by the intersection angle: among thermometers of the same system as the best pair, with the same barometer, the one with the smallest error goes first (Ti in biotite and in muscovite count as one system).
+    const err = (q) => { const e = errOf(EQ[q.T]); return e ? e.abs ?? e.rel * q.T_C : Infinity; }, sys = (q) => EQ[q.T].system.replace(/^(bt|ms)_only$/, "mica"), first = pairs.filter((q) => q.P === pairs[0].P && sys(q) === sys(pairs[0]) && q.score >= pairs[0].score - NEAR).reduce((a, q) => (a && err(a) <= err(q) ? a : q), null);
     if (first) pairs.splice(0, 0, ...pairs.splice(pairs.indexOf(first), 1));
     return { thermometers: Ts.filter((x) => x.here), barometers: Ps.filter((x) => x.here), others: single.filter((x) => x.here && x.kind !== "T" && x.kind !== "P"), pairs };
   }
@@ -1911,7 +1966,7 @@
     VERSION, OX, ATOMIC_WEIGHT, MINERAL_OXIDES, LIQUID_OXIDES, SYSTEMS, EQUATIONS, EQ, MINERAL_BASIS,
     cationsPerOxygen, cationFractions, droopRecalc, structuralFormula, fe3Fraction, FE3_PHASES,
     phases: { garnet, biotite, clinopyroxene, orthopyroxene, feldspar, olivine, spinel, ilmenite, liquid },
-    DEPTH_MODELS, pressureToDepth, applicability, statedRange, limitWarning, limitStatus, conditionWarning, polymorphWarning, gammaAn, feldsparT, outsideLimits, ensemblePT, seeOf, testedOf, missingOxides, reePair, reeStrainT, robustLine, REE_FIELDS, errText, plausible, PLAUSIBLE, DOMAINS: () => DOMAINS,
+    DEPTH_MODELS, pressureToDepth, applicability, statedRange, limitWarning, limitStatus, conditionWarning, polymorphWarning, mineralCheck, AL2SIO5, gammaAn, feldsparT, outsideLimits, ensemblePT, seeOf, testedOf, missingOxides, reePair, reeStrainT, robustLine, REE_FIELDS, errText, plausible, PLAUSIBLE, DOMAINS: () => DOMAINS,
     prepare, evaluate, equilibriumTests, solvePT, monteCarloPT, analyticalErrors, perturbSample, mulberry32, stats,
     intersectionGeometry, classifyMineral, recommendModels, phasesPresent, copiedPhases, totalOk, sampleTotal, ferricOxygen
   };
