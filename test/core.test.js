@@ -242,6 +242,16 @@ assert.ok(Math.abs(L.pressureToDepth(1, "mars", 2900) - 1e5 / (2900 * 3.73)) < 1
 // ---- input validation ----
 assert.throws(() => L.evaluate("T_FerrySpear1978", L.prepare({ Grt: pelite.Grt }), { P_kbar: 5 }), /requires phase Bt/); passed++;
 
+// ---- Raman of carbonaceous material: printed equations (Beyssac et al. 2002; Aoya et al. 2010, as printed by Kaneki et al. 2024; Kouketsu et al. 2014) ----
+{
+  const g = (R2_Raman, FWHM_D1) => L.prepare({ Trace: { R2_Raman, FWHM_D1, aTiO2: 1, aSiO2: 1 } }), T = (id, s) => L.evaluate(id, s, {}) - 273.15, ids = (t) => L.recommendModels({ Trace: t }).thermometers.map((x) => x.id);
+  close(T("T_Beyssac2002_Raman", g(0.4)), 463, 1e-9, "Beyssac 2002"); close(T("T_Aoya2010_Raman", g(0.4)), 672.3 - 254.84 + 35.36, 1e-9, "Aoya 2010"); close(T("T_Kouketsu2014_Raman", g(0, 100)), 263, 1e-9, "Kouketsu 2014");
+  assert.match(L.limitWarning("T_Beyssac2002_Raman", g(0.8)), /R2/); assert.match(L.limitWarning("T_Kouketsu2014_Raman", g(0, 40)), /minimum; use R2/); assert.strictEqual(L.limitWarning("T_Kouketsu2014_Raman", g(0, 80)), null);
+  assert.match(L.limitWarning("T_Aoya2010_Raman", g(0.4), 8), /contact/); assert.strictEqual(L.limitWarning("T_Beyssac2002_Raman", g(0.4), 8, 736), null);
+  assert.deepStrictEqual(ids({ R2_Raman: 0.4 }).sort(), ["T_Aoya2010_Raman", "T_Beyssac2002_Raman"]); assert.deepStrictEqual(ids({ FWHM_D1: 100 }), ["T_Kouketsu2014_Raman"]);
+  assert.deepStrictEqual(ids({ FWHM_D1: 40 }), []); assert.deepStrictEqual(L.lacking({ Trace: { Ti_zrc: 10 } }, L.EQ.T_FerryWatson2007_TiZrc), ["aTiO2", "aSiO2"]); passed += 2;
+  assert.ok(L.plausible("T_Kouketsu2014_Raman", 165 + 273.15)); passed += 8;
+}
 // ---- accessory-mineral saturation, printed forms (Watson & Harrison 1983; Boehnke et al. 2013; Harrison & Watson 1984) ----
 {
   const liq = { SiO2: 72, TiO2: 0.3, Al2O3: 14, FeOt: 2, MgO: 0.5, CaO: 1.5, Na2O: 3.8, K2O: 4.2, P2O5: 0.12, Zr_ppm: 150 };
@@ -339,12 +349,13 @@ near(L.evaluate("T_Montierth1995", L.prepare({ Liq: { SiO2: 51, TiO2: 2.2, Al2O3
     Sp: { TiO2: 0.1, Al2O3: 50.0, Cr2O3: 17.0, FeOt: 12.5, MnO: 0.1, MgO: 20.0 },
     Amp: { SiO2: 40.57, TiO2: 2.45, Al2O3: 12.82, FeOt: 13.11, MnO: 0.26, MgO: 13.02, CaO: 11.63, Na2O: 2.2, K2O: 0.92 },
     Ms: { SiO2: 46.5, TiO2: 0.4, Al2O3: 35.5, FeOt: 1.2, MgO: 0.7, Na2O: 1.1, K2O: 9.6 },
+    Chl: { SiO2: 26, Al2O3: 22, FeOt: 22, MgO: 18 },
     Kfs: { SiO2: 64.8, Al2O3: 18.6, CaO: 0.1, Na2O: 1.5, K2O: 14.5 },
     Liq: { SiO2: 72.0, TiO2: 0.3, Al2O3: 14.0, FeOt: 2.0, MgO: 0.5, CaO: 1.5, Na2O: 3.8, K2O: 4.2 }
   };
   for (const [ph, comp] of Object.entries(A)) { assert.strictEqual(L.classifyMineral(comp).phase, ph, "classifyMineral " + ph); passed++; }
   assert.ok(Object.keys(A).every((k) => L.classifyMineral(A[k]).supported)); passed++;
-  for (const c of [{ SiO2: 99.8 }, { SiO2: 30.65, TiO2: 40.75, CaO: 28.6 }, { SiO2: 27.5, Al2O3: 54.5, FeOt: 13.5, MgO: 2 }, { SiO2: 26, Al2O3: 22, FeOt: 22, MgO: 18 }]) { assert.strictEqual(L.classifyMineral(c).phase, null, "quartz, titanite, staurolite and chlorite are not a melt"); passed++; }
+  for (const c of [{ SiO2: 99.8 }, { SiO2: 30.65, TiO2: 40.75, CaO: 28.6 }, { SiO2: 27.5, Al2O3: 54.5, FeOt: 13.5, MgO: 2 }, { SiO2: 42, Al2O3: 1.5, FeOt: 5, MgO: 38 }, { SiO2: 62, Al2O3: 0.3, FeOt: 1, MgO: 31 }]) { assert.strictEqual(L.classifyMineral(c).phase, null, "quartz, titanite, staurolite, serpentine and talc are not a melt"); passed++; }
 
   const pelite = { Grt: A.Grt, Bt: A.Bt, Pl: A.Pl }, opt = { Pmin: 0, Pmax: 70, eqOpt: { gammaGrs: 1, gammaAn: 1 } };
   const rec = L.recommendModels(pelite, Object.assign({ P_kbar: 6, T_K: 923.15 }, opt));
@@ -472,6 +483,19 @@ near(L.evaluate("T_Montierth1995", L.prepare({ Liq: { SiO2: 51, TiO2: 2.2, Al2O3
       assert.ok(/^P_Wu2004/.test(best(all).P) && !/WuChen/.test(best(all).T)); assert.strictEqual(best({ ...m, Grt: g.Grt, Al2SiO5: "sil" }).P, "P_Wu2019");
       const ids = (x) => L.ensemblePT(x, o).pairs.map((q) => q.P); assert.ok(ids(all).includes("P_Koziol1988_GASP_sil") && !ids(all).includes("P_Koziol1988_GASP")); assert.ok(!ids({ ...g, Bt: m.Bt, Al2SiO5: "none" }).some((q) => /GASP/.test(q)));
       assert.ok(/melt entered/.test(L.limitWarning("T_WuChen2015_Bt", L.prepare({ ...m, Liq: A.Liq })))); assert.ok(/made for metapelites/.test(L.limitWarning("T_WuChen2015_Bt", L.prepare({ ...m, Amp: A.Amp })))); }
+    { // Garnet + muscovite without biotite (Wu & Zhao, 2006). Inside its limits the thermometer is used, outside it is left out; with biotite, garnet–biotite stays first
+      const m = { Grt: { SiO2: 37.5, Al2O3: 21.2, FeOt: 33, MnO: 1.5, MgO: 4, CaO: 2.5 }, Pl: { SiO2: 61, Al2O3: 24.3, CaO: 5.8, Na2O: 8.2, K2O: 0.1 }, Ms: { SiO2: 46.5, TiO2: 0.6, Al2O3: 35, FeOt: 1.1, MgO: 0.9, Na2O: 1.1, K2O: 9.4 } }, o = { Pmin: 0, Pmax: 70 };
+      const s = L.prepare(m), p = L.recommendModels(m, o).pairs[0]; assert.strictEqual(L.limitWarning("T_WuZhao2006", s), null); assert.strictEqual(p.T, "T_WuZhao2006"); assert.ok(/^P_WuZhao2006/.test(p.P), p.P); assert.ok(/rough estimate/.test(p.why.join(" ")));
+      const q = { ...m, Ms: { ...m.Ms, MgO: 2.6, SiO2: 49, Al2O3: 31 } }; assert.ok(/outside the compositions/.test(L.limitWarning("T_WuZhao2006", L.prepare(q)))); assert.ok(!L.ensemblePT(q, o).pairs.some((x) => x.T === "T_WuZhao2006"));
+      assert.strictEqual(L.recommendModels({ ...m, Bt: { SiO2: 35.5, TiO2: 2.2, Al2O3: 19, FeOt: 19, MgO: 10, K2O: 9.2, Na2O: 0.2 } }, o).pairs[0].T, "T_Holdaway2000"); assert.ok(/clinopyroxene present/.test(L.limitWarning("P_WuZhao2006_Fe", L.prepare({ ...m, Cpx: A.Cpx })))); }
+    { // Chlorite + quartz (Bourdelle et al., 2013), written out again from Tables 3 and 4 for one analysis of Table 2 (chl26, 204 °C)
+      const m = { Chl: { SiO2: 27.92, Al2O3: 21.72, FeOt: 23.3, MnO: 0.11, MgO: 14.57, K2O: 0.38 } }, s = L.prepare(m), { Si, Al, Fe, Mg } = s.Chl.cat, q = 4 - Si, x = Al - 2 * q, r = 2 - q - x / 2, M = r * Mg / (Mg + Fe), id = "T_Bourdelle2013";
+      const K = ((q / 2) ** 4 * ((Mg - M) / 4) ** 4) ** 3 / (((2 - q) / 2) ** 2 * ((Mg - M) / 4) ** 4 * (M / 2) ** 2 * (256 * (2 - q) / 2 * (q / 2) ** 2 * (x / 4) * ((Mg - M) / 4) ** 2 * (x / 4) ** 2) ** 3);
+      const t = L.evaluate(id, s) - 273.15; assert.ok(Math.abs(t - (9400 / (23.4 - Math.log10(K)) - 273)) < 1e-9); assert.ok(Math.abs(t - 185) < 5, "chl26 " + t); assert.ok(L.plausible(id, 370) && !L.plausible("T_FerrySpear1978", 370));
+      assert.strictEqual(L.limitWarning(id, s, 1), null); assert.ok(/outside 0–4 kbar/.test(L.limitWarning(id, s, 6))); assert.ok(/K₂O/.test(L.limitWarning(id, L.prepare({ Chl: { ...m.Chl, K2O: 1.2 } }), 1)));
+      for (const c of [{ SiO2: 26, Al2O3: 18, FeOt: 28, MgO: 14 }, { SiO2: 25, Al2O3: 17, FeOt: 30, MgO: 14 }]) { const no = L.prepare({ Chl: c }); assert.ok(no.Chl.vac < 0.002 && !Number.isFinite(L.evaluate(id, no))); } // 0.001 and −0.11 vacancies: no result
+      const all = { ...pelite, Chl: m.Chl }; assert.ok(/grew later/.test(L.limitWarning(id, L.prepare(all), 1))); assert.ok(!L.recommendModels(all, opt).pairs.some((p) => p.T === id) && !L.ensemblePT(all, opt).pairs.some((p) => p.T === id));
+      const one = L.recommendModels(m, { P_kbar: 1, T_K: 450 }); assert.deepStrictEqual([one.thermometers.length, one.pairs.length], [1, 0]); }
     // Nakamura (2009): values of a second, separate typing of the printed equation, and the two limits
     { const s = (Ca, Mg, Fe, Mn, Al, F, M) => ({ Grt: { XGrs: Ca / 3, cat: { Ca, Mg, Fe, Mn } }, Cpx: { cat: { Al, Fe: F, Mg: M } } }), e = L.EQ.T_Nakamura2009;
       const a = s(0.75, 1.35, 0.85, 0.05, 0.4, 0.1, 0.5), b = s(1.32, 0.6, 1.05, 0.03, 0.35, 0.2, 0.45);
@@ -510,6 +534,7 @@ near(L.evaluate("T_Montierth1995", L.prepare({ Liq: { SiO2: 51, TiO2: 2.2, Al2O3
   assert.ok(rep.mcTotal.T_C.sd > rep.mcAnalytical.T_C.sd, "calibration error widens the Monte Carlo spread");
   const html = R.toHtml(rep.markdown + "\n\n<script>alert(1)</script>");
   assert.ok(html.includes("<table>") && html.includes("<h2>") && !html.includes("<script>"), "report HTML is built and escaped");
+  assert.ok(/allow no thermometer–barometer pair/.test(R.build({ L, sample: { Chl: A.Chl }, system: "chl_qz", cond: { P_kbar: 1, T_C: 200 } }).markdown)); passed++;
   const noPt = R.build({ L, sample: { Amp: A.Amp }, system: "amp_only", cond: { P_kbar: 5, T_C: 950 } });
   assert.ok(noPt.markdown.includes("No coupled P–T solution") && noPt.markdown.includes("Empirical single-phase"), "report without a P–T solution");
   passed += 4;

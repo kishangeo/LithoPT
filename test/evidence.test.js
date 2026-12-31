@@ -330,6 +330,35 @@ for (const [zr, p, ref] of [[112, 10, 750], [129, 10, 758], [59, 10, 718], [60, 
     return kbar[i] > 20 ? null : [r[0], L.evaluate("T_Crisp2022_Zrc", L.prepare({ Liq: liq }), { P_kbar: kbar[i] }) - K];
   }).filter(Boolean), 5, 50, "Boehnke et al. (2013), 31 experiments up to 10 kbar, part of the calibration data");
 }
+{ // Raman spectra of carbonaceous material: mean R2 of ten samples from two contact aureoles (Aoya et al., 2010, as listed by Kaneki et al., 2024, Table 1, doi 10.1186/s40645-024-00637-8, CC BY 4.0) and mean D1 widths of 13 samples (Kouketsu et al., 2014, Table 2)
+  const run = (id, k, rows) => rows.map(([t, x]) => [t, L.evaluate(id, L.prepare({ Trace: { [k]: x } }), {}) - K]);
+  const R2 = [[340, 0.689], [387, 0.616], [410, 0.504], [443, 0.407], [475, 0.336], [550, 0.222], [584, 0.137], [604, 0.123], [625, 0.094], [655, 0.011]];
+  fit("T_Aoya2010_Raman", run("T_Aoya2010_Raman", "R2_Raman", R2), 5, 14, "Aoya et al. (2010), ten contact-metamorphic samples, calibration data");
+  fit("T_Beyssac2002_Raman", run("T_Beyssac2002_Raman", "R2_Raman", R2), 10, 20, "Aoya et al. (2010), ten contact-metamorphic samples, not used in the calibration");
+  fit("T_Kouketsu2014_Raman", run("T_Kouketsu2014_Raman", "FWHM_D1", [[165, 136.7], [200, 131.4], [230, 122], [233, 112.2], [270, 96.4], [277, 97], [283, 95.5], [301, 85.4], [305, 70.4], [330, 65.6], [340, 64.4], [380, 42.5], [387, 49.3]]), 3, 15, "Kouketsu et al. (2014), 13 samples, calibration data");
+}
+{ // Crisp & Berry (2022), table of 626 experiments as revised in their correction (2024, doi 10.1007/s00410-024-02145-w, CC BY 4.0): one run from each of 14 studies and the temperatures the authors calculate with the three equations.
+  // kbar, SiO2, TiO2, Al2O3, FeO, MnO, MgO, CaO, Na2O, K2O, P2O5, H2O, Zr (ppm), T of Watson & Harrison, Boehnke et al., Crisp & Berry
+  const ox = ["SiO2", "TiO2", "Al2O3", "FeOt", "MnO", "MgO", "CaO", "Na2O", "K2O", "P2O5", "H2O", "Zr_ppm"];
+  for (const [P_kbar, ...r] of table(`
+    2.1 68.9 0.1 12.4 0.9 0 0 1 3.5 4.4 0 8.8 206 807.3 763.9 800.5
+    20 61.26 0 13.12 1.33 0 0.45 2.51 2.26 2.15 0 15 62 724.6 675.0 745.5
+    10 65.1 0 13.8 0 0 0 2.3 2.5 3.4 0.1 12.7 109 764.7 719.4 768.2
+    1.7 67.8 0.2 13 0.8 0 0.2 1.3 3.8 4.8 0 12 390 856.4 817.0 832.6
+    2 78.11 0 13.37 0 0 0 0 4.75 4.23 0 10 67 722.1 668.8 722.1
+    2 79.21 0 12.01 0 0 0 0 4.41 4.21 0 6 370 870.0 841.5 893.1
+    20 61.63 0 12.99 1.55 0 0.57 2.63 1.94 2.58 0 14 120 776.0 734.0 798.7
+    2 75.4 0.23 13.34 1.68 0.04 0.45 2.14 3.04 3.66 0 6 100 749.4 698.1 754.8
+    2 66.92 0 16.58 0 0 0 0 3.07 5.71 3.59 10 593 947.9 950.9 916.5
+    10 71.9 0.1 12.2 0.7 0 0.1 0.2 3.6 3.5 0 7.6 277 857.8 834.2 887.2
+    2 61.09 0 15.28 0 0 0 0 2.67 5.27 3.55 6.12 297 874.9 859.7 863.4
+    7 68.6 0 13.8 5 0 3 0 3.2 3.4 0 3.1 175 825.9 800.8 804.4
+    5 76.62 0.13 13.71 0.88 0 0.11 0.9 3.64 4.54 0 5.06 614 928.3 915.2 947.4
+    10 71.7 0 16.5 0 0 0 0.14 5.54 4.51 0.32 8.9 668 936.0 924.2 940.7`)) {
+    const Liq = Object.fromEntries(ox.map((o, i) => [o, r[i]])), src = "Crisp & Berry (2022, correction 2024), revised table ST3: calculated temperatures of 14 experiments";
+    ["T_Watson1983_Zrc", "T_Boehnke2013_Zrc", "T_Crisp2022_Zrc"].forEach((id, i) => check(author, id, { Liq }, { P_kbar }, r[12 + i], 1, src));
+  }
+}
 { // Brey, Köhler & Nickel (1990), Table 2, natural lherzolites: P, T; opx and cpx (Ca Al Cr Na Ti per 6 O, 100 Mg#); garnet (Ca/3, Al, Cr, Ti, Mn/3, 100 Mg#)
   const px = ([Ca, Al, Cr, Na, Ti, mg]) => { const Si = 2 - Math.max(0, (Al + Na - Cr - 2 * Ti) / 2), fm = 4 - Si - Ca - Al - Cr - Na - Ti; return { cat: { Si, Ca, Al, Cr, Na, Ti, Mn: 0, Mg: fm * mg / 100, Fe: fm * (1 - mg / 100) } }; };
   const runs = table(`
@@ -548,6 +577,34 @@ for (const [zr, p, ref] of [[112, 10, 750], [129, 10, 758], [59, 10, 718], [60, 
     const s = { Bt: { cat: { Si: 2 * bSi, Ti: 2 * bTi, Al: 2 * bAl, Fe: 2 * bFe, Mg: 2 * bMg, Na: 2 * bNa, K: 2 * bK } }, Ms: { cat: { Si, Ti, Al, Fe, Mg, Na, K: K_ } } };
     direct("P_Wu2020_" + ["And", "Sil", "Ky"][al], s, T + K, P, 0.01, "Wu (2020), Table S1"); direct("T_WuChen2015_Bt", s, Pt, Tt, 0.1, "Wu (2020), Table S1");
   }
+}
+{ // Wu & Zhao (2006). Sample Mag310 (Engi et al., 1995; analyses in Table S1 of Wu, 2020): the three lines of Fig. 3a, read to about 5 °C and 0.1 kbar. Maine, grade 8, sample 11 (Holdaway et al., 1988): Fig. 4e
+  const s = (g, m, An) => ({ Grt: { cat: { Fe: g[0], Mg: g[1], Ca: g[2], Mn: g[3] }, XGrs: g[2] / (g[0] + g[1] + g[2] + g[3]) }, Ms: { cat: { Si: m[0], Al: m[1], Fe: m[2], Mg: m[3] } }, Pl: { An, Ab: 0.995 - An, Or: 0.005 } });
+  const a = s([2.1216, 0.4858, 0.2092, 0.1394], [3.0929, 2.7437, 0.05823, 0.10163], 0.3218);
+  direct("T_WuZhao2006", a, 6.1, 621, 5, "Wu & Zhao (2006), Fig. 3a");
+  for (const [t, mg, fe] of [[450, 3.75, 2.5], [600, 5.85, 5.7], [800, 8.65, 9.9]]) { direct("P_WuZhao2006_Mg", a, t + K, mg, 0.15, "Wu & Zhao (2006), Fig. 3a"); direct("P_WuZhao2006_Fe", a, t + K, fe, 0.15, "Wu & Zhao (2006), Fig. 3a"); }
+  direct("T_WuZhao2006", s([2.106, 0.54, 0.189, 0.165], [3.019, 2.8265, 0.059, 0.0625], 0.2), 5.295, 642, 5, "Wu & Zhao (2006), Fig. 4e");
+}
+{ // Wu & Chen (2015), supplementary tables: calibration rocks, then rocks not used in the calibration. Biotite Fe Mg Al(VI) Ti (11 O), GPa, T; muscovite Si Ti Al Fe Mg (11 O), bar, T
+  for (const [Fe, Mg, A, Ti, P, T] of table(`
+    1.12161 1.32542 0.39971 0.07935 0.7487 523.6\n1.05460 1.12577 0.50845 0.09927 0.6734 582.0\n1.24495 1.02146 0.38689 0.17563 0.5644 650.3\n1.00022 1.39437 0.06467 0.33145 0.53 689.4
+    1.18000 1.12000 0.52000 0.09000 0.4031 541.8\n1.58700 0.70800 0.48100 0.10150 0.5 627.5\n1.21250 1.03200 0.44350 0.12850 0.4677 598.7\n1.16400 1.02500 0.43200 0.16550 0.5295 645.8`))
+    direct("T_WuChen2015_Bt", { Bt: { cat: { Fe: 2 * Fe, Mg: 2 * Mg, Ti: 2 * Ti, Si: 5.5, Al: 2.5 + 2 * A } } }, 10 * P, T, 1, "Wu & Chen (2015, Science Bulletin), supplementary tables");
+  for (const [Si, Ti, Al, Fe, Mg, P, T] of table(`
+    3.02657 0.01498 2.87083 0.05551 0.05937 7487 486.8\n3.06050 0.03203 2.84641 0.06677 0.01984 5195 572.9\n3.08984 0.04512 2.75406 0.05562 0.07290 6114 670.7\n3.18435 0.05593 2.63797 0.06486 0.13664 14012 745.2
+    3.15530 0.01051 2.74261 0.06454 0.04760 6000 430.1\n3.04000 0.02150 2.85200 0.05100 0.05250 5000 532.9\n3.05323 0.02315 2.81772 0.08058 0.04888 7825 540.9\n3.01900 0.05550 2.82650 0.05900 0.06250 5295 703.0`))
+    direct("T_WuChen2015_Ms", { Ms: { cat: { Si, Ti, Al, Fe, Mg } } }, P / 1000, T, 0.5, "Wu & Chen (2015, Lithos), supplementary tables");
+}
+{ // Bourdelle et al. (2013), Table 2: chlorite of Gulf Coast sandstones (analytical electron microscope), not used in the calibration. Well temperature, Si Al Fe Mn Mg (14 O, all Fe as Fe2+)
+  const X = table(`
+    102 2.98 2.76 2.18 0 1.65\n102 2.95 2.76 2.20 .01 1.71\n102 2.95 2.75 2.34 .02 1.60\n102 2.91 2.86 2.46 0 1.39\n121 3.08 2.55 2.81 .02 1.15\n121 3.19 2.60 2.55 .02 1.11\n121 3.01 2.77 2.53 .01 1.22\n129 2.96 2.90 2.45 0 1.18
+    129 2.90 2.98 2.37 .01 1.31\n129 2.91 2.86 2.53 0 1.29\n135 2.96 2.85 2.45 0 1.34\n135 3.05 2.83 2.38 .02 1.18\n135 3.02 2.91 2.38 0 1.20\n135 3.02 2.81 2.39 .01 1.30\n149 2.88 2.91 3.28 .01 .53\n149 2.86 2.92 3.36 0 .48
+    149 2.83 2.95 3.41 0 .47\n149 2.78 3.07 3.28 .03 .49\n166 2.84 2.85 2.05 0 1.96\n166 2.71 3.00 2.07 0 1.98\n191 2.68 3.38 2.68 .20 .82\n191 2.68 3.22 2.98 0 .79\n191 2.65 3.24 3.00 0 .80\n191 2.63 3.21 3.01 0 .85
+    191 2.98 3.00 2.38 0 1.08\n191 2.97 2.91 2.39 0 1.26\n191 2.90 2.95 2.48 .01 1.28\n204 2.88 2.64 2.01 .01 2.24\n204 2.87 2.62 2.08 .01 2.19\n204 2.87 2.60 2.07 0 2.23\n204 2.84 2.64 2.15 0 2.11\n216 2.66 3.21 2.47 .02 1.38
+    216 2.64 3.21 2.53 0 1.32\n216 2.66 3.13 2.43 0 1.49\n216 2.61 3.16 2.44 0 1.55\n232 2.94 2.52 2.74 0 1.50\n232 2.88 2.60 2.95 0 1.36\n232 2.85 2.64 2.93 0 1.36`).map(([T, Si, Al, Fe, Mn, Mg]) => {
+    const c = { SiO2: 60.084 * Si, Al2O3: 50.981 * Al, FeOt: 71.844 * Fe, MnO: 70.937 * Mn, MgO: 40.304 * Mg }, k = 88 / Object.values(c).reduce((a, b) => a + b);
+    return [T, L.evaluate("T_Bourdelle2013", L.prepare({ Chl: Object.fromEntries(Object.entries(c).map(([o, v]) => [o, v * k])) })) - K]; });
+  fit("T_Bourdelle2013", X, 15, 35, "Bourdelle et al. (2013), Table 2, chlorite from wells of known temperature, not used in the calibration");
 }
 { // Ganguly et al. (1996), Fig. 10a: 12 granulites of the Ruby Range at 6 kbar. X(Ca), X(Mn) of garnet and Kd from the Ellis & Green and Krogh temperatures of their Fig. 10b; garnet Mg/(Mg + Fe) set to 0.2 (0.15–0.3 changes T by 5 °C).
   // With the sign of W(FeCa) as printed in their eq. 8 the last sample would be 60 °C too high

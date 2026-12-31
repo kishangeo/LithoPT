@@ -10,7 +10,7 @@ Browser-based thermobarometry with source-verified equations, calibration-domain
 
 LithoPT is an open-source thermobarometry program that runs entirely in the web browser. It takes oxide analyses (wt%) of coexisting phases and computes:
 
-- temperatures, pressures, melt water contents and oxygen fugacity from 180 published equations in 29 equilibrium systems: mineral–mineral exchange and net-transfer equilibria (garnet–biotite, garnet–pyroxene, garnet–pyroxene–plagioclase–quartz, garnet–hornblende–plagioclase–quartz, garnet–biotite–plagioclase–quartz, GASP, biotite–muscovite, two-pyroxene, olivine–spinel, magnetite–ilmenite), mineral–melt and melt-only equations (clinopyroxene, orthopyroxene, olivine, amphibole, plagioclase, alkali feldspar), amphibole and amphibole–plagioclase thermobarometers, two-feldspar, Ti-in-mica, trace-element and Ni-in-garnet thermometers;
+- temperatures, pressures, melt water contents and oxygen fugacity from 187 published equations in 32 equilibrium systems: mineral–mineral exchange and net-transfer equilibria (garnet–biotite, garnet–pyroxene, garnet–pyroxene–plagioclase–quartz, garnet–hornblende–plagioclase–quartz, garnet–biotite–plagioclase–quartz, GASP, biotite–muscovite, chlorite–quartz, two-pyroxene, olivine–spinel, magnetite–ilmenite), mineral–melt and melt-only equations (clinopyroxene, orthopyroxene, olivine, amphibole, plagioclase, alkali feldspar), amphibole and amphibole–plagioclase thermobarometers, two-feldspar, Ti-in-mica, trace-element and Ni-in-garnet thermometers;
 - Fe–Mg equilibrium tests for mineral–melt pairs and a calibration-domain check that flags analyses unlike an equation's calibration data;
 - intersections of any compatible thermometer–barometer pair;
 - model-choice uncertainty from all compatible thermometer × barometer pairs;
@@ -53,6 +53,16 @@ The calibration-domain check (shrinkage Mahalanobis D² of an analysis from an e
 4. Open *P–T & Monte Carlo*, pick one thermometer and one barometer, and press *Solve P–T* for the intersection and its correlated uncertainty. *Run model ensemble* solves all compatible pairs.
 5. *Share* gives a link that reproduces the calculation exactly, and the list of papers to cite.
 6. *Interpretation report* (below the results in either tab) explains the result in words and downloads it as Markdown or prints it to PDF.
+
+### New in 4.12.0
+
+- **Rocks below 350 °C**: chlorite is a new mineral in the app, with the chlorite + quartz thermometer of Bourdelle et al. ([2013](https://doi.org/10.1007/s00410-012-0832-7)) for diagenetic, hydrothermal and low-grade metamorphic rocks (50–350 °C, below 4 kbar). It needs no Fe³⁺ and hardly depends on pressure. On 38 analyses from wells at 102–232 °C that were not used in the calibration the error is 30 °C (RMSE; assuming the mean temperature for all of them gives 41 °C). The app gives no result for chlorite without octahedral vacancies, and leaves the thermometer out of the automatic choice when garnet, biotite, pyroxene, amphibole or a melt is entered, because chlorite in such rocks usually grew later. A chlorite of known temperature is a new example.
+- **Graphite, Raman spectra**: three thermometers for the peak temperature of metasediments, for regional metamorphism (Beyssac et al., [2002](https://doi.org/10.1046/j.1525-1314.2002.00408.x), 330–650 °C), contact metamorphism (Aoya et al., [2010](https://doi.org/10.1111/j.1525-1314.2010.00896.x), 340–655 °C) and low grade (Kouketsu et al., [2014](https://doi.org/10.1111/iar.12057), 150–400 °C). Enter the area ratio R2 or the width of the D1 band under "Trace-element and Raman data", or in the batch columns `R2_Raman` and `FWHM_D1`. The result does not depend on mineral analyses and is a good check of garnet–biotite temperatures. Not for meteorites.
+- **P–T tab**: trace-element and Raman thermometers are listed only when the values they need were entered; before, one value brought up all of them. In the Calculator the equations whose values were entered come first, and the others name what they need. The metapelite example now opens with the recommended pair.
+- **Batch files**: serpentine and talc are no longer read as a melt when a table has no mineral names. Columns such as `Ti_zrc` are read without the prefix `Trace_`, and trace-element equations without data no longer add empty columns.
+- **Metapelites without biotite**: the garnet–muscovite thermometer and the garnet–muscovite–plagioclase–quartz barometer (Mg and Fe reactions) of Wu & Zhao ([2006](https://doi.org/10.1093/petrology/egl047)), three equations in two new systems. The barometer needs no Al₂SiO₅ mineral and agrees with GASP as well as the biotite version does (0.2–0.4 kbar on 209 rocks). The thermometer is a rough estimate (±70 °C): in the same rocks its error is no smaller than that of assuming 600 °C for every rock. The app says so, and leaves it out when the analyses are outside its limits.
+- **Ti in mica, checked on the authors' own tables** (Wu & Chen, 2015, two papers; 587 analyses, among them 188 that were not used in the calibrations). Both equations reproduce the tables. The error of Ti-in-biotite is now ±65 °C (before ±50–60 °C), as stated in the paper; that of the thermometer of Henry et al. (2005) is ±24–62 °C (before ±24–52 °C). Ti-in-muscovite is marked as a rough estimate too and must not be used for rocks without ilmenite.
+- **Zircon saturation, checked on the authors' table** of 626 experiments (Crisp & Berry, [2022](https://doi.org/10.1007/s00410-022-01925-6), corrected in [2024](https://doi.org/10.1007/s00410-024-02145-w)). All three equations reproduce the authors' temperatures. Their errors are larger than stated before: ±70 °C for Crisp & Berry (before ±57 °C, an average misfit), up to ±70 °C for Watson & Harrison (before 52 °C) and up to ±90 °C for Boehnke et al. (before 73 °C).
 
 ### New in 4.11.0
 
@@ -302,7 +312,7 @@ Headers with other units (`P (GPa)`, `T_K`) are converted. Iron can be `FeOt`, `
 
 ## Citing
 
-> Tiwari, K. (2026). LithoPT: browser-based thermobarometry with calibration-domain diagnostics and model-choice uncertainty (Version v4.11.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24341232
+> Tiwari, K. (2026). LithoPT: browser-based thermobarometry with calibration-domain diagnostics and model-choice uncertainty (Version v4.12.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24341232
 
 Cite LithoPT **and** the original publication of every equation you use. The *Equations & references* tab lists each one with its DOI, and the Share dialog builds the citation list for your calculation.
 

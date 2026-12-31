@@ -1,9 +1,9 @@
 {
  "count": {
-  "experiments": 34,
-  "author": 87,
+  "experiments": 35,
+  "author": 94,
   "independent": 41,
-  "printed": 18
+  "printed": 17
  },
  "equations": {
   "T_FerrySpear1978": {
@@ -174,13 +174,39 @@
   "T_WuChen2015_Bt": {
    "level": "author",
    "source": [
-    "Wu (2020), Table S1"
+    "Wu (2020), Table S1",
+    "Wu & Chen (2015, Science Bulletin), supplementary tables"
    ]
   },
   "T_WuChen2015_Ms": {
-   "level": "printed",
+   "level": "author",
    "source": [
-    "printed equation"
+    "Wu & Chen (2015, Lithos), supplementary tables"
+   ]
+  },
+  "T_Bourdelle2013": {
+   "level": "experiments",
+   "source": [
+    "Bourdelle et al. (2013), Table 2, chlorite from wells of known temperature, not used in the calibration (n = 38, mean difference −11, RMSE 30 °C)"
+   ]
+  },
+  "T_WuZhao2006": {
+   "level": "author",
+   "source": [
+    "Wu & Zhao (2006), Fig. 3a",
+    "Wu & Zhao (2006), Fig. 4e"
+   ]
+  },
+  "P_WuZhao2006_Fe": {
+   "level": "author",
+   "source": [
+    "Wu & Zhao (2006), Fig. 3a"
+   ]
+  },
+  "P_WuZhao2006_Mg": {
+   "level": "author",
+   "source": [
+    "Wu & Zhao (2006), Fig. 3a"
    ]
   },
   "P_Eckert1991_Opx": {
@@ -337,22 +363,40 @@
     "Huang & Audétat (2012), calibration experiments (n = 8, mean difference 0, RMSE 5 °C)"
    ]
   },
-  "T_Watson1983_Zrc": {
+  "T_Beyssac2002_Raman": {
    "level": "experiments",
    "source": [
-    "Watson & Harrison (1983), calibration experiments 1–14 (n = 14, mean difference 21, RMSE 25 °C)"
+    "Aoya et al. (2010), ten contact-metamorphic samples, not used in the calibration (n = 10, mean difference −6, RMSE 16 °C)"
+   ]
+  },
+  "T_Aoya2010_Raman": {
+   "level": "experiments",
+   "source": [
+    "Aoya et al. (2010), ten contact-metamorphic samples, calibration data (n = 10, mean difference −2, RMSE 10 °C)"
+   ]
+  },
+  "T_Kouketsu2014_Raman": {
+   "level": "experiments",
+   "source": [
+    "Kouketsu et al. (2014), 13 samples, calibration data (n = 13, mean difference 0, RMSE 11 °C)"
+   ]
+  },
+  "T_Watson1983_Zrc": {
+   "level": "author",
+   "source": [
+    "Crisp & Berry (2022, correction 2024), revised table ST3: calculated temperatures of 14 experiments"
    ]
   },
   "T_Boehnke2013_Zrc": {
-   "level": "experiments",
+   "level": "author",
    "source": [
-    "Boehnke et al. (2013), calibration experiments (n = 41, mean difference 3, RMSE 34 °C)"
+    "Crisp & Berry (2022, correction 2024), revised table ST3: calculated temperatures of 14 experiments"
    ]
   },
   "T_Crisp2022_Zrc": {
-   "level": "experiments",
+   "level": "author",
    "source": [
-    "Boehnke et al. (2013), 31 experiments up to 10 kbar, part of the calibration data (n = 31, mean difference −2, RMSE 47 °C)"
+    "Crisp & Berry (2022, correction 2024), revised table ST3: calculated temperatures of 14 experiments"
    ]
   },
   "T_Harrison1984_Ap": {

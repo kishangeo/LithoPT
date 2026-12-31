@@ -2,7 +2,7 @@
 const { test, expect } = require("@playwright/test");
 const L = require("../../lithopt-core.js");
 
-const PRESETS = ["pelite", "twoMica", "lherzolite", "reeLherzolite", "eclogite", "granulite", "charnockite", "amphibolite", "spinel", "chondrite", "basalt", "phonolite", "amphibole", "mantleGrt", "granite", "zircon", "olNi", "ampLiq", "ampPlag", "feTi", "mtLiq"];
+const PRESETS = ["pelite", "twoMica", "chlorite", "lherzolite", "reeLherzolite", "eclogite", "granulite", "charnockite", "amphibolite", "spinel", "chondrite", "basalt", "phonolite", "amphibole", "mantleGrt", "granite", "zircon", "graphite", "olNi", "ampLiq", "ampPlag", "feTi", "mtLiq"];
 
 test.beforeEach(async ({ page }) => {
   const errors = [];
@@ -23,6 +23,7 @@ for (const key of PRESETS) {
     const { sample, P, T, opt } = await page.evaluate(() => window.LithoPTApp.snapshot());
     const shown = await page.locator("#resultsBody tr td:nth-child(2) strong").allInnerTexts();
     const s = L.prepare(Object.assign({}, sample, { cpxFe2: opt.cpxFe2 }));
+    eqs.sort((a, b) => (L.lacking(sample, a).length > 0) - (L.lacking(sample, b).length > 0)); // single values: equations that can be calculated come first
     eqs.forEach((e, i) => {
       let v; try { v = L.evaluate(e.id, s, { P_kbar: P, T_K: T + 273.15, opt }); } catch (err) { v = NaN; }
       if (!Number.isFinite(v) || !L.plausible(e.id, v)) { expect(shown[i]).toBe("—"); return; }
@@ -109,6 +110,32 @@ test("batch CSV: numbers, rejected rows and ignored columns", async ({ page }) =
   await expect(page.locator("#batchTable")).toContainText("non-numeric value in Grt_SiO2");
 });
 
+test("single values: equations whose value was entered come first, the others name what they need", async ({ page }) => {
+  await page.selectOption("#presetSelect", "graphite");
+  const rows = page.locator("#resultsBody tr");
+  await expect(rows.nth(0)).toContainText("Beyssac et al. (2002)"); await expect(rows.nth(0)).toContainText("459.9"); await expect(rows.nth(1)).toContainText("449.6");
+  await expect(rows.nth(2)).toContainText("needs Ti in zircon (ppm)"); await expect(page.locator("#resultsBody")).not.toContainText("undefined for this composition");
+  await page.click('[data-tab="tab-batch"]'); await clearBatch(page); await page.setInputFiles("#csvFileInput", { name: "raman.csv", mimeType: "text/csv", buffer: Buffer.from("Sample,Trace_R2_Raman,FWHM_D1,P_kbar\nN30,0.504,,2\nTK22,,65.6,8\n") });
+  const t = page.locator("#batchTable"); await expect(t).toContainText("416.72"); await expect(t).toContainText("336.96"); await expect(t).toContainText("T_Kouketsu2014_Raman"); await expect(t).not.toContainText("T_Watson2006_TiZrc"); // no empty columns
+});
+test("chlorite: no-solution message, batch with named columns and with a Mineral column", async ({ page }) => {
+  await page.selectOption("#presetSelect", "chlorite"); await expect(page.locator("#systemOptions")).toContainText("must contain quartz");
+  const c = { SiO2: 27.92, Al2O3: 21.72, FeOt: 23.3, MgO: 14.57 }, ref = L.evaluate("T_Bourdelle2013", L.prepare({ Chl: c }), { P_kbar: 1 }) - 273.15;
+  await page.evaluate(() => { for (const [a, b] of [["27.92", 25], ["21.72", 17], ["23.3", 30], ["14.57", 14]]) { const i = [...document.querySelectorAll("#phaseInputs input")].find((x) => x.value === a); i.value = b; i.dispatchEvent(new Event("input", { bubbles: true })); } });
+  await expect(page.locator("#resultsBody")).toContainText("octahedral vacancies");
+  await page.click('[data-tab="tab-pt"]'); await page.click('[data-tab="tab-batch"]');
+  const read = async (name, csv) => {
+    await clearBatch(page); await page.setInputFiles("#csvFileInput", { name, mimeType: "text/csv", buffer: Buffer.from(csv) });
+    if (/Mineral/.test(csv)) await page.locator("#batchPreview button.btn-primary").click(); // one row per analysis: the phases are shown first
+    await expect(page.locator("#batchTable tbody tr")).toHaveCount(1);
+    const head = await page.locator("#batchTable thead th").allTextContents();
+    return +(await page.locator("#batchTable tbody tr td").nth(head.findIndex((h) => h.startsWith("T_Bourdelle2013"))).textContent());
+  };
+  expect(Math.abs(await read("wide.csv", "Sample,P_kbar,Chl_SiO2,Chl_Al2O3,Chl_FeOt,Chl_MgO\na,1,27.92,21.72,23.3,14.57\n") - ref)).toBeLessThan(0.01);
+  expect(Math.abs(await read("long.csv", "Sample,Mineral,SiO2,Al2O3,FeOt,MgO,K2O\na,Clinochlore,27.92,21.72,23.3,14.57,0\na,Quartz,99.8,0,0,0,0\na,Chloritoid,24.5,40.5,25,2.5,0\n") - ref)).toBeLessThan(0.01);
+  expect(page.errors).toEqual([]);
+});
+
 test("batch CSV: oxide pair without T gives T and the oxygen fugacity at that T", async ({ page }) => {
   await page.click('[data-tab="tab-batch"]');
   const S = { Sp: { TiO2: 7.96, Al2O3: 2.07, Cr2O3: 0.08, FeOt: 81.449, MnO: 0.43, MgO: 1.28 }, Ilm: { TiO2: 43.25, Al2O3: 0.21, Cr2O3: 0.04, FeOt: 49.312, MnO: 0.63, MgO: 2.41 } };
@@ -162,7 +189,7 @@ test("evidence: result badge opens the equation, filter and word search work", a
 
 test("GASP: activity effect is shown, and a solution in the other Al2SiO5 field is flagged", async ({ page }) => {
   await page.goto("/"); await page.selectOption("#presetSelect", "pelite"); await page.click('[data-tab="tab-pt"]');
-  const sum = page.locator("#ptSummary");
+  const sum = page.locator("#ptSummary"); await page.selectOption("#ptThermo", "T_FerrySpear1978"); await page.selectOption("#ptBaro", "P_Koziol1988_GASP");
   await page.click("#runPtBtn");
   await expect(sum).toContainText("(Fuhrman & Lindsley, 1988), γ Grs 1"); await expect(sum).toContainText("10 % more γ An changes P by -0.3"); await expect(sum).not.toContainText("polymorph");
   await page.locator("select", { has: page.locator('option[value="P_Koziol1988_GASP_sil"]') }).locator("visible=true").first().selectOption("P_Koziol1988_GASP_sil");

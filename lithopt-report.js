@@ -1,5 +1,5 @@
 /**
- * LithoPT interpretation report v4.11.0
+ * LithoPT interpretation report v4.12.0
  * Author: Kishan Tiwari <kishantiwari@iitkgp.ac.in>
  *
  * DOM-free: builds a Markdown report from a calculation (and converts that Markdown to HTML for the
@@ -18,24 +18,26 @@
   const given = (v, d, u) => (Number.isFinite(v) ? `an assumed ${f(v, d)} ${u}` : `an unknown ${u === "kbar" ? "pressure" : "temperature"} (field empty, so equations that need it give no result)`);
   const median = (a) => { const b = a.slice().sort((x, y) => x - y), n = b.length; return n ? (b[(n - 1) >> 1] + b[n >> 1]) / 2 : NaN; };
 
-  const BASIS_NAME = { Grt: "Garnet", Cpx: "Clinopyroxene", Opx: "Orthopyroxene", Ol: "Olivine", Sp: "Spinel", Ilm: "Ilmenite", Pl: "Plagioclase", Kfs: "Alkali feldspar", Bt: "Biotite", Ms: "Muscovite", Amp: "Amphibole" };
-  const PHASE_NAME = Object.assign({ Liq: "Melt (glass)", Trace: "Trace-element data" }, BASIS_NAME);
-  const METAMORPHIC = ["grt_bt", "gasp", "grt_bt_pl", "bt_ms", "bt_only", "ms_only", "grt_cpx", "grt_opx", "grt_cpx_pl", "grt_opx_pl", "grt_amp_pl"], MANTLE = ["two_px", "ol_sp", "grt_only"];
+  const BASIS_NAME = { Grt: "Garnet", Cpx: "Clinopyroxene", Opx: "Orthopyroxene", Ol: "Olivine", Sp: "Spinel", Ilm: "Ilmenite", Pl: "Plagioclase", Kfs: "Alkali feldspar", Bt: "Biotite", Ms: "Muscovite", Chl: "Chlorite", Amp: "Amphibole" };
+  const PHASE_NAME = Object.assign({ Liq: "Melt (glass)", Trace: "Trace-element and Raman data" }, BASIS_NAME);
+  const METAMORPHIC = ["grt_bt", "gasp", "grt_bt_pl", "grt_ms", "grt_ms_pl", "bt_ms", "bt_only", "ms_only", "chl_qz", "grt_cpx", "grt_opx", "grt_cpx_pl", "grt_opx_pl", "grt_amp_pl"], MANTLE = ["two_px", "ol_sp", "grt_only"];
   const REE = (e) => /(Liang20\d\d|Pickles2016)$/.test(e.id);
-  const EXCHANGE_T = (e) => e.kind === "T" && !REE(e) && (["grt_bt", "grt_cpx", "ol_sp"].includes(e.system) || /^T_(Harley1984|Sudholz2022_GrtOpx|Nimis2010_GrtOpx)$/.test(e.id));
+  const EXCHANGE_T = (e) => e.kind === "T" && !REE(e) && (["grt_bt", "grt_ms", "grt_cpx", "ol_sp"].includes(e.system) || /^T_(Harley1984|Sudholz2022_GrtOpx|Nimis2010_GrtOpx)$/.test(e.id));
 
   /** What kind of equilibrium an equation records, and what that implies for its use. */
   function mechanism(e) {
     if (REE(e)) return ["Rare earth element partitioning", "Each rare earth element is distributed between the two minerals according to its ionic radius, temperature and, with garnet, pressure; one line through all elements gives the result. These elements diffuse more slowly than Fe, Mg and Ca, so in rocks that cooled slowly they record an earlier, higher temperature than exchange thermometers. Alteration and melts passing through the rock change the light rare earth elements first."];
     if (/^T_(HarleyGreen1982|AranovichBerman1997|Pattison2003)$/.test(e.id)) return ["Al in orthopyroxene with garnet", "Orthopyroxene takes up more Al as temperature rises and less as pressure rises. Al diffuses much more slowly than Fe and Mg, so in slowly cooled granulites the result is usually closer to the peak than Fe–Mg exchange temperatures. It needs a good Al analysis: 0.01 in Al/2 per 6 oxygens changes the result by 15–50 °C, most where Al is low. Aranovich & Berman (1997) rests on reversed experiments but uses the Fe end-members, so late Fe–Mg exchange lowers it too; Harley & Green (1982) reacts less to that, and the method of Pattison et al. (2003) corrects for it."];
     if (EXCHANGE_T(e)) return ["Fe–Mg cation exchange", "Exchange reactions have a small volume change and a large entropy change, so they are sensitive to temperature and only weakly to pressure. Fe–Mg diffusion continues during slow cooling, so the result can record a closure temperature below the peak."];
-    if (e.kind === "P" && ["grt_bt", "gasp", "grt_bt_pl", "grt_opx", "grt_cpx_pl", "grt_opx_pl", "grt_amp_pl"].includes(e.system)) return ["Net-transfer reaction", "Net-transfer reactions change the modes of the phases and involve a large volume change, which makes them pressure-sensitive. Resetting them requires reaction progress, not only diffusion, so they tend to retain conditions closer to the peak than exchange thermometers."];
+    if (e.kind === "P" && ["grt_bt", "gasp", "grt_bt_pl", "grt_ms_pl", "grt_opx", "grt_cpx_pl", "grt_opx_pl", "grt_amp_pl"].includes(e.system)) return ["Net-transfer reaction", "Net-transfer reactions change the modes of the phases and involve a large volume change, which makes them pressure-sensitive. Resetting them requires reaction progress, not only diffusion, so they tend to retain conditions closer to the peak than exchange thermometers."];
     if (e.system === "bt_ms") return ["Net-transfer reaction between two micas", "The reaction annite + 3 rutile + Al₂SiO₅ = 3 ilmenite + quartz + muscovite was fitted to the pressures of natural metapelites. In those rocks pressure, temperature and the Al₂SiO₅ mineral go together, so the result follows mainly from the temperature and from the mineral entered; the micas add little. Read it as the usual pressure of such a rock at this temperature, not as a separate measurement. Without rutile it is an upper limit."];
     if (["bt_only", "ms_only"].includes(e.system)) return ["Ti content of mica", "Mica in a rock with ilmenite or rutile takes up more Ti as temperature rises. The equation was fitted to the garnet–biotite temperatures of natural metapelites. Biotite can lose or gain Ti during retrogression, and chloritised grains must be avoided."];
+    if (e.system === "chl_qz") return ["Chlorite + quartz equilibrium", "With rising temperature chlorite next to quartz loses Si and octahedral vacancies and gains tetrahedral Al. The equation combines these changes in one equilibrium constant, fitted to 161 natural chlorites of known temperature. Below about 350 °C chlorite grows in small steps and old grains survive, so one rock can hold several temperatures: analyse rims and cores separately and do not average them. Layers of smectite, mica or berthierine in the grain change the result; much K₂O, Na₂O or CaO shows the first two."];
     if (["two_px", "two_fsp"].includes(e.system)) return ["Solvus (miscibility gap)", "The compositions of two coexisting minerals of the same family approach each other as temperature rises. Both must have grown together and escaped later exsolution."];
     if (e.system === "fe_ti") return e.kind === "T" ? ["Exchange of Fe²⁺Ti for 2 Fe³⁺ between two oxides", "The temperature follows from the exchange of ulvöspinel and hematite against ilmenite and magnetite. Oxides re-equilibrate within days to years on cooling or heating, so the result is the last magmatic temperature, and only for unexsolved grains of quenched rocks."] : ["Redox equilibrium", "The oxygen fugacity is that of 6 Fe₂O₃ = 4 Fe₃O₄ + O₂ between the two oxides. It is much less sensitive to analytical error than the temperature from the same pair."];
     if (e.id === "fO2_Arato2017") return ["Redox-dependent partitioning between magnetite and melt", "The ratio of the magnetite–melt partition coefficients of Fe and Ti rises with oxygen fugacity and depends little on temperature. Magnetite and melt must have been in equilibrium (see the Mn–Mg test); TiO₂ in the melt is low and needs a precise analysis."];
     if (e.id === "fO2_Loucks2020") return ["Trace-element oxybarometry", "Ce⁴⁺ enters zircon far more easily than Ce³⁺, so the Ce content relative to U and Ti records the oxidation state of the melt. Inclusions of apatite, titanite or glass raise Ce and must be excluded."];
+    if (/_Raman$/.test(e.id)) return ["Ordering of carbon", "Organic matter in a sediment turns into graphite on heating, and its Raman spectrum shows how far this has gone. The change is not reversed on cooling, so the result is the peak temperature and hardly depends on pressure. It needs time: next to an intrusion the carbon may not have reached the order that belongs to the temperature. Graphite deposited from a fluid, detrital graphite and polished surfaces give wrong values, and the band areas and widths depend on the laser, the instrument and the way the bands are fitted. Use grains below the surface of the section, fit the spectra as in the paper cited and enter the mean of many spectra."];
     if (["trace", "grt_only"].includes(e.system)) return ["Trace-element solubility or partitioning", "The concentration of a trace element in a single mineral depends on temperature when the mineral coexists with the buffering phases named in the calibration (and, for partitioning, a partner of assumed composition). The result is only as good as that assumption."];
     if (e.kind === "fO2") return ["Redox equilibrium", "The oxygen fugacity is obtained from the Fe3+ content of spinel, itself estimated from stoichiometry; analytical error in the spinel total therefore dominates."];
     if (e.system === "liq_only") return ["Melt saturation", "The equation gives the temperature at which the melt would be saturated in the phase concerned. It is a real temperature only if that phase was present and in equilibrium with the melt."];
@@ -82,7 +84,8 @@
       } else out.push("The pressure is not positive, so no depth or gradient is given. Check the barometer's requirements and the analyses.");
       try { geo = L.intersectionGeometry(pt.tId, pt.pId, s, pt.det, pt.solveOpt); } catch (e) { geo = null; }
     } else {
-      out.push(`No coupled P–T solution is available. The results below are single-equation estimates: thermometers evaluated at ${given(ctx.cond.P_kbar, 2, "kbar")} and barometers at ${given(ctx.cond.T_C, 1, "°C")}. Solve a thermometer–barometer pair in the P–T tab to remove that assumption and to obtain depth, gradient and uncertainty sections.`);
+      out.push(`No coupled P–T solution is available. The results below are single-equation estimates: thermometers evaluated at ${given(ctx.cond.P_kbar, 2, "kbar")} and barometers at ${given(ctx.cond.T_C, 1, "°C")}. ` + (["T", "P"].every((k) => L.EQUATIONS.some((e) => e.kind === k && L.phasesPresent(sample, e))) ? "Solve a thermometer–barometer pair in the P–T tab to remove that assumption and to obtain depth, gradient and uncertainty sections."
+        : "The phases entered allow no thermometer–barometer pair, so the assumed value has to come from other evidence."));
     }
 
     // ---- 2. inputs
@@ -100,7 +103,7 @@
       for (const p of withBasis) { try { sf[p] = L.structuralFormula(BASIS_NAME[p], sample[p]); } catch (e) { /* empty analysis */ } }
       const keys = ["Si", "Ti", "Al", "Cr", "Fe3", "Fe2", "Mn", "Mg", "Ca", "Na", "K"], cols = withBasis.filter((p) => sf[p]);
       if (cols.length) {
-        out.push("Cations per formula unit, for checking the analyses only. In this table Fe³⁺ is estimated by the charge balance of Droop (1987) where the ideal cation total is fixed (all Fe as Fe²⁺ in micas and amphibole). The equations do not use these Fe³⁺ values: they use the Fe³⁺ treatment set in the calculator, by default all Fe as Fe²⁺.",
+        out.push("Cations per formula unit, for checking the analyses only. In this table Fe³⁺ is estimated by the charge balance of Droop (1987) where the ideal cation total is fixed (all Fe as Fe²⁺ in micas, chlorite and amphibole). The equations do not use these Fe³⁺ values: they use the Fe³⁺ treatment set in the calculator, by default all Fe as Fe²⁺.",
           table(["Cation"].concat(cols.map((p) => `${p} (${sf[p].basis.nOx} O)`)), keys.map((k) => [k.replace(/^Fe(\d)$/, "Fe$1+")].concat(cols.map((p) => f(sf[p].cat[k], 3))))
             .concat([["Σ cations (all Fe²⁺)"].concat(cols.map((p) => f(sf[p].observedSum, 3))), ["Fe³⁺/ΣFe"].concat(cols.map((p) => (sf[p].basis.nCat && sf[p].cat.Fe > 0 ? f(sf[p].cat.Fe3 / sf[p].cat.Fe, 3) : "—")))])));
       }
@@ -108,6 +111,7 @@
       if (s.Grt) comp.push(`Garnet: X_Alm ${f(s.Grt.XAlm, 3)}, X_Prp ${f(s.Grt.XPrp, 3)}, X_Grs ${f(s.Grt.XGrs, 3)}, X_Sps ${f(s.Grt.XSps, 3)}, Mg# ${f(s.Grt.MgNo, 3)}`);
       if (s.Bt) comp.push(`Biotite: X_Mg ${f(s.Bt.XMg, 3)}, Ti ${f(s.Bt.cat.Ti, 3)} apfu (22 O)`);
       if (s.Ms) comp.push(`Muscovite: Si ${f(s.Ms.cat.Si, 3)}, Al ${f(s.Ms.cat.Al, 3)}, Ti ${f(s.Ms.cat.Ti, 3)} apfu (11 O)`);
+      if (s.Chl) comp.push(`Chlorite: Si ${f(s.Chl.cat.Si, 3)}, Al(IV) ${f(s.Chl.Al_IV, 3)}, Al(VI) ${f(s.Chl.Al_VI, 3)}, octahedral vacancies ${f(s.Chl.vac, 3)} apfu (14 O, all Fe as Fe²⁺), X_Mg ${f(s.Chl.XMg, 3)}`);
       if (L.AL2SIO5[sample.Al2SiO5]) comp.push(`Al₂SiO₅ mineral seen in the rock, as entered: ${L.AL2SIO5[sample.Al2SiO5]}`);
       if (s.Cpx) comp.push(`Clinopyroxene: Al(IV) ${f(s.Cpx.cat.Al_IV, 3)}, Al(VI) ${f(s.Cpx.cat.Al_VI, 3)}, jadeite ${f(s.Cpx.P.Jd, 3)}, DiHd ${f(s.Cpx.P.DiHd, 3)}, EnFs ${f(s.Cpx.P.EnFs, 3)}, Mg# ${f(s.Cpx.cat.Mg / (s.Cpx.cat.Mg + s.Cpx.cat.Fe), 3)}`);
       if (s.Opx) comp.push(`Orthopyroxene: Mg# ${f(s.Opx.cat.Mg / (s.Opx.cat.Mg + s.Opx.cat.Fe), 3)}, Ca ${f(s.Opx.cat.Ca, 3)}, Al ${f(s.Opx.cat.Al, 3)} apfu`);
@@ -125,7 +129,7 @@
       }
       out.push(flags.length ? "**Stoichiometric flags**\n\n" + flags.map((x) => `- ${x}`).join("\n") : "No stoichiometric flags: totals and cation sums are within the usual ranges.");
     }
-    if (sample.Trace && phases.includes("Trace")) out.push("Trace-element inputs: " + Object.entries(sample.Trace).filter(([, v]) => v > 0).map(([k, v]) => `${k} = ${v}`).join(", ") + ".");
+    if (sample.Trace && phases.includes("Trace")) out.push("Trace-element and Raman inputs: " + Object.entries(sample.Trace).filter(([, v]) => v > 0).map(([k, v]) => `${k} = ${v}`).join(", ") + ".");
     const tests = L.equilibriumTests(s, { T_K: Tc + 273.15, P_kbar: P });
     if (tests.length) {
       out.push(`Tests of equilibrium: Fe–Mg exchange (source of each range in the table)${tests.some((t) => /1999/.test(t.name)) ? `; clinopyroxene EnFs and CaTs predicted by Putirka (1999) at ${f(Tc, 0)} °C, ${f(P, 1)} kbar, ± 2 SEE` : ""}:`, table(["Test", "Value", "Accepted", "Result"], tests.map((t) => [t.name, f(t.value, 3), `${t.lo}–${t.hi}`, t.pass ? "pass" : "**fail**"])));
