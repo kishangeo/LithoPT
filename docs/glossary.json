@@ -108,12 +108,12 @@
 "text": "Equation estimating melt water content."
 },
 {
-"term": "K_D",
+"term": "K<sub>D</sub>",
 "text": "Distribution (exchange) coefficient, e.g. (Fe/Mg)^A/(Fe/Mg)^B."
 },
 {
-"term": "K_D equilibrium test",
-"text": "Comparison of measured and expected K_D to test whether two phases were in equilibrium."
+"term": "K<sub>D</sub> equilibrium test",
+"text": "Comparison of measured and expected K<sub>D</sub> to test whether two phases were in equilibrium."
 },
 {
 "term": "kbar",

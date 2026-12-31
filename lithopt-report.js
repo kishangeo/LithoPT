@@ -1,5 +1,5 @@
 /**
- * LithoPT interpretation report v4.9.0
+ * LithoPT interpretation report v4.10.0
  * Author: Kishan Tiwari <kishantiwari@iitkgp.ac.in>
  *
  * DOM-free: builds a Markdown report from a calculation (and converts that Markdown to HTML for the
@@ -20,13 +20,16 @@
 
   const BASIS_NAME = { Grt: "Garnet", Cpx: "Clinopyroxene", Opx: "Orthopyroxene", Ol: "Olivine", Sp: "Spinel", Ilm: "Ilmenite", Pl: "Plagioclase", Kfs: "Alkali feldspar", Bt: "Biotite", Amp: "Amphibole" };
   const PHASE_NAME = Object.assign({ Liq: "Melt (glass)", Trace: "Trace-element data" }, BASIS_NAME);
-  const METAMORPHIC = ["grt_bt", "gasp", "grt_cpx", "grt_opx"], MANTLE = ["two_px", "ol_sp", "grt_only"];
-  const EXCHANGE_T = (e) => e.kind === "T" && (["grt_bt", "grt_cpx", "ol_sp"].includes(e.system) || /^T_(Harley1984|Sudholz2022_GrtOpx)$/.test(e.id));
+  const METAMORPHIC = ["grt_bt", "gasp", "grt_bt_pl", "grt_cpx", "grt_opx", "grt_cpx_pl", "grt_opx_pl", "grt_amp_pl"], MANTLE = ["two_px", "ol_sp", "grt_only"];
+  const REE = (e) => /(Liang20\d\d|Pickles2016)$/.test(e.id);
+  const EXCHANGE_T = (e) => e.kind === "T" && !REE(e) && (["grt_bt", "grt_cpx", "ol_sp"].includes(e.system) || /^T_(Harley1984|Sudholz2022_GrtOpx|Nimis2010_GrtOpx)$/.test(e.id));
 
   /** What kind of equilibrium an equation records, and what that implies for its use. */
   function mechanism(e) {
+    if (REE(e)) return ["Rare earth element partitioning", "Each rare earth element is distributed between the two minerals according to its ionic radius, temperature and, with garnet, pressure; one line through all elements gives the result. These elements diffuse more slowly than Fe, Mg and Ca, so in rocks that cooled slowly they record an earlier, higher temperature than exchange thermometers. Alteration and melts passing through the rock change the light rare earth elements first."];
+    if (/^T_(HarleyGreen1982|AranovichBerman1997|Pattison2003)$/.test(e.id)) return ["Al in orthopyroxene with garnet", "Orthopyroxene takes up more Al as temperature rises and less as pressure rises. Al diffuses much more slowly than Fe and Mg, so in slowly cooled granulites the result is usually closer to the peak than Fe–Mg exchange temperatures. It needs a good Al analysis: 0.01 in Al/2 per 6 oxygens changes the result by 15–50 °C, most where Al is low. Aranovich & Berman (1997) rests on reversed experiments but uses the Fe end-members, so late Fe–Mg exchange lowers it too; Harley & Green (1982) reacts less to that, and the method of Pattison et al. (2003) corrects for it."];
     if (EXCHANGE_T(e)) return ["Fe–Mg cation exchange", "Exchange reactions have a small volume change and a large entropy change, so they are sensitive to temperature and only weakly to pressure. Fe–Mg diffusion continues during slow cooling, so the result can record a closure temperature below the peak."];
-    if (e.kind === "P" && ["gasp", "grt_opx"].includes(e.system)) return ["Net-transfer reaction", "Net-transfer reactions change the modes of the phases and involve a large volume change, which makes them pressure-sensitive. Resetting them requires reaction progress, not only diffusion, so they tend to retain conditions closer to the peak than exchange thermometers."];
+    if (e.kind === "P" && ["grt_bt", "gasp", "grt_bt_pl", "grt_opx", "grt_cpx_pl", "grt_opx_pl", "grt_amp_pl"].includes(e.system)) return ["Net-transfer reaction", "Net-transfer reactions change the modes of the phases and involve a large volume change, which makes them pressure-sensitive. Resetting them requires reaction progress, not only diffusion, so they tend to retain conditions closer to the peak than exchange thermometers."];
     if (["two_px", "two_fsp"].includes(e.system)) return ["Solvus (miscibility gap)", "The compositions of two coexisting minerals of the same family approach each other as temperature rises. Both must have grown together and escaped later exsolution."];
     if (e.system === "fe_ti") return e.kind === "T" ? ["Exchange of Fe²⁺Ti for 2 Fe³⁺ between two oxides", "The temperature follows from the exchange of ulvöspinel and hematite against ilmenite and magnetite. Oxides re-equilibrate within days to years on cooling or heating, so the result is the last magmatic temperature, and only for unexsolved grains of quenched rocks."] : ["Redox equilibrium", "The oxygen fugacity is that of 6 Fe₂O₃ = 4 Fe₃O₄ + O₂ between the two oxides. It is much less sensitive to analytical error than the temperature from the same pair."];
     if (e.id === "fO2_Arato2017") return ["Redox-dependent partitioning between magnetite and melt", "The ratio of the magnetite–melt partition coefficients of Fe and Ti rises with oxygen fugacity and depends little on temperature. Magnetite and melt must have been in equilibrium (see the Mn–Mg test); TiO₂ in the melt is low and needs a precise analysis."];

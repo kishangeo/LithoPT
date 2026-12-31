@@ -9,7 +9,7 @@ function rnd(ph) {
   for (const o of L.MINERAL_OXIDES) c[o] = rng() < 0.2 ? 0 : +(rng() * 40).toFixed(2);
   if (ph === "Liq") Object.assign(c, { H2O: rng() * 6, Fe3Fet: rng() * 0.4, P2O5: rng(), Zr_ppm: rng() * 500 });
   if (ph === "Grt") c.Ni_ppm = rng() * 120;
-  if (ph === "Cpx" || ph === "Opx") for (const f of L.REE_FIELDS) if (rng() < 0.5) c[f] = 10 ** (rng() * 6 - 4);
+  if (ph === "Cpx" || ph === "Opx" || ph === "Grt") for (const f of L.REE_FIELDS) if (rng() < 0.5) c[f] = 10 ** (rng() * 6 - 4);
   return c;
 }
 for (let k = 0; k < 3000; k++) {

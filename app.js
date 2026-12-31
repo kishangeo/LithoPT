@@ -23,16 +23,16 @@
     Ol: "Olivine", Pl: "Plagioclase", Kfs: "Alkali feldspar", Amp: "Amphibole", Sp: "Spinel", Ilm: "Ilmenite", Trace: "Trace-element data" };
   const PHASE_FIELDS = (ph) => ph === "Trace"
     ? ["Ti_zrc", "Ce_zrc", "U_zrc", "Zr_rt", "Zr_ttn", "Ti_qz", "Ti_bt_apfu", "XMg_bt", "aTiO2", "aSiO2"]
-    : ph === "Liq" ? L.LIQUID_OXIDES.concat(["H2O", "Fe3Fet", "Zr_ppm", "Ni_ppm"]) : ph === "Grt" ? L.MINERAL_OXIDES.concat(["Ni_ppm"]) : ph === "Ol" ? L.MINERAL_OXIDES.concat(["NiO"]) : ph === "Cpx" || ph === "Opx" ? L.MINERAL_OXIDES.concat(L.REE_FIELDS) : L.MINERAL_OXIDES;
+    : ph === "Liq" ? L.LIQUID_OXIDES.concat(["H2O", "Fe3Fet", "Zr_ppm", "Ni_ppm"]) : ph === "Grt" ? L.MINERAL_OXIDES.concat(["Ni_ppm"], L.REE_FIELDS) : ph === "Ol" ? L.MINERAL_OXIDES.concat(["NiO"]) : ph === "Cpx" || ph === "Opx" ? L.MINERAL_OXIDES.concat(L.REE_FIELDS) : L.MINERAL_OXIDES;
   const isReject = (ph, f, x) => x < 0 || (ph !== "Trace" && !/_ppm$/.test(f) && x > 100); // oxides are 0–100 wt%; trace elements in ppm have no upper limit
   const FIELD_LABEL = { Ti_zrc: "Ti in zircon (ppm)", Ce_zrc: "Ce in zircon (ppm)", U_zrc: "U in zircon, initial (ppm)", Zr_rt: "Zr in rutile (ppm)", Zr_ttn: "Zr in titanite (ppm)", Ti_qz: "Ti in quartz (ppm)",
     Ti_bt_apfu: "Ti in biotite (apfu, 22 O)", XMg_bt: "X_Mg biotite", aTiO2: "a(TiO2)", aSiO2: "a(SiO2)", Zr_ppm: "Zr (ppm)",
     H2O: "H₂O (wt%)", Fe3Fet: "Fe³⁺/ΣFe", Ni_ppm: "Ni (ppm)", ...Object.fromEntries(L.REE_FIELDS.map((f) => [f, f.replace("_ppm", "")])) };
   // extra (non-oxide) fields are only shown where an equation of the selected system uses them
-  const FIELD_SYSTEMS = { Zr_ppm: ["liq_only"], Fe3Fet: ["liq_only", "ol_liq", "cpx_liq", "opx_liq"], Ni_ppm: ["grt_only", "ol_liq"], NiO: ["ol_liq"], ...Object.fromEntries(L.REE_FIELDS.map((f) => [f, ["two_px"]])) };
+  const FIELD_SYSTEMS = { Zr_ppm: ["liq_only"], Fe3Fet: ["liq_only", "ol_liq", "cpx_liq", "opx_liq"], Ni_ppm: ["grt_only", "ol_liq"], NiO: ["ol_liq"], ...Object.fromEntries(L.REE_FIELDS.map((f) => [f, ["two_px", "grt_cpx"]])) };
   const TRACE_DEFAULTS = { aTiO2: 1, aSiO2: 1 };
   const SYSTEM_GROUPS = [
-    ["Metamorphic rocks", ["grt_bt", "gasp", "grt_cpx", "grt_opx", "amp_plag"]],
+    ["Metamorphic rocks", ["grt_bt", "gasp", "grt_bt_pl", "grt_cpx", "grt_opx", "grt_cpx_pl", "grt_opx_pl", "grt_amp_pl", "amp_plag"]],
     ["Mantle rocks and meteorites", ["two_px", "ol_sp", "grt_only"]],
     ["Magmas: mineral + melt", ["mt_liq", "cpx_liq", "opx_liq", "ol_liq", "amp_liq", "plag_liq", "kfs_liq"]],
     ["Magmas: minerals only", ["cpx_only", "opx_only", "amp_only", "two_fsp", "fe_ti"]],
@@ -54,6 +54,20 @@
     eclogite: { label: "Eclogite: Grt–Cpx (illustrative)", system: "grt_cpx", P: 20, T: 750, sample: {
       Grt: { SiO2: 38.9, TiO2: 0.05, Al2O3: 21.9, FeOt: 22.5, MnO: 0.5, MgO: 8.1, CaO: 8.3 },
       Cpx: { SiO2: 55.2, TiO2: 0.1, Al2O3: 9.6, FeOt: 4.1, MgO: 9.2, CaO: 14.6, Na2O: 6.4 } } },
+    granulite: { label: "Mafic granulite: Grt–Cpx–Opx–Pl–Qz (illustrative)", system: "grt_opx_pl", P: 8, T: 800, pt: ["T_EllisGreen1979", "P_Eckert1991_Opx"], sample: {
+      Grt: { SiO2: 38.5, Al2O3: 21.5, FeOt: 26, MnO: 1, MgO: 7, CaO: 6.5 },
+      Cpx: { SiO2: 51, TiO2: 0.4, Al2O3: 3.5, FeOt: 10, MnO: 0.2, MgO: 12.5, CaO: 21.5, Na2O: 0.7 },
+      Opx: { SiO2: 51.5, TiO2: 0.1, Al2O3: 1.5, FeOt: 25, MnO: 0.4, MgO: 21, CaO: 0.6 },
+      Pl: { SiO2: 57, Al2O3: 27, CaO: 9, Na2O: 6.3, K2O: 0.3 } } },
+    charnockite: { label: "Garnet–orthopyroxene granulite (Pattison et al., 2003, Table 4)", system: "grt_opx", P: 8, T: 800, pt: ["T_AranovichBerman1997", "P_Eckert1991_Opx"], sample: {
+      Grt: { SiO2: 39.28, Al2O3: 22.14, FeOt: 24.18, MnO: 3.08, MgO: 9.98, CaO: 1.34 },
+      Opx: { SiO2: 51.23, TiO2: 0.36, Al2O3: 4.58, FeOt: 21.28, MnO: 0.32, MgO: 22.24 },
+      Pl: { SiO2: 60.42, Al2O3: 24.97, CaO: 6.5, Na2O: 7.76, K2O: 0.35 } } },
+    // plagioclase oxides calculated from the printed An59.8 Ab39.9 Or0.3
+    amphibolite: { label: "Garnet amphibolite, New Hampshire (Kohn & Spear, 1990, 71-49H)", system: "grt_amp_pl", P: 4, T: 550, pt: ["T_HB1994_A", "P_KohnSpear1990_Mg"], sample: {
+      Grt: { SiO2: 37.75, Al2O3: 21.17, FeOt: 30.44, MnO: 3.37, MgO: 2.35, CaO: 4.48 },
+      Amp: { SiO2: 42.2, TiO2: 0.3, Al2O3: 17.61, FeOt: 17.37, MnO: 0.29, MgO: 7.01, CaO: 11.05, Na2O: 1.25, K2O: 0.29 },
+      Pl: { SiO2: 53.05, Al2O3: 29.95, CaO: 12.33, Na2O: 4.55, K2O: 0.05 } } },
     spinel: { label: "Spinel peridotite: Ol–Sp oxybarometry (illustrative)", system: "ol_sp", P: 15, T: 1000, sample: {
       Ol: { SiO2: 40.8, FeOt: 9.2, MnO: 0.13, MgO: 49.5, CaO: 0.05 },
       Sp: { TiO2: 0.1, Al2O3: 50.0, Cr2O3: 17.0, FeOt: 12.5, MnO: 0.1, MgO: 20.0 } } },
@@ -223,6 +237,7 @@
       sel.value = state.opt.cpxFe2;
       sel.addEventListener("change", () => { state.opt.cpxFe2 = sel.value; compute(); });
       box.appendChild(el("div", { class: "form-group" }, [el("label", { text: "Clinopyroxene Fe2+ for K_D" }), sel]));
+      box.appendChild(el("p", { class: "form-hint", text: "Charge balance is not a reliable correction: with it the error of these thermometers rose from 94–146 to 218–266 °C on ten eclogite experiments, and fell only from 486–863 to 350–590 °C on twelve oxidised ones. If Fe³⁺/ΣFe was measured, enter it at the mineral (Fe³⁺/ΣFe fixed)." }));
     }
   }
 
@@ -257,12 +272,13 @@
         const use = (text) => {
           const got = parseOxidePaste(text || "", fields), keys = Object.keys(got).filter((f) => fields.includes(f));
           if (!keys.length) { toast("Nothing pasted: the oxide names and values could not be matched. Copy a header row with its value row, or a list of oxide names with values."); return; }
-          // a whole analysis replaces the previous one: oxides it does not list must not stay behind
-          const old = got.SiO2 === undefined && keys.length < 4 ? [] : fields.filter((f) => !keys.includes(f) && state.sample[ph][f] > 0 && [...L.LIQUID_OXIDES, "NiO"].includes(f));
+          // a whole analysis replaces the previous one: oxides it does not list must not stay behind; trace elements, often from another instrument, stay and are named
+          const ppm = (f) => /_ppm$/.test(f), old = keys.every(ppm) || (got.SiO2 === undefined && keys.length < 4) ? [] : fields.filter((f) => !keys.includes(f) && state.sample[ph][f] > 0 && [...L.LIQUID_OXIDES, "NiO"].includes(f));
+          const kept = !keys.some(ppm) && fields.some((f) => ppm(f) && state.sample[ph][f] > 0);
           for (const f of old) delete state.sample[ph][f];
           for (const f of keys) state.sample[ph][f] = got[f];
           $("presetSelect").value = "";
-          renderPhaseInputs(); toast(`${keys.length} values pasted into ${PHASE_LABEL[ph]}${old.length ? `; earlier ${old.join(", ")} removed` : ""}`);
+          renderPhaseInputs(); toast(`${keys.length} values pasted into ${PHASE_LABEL[ph]}${old.length ? `; earlier ${old.join(", ")} removed` : ""}${kept ? "; the trace elements entered before are kept: check that they belong to this analysis" : ""}`);
         };
         pasteDialog("Paste the analysis here", use);
       });
@@ -282,7 +298,7 @@
       }
       const head = el("div", { class: "diag-header" }, [el("span", { class: "phase-tag" }, [el("span", { class: "phase-abbr", text: ph }), el("strong", { text: PHASE_LABEL[ph] })]), el("span", { class: "head-badges" }, [feSel, catB, sum, ph === "Trace" ? null : paste])]);
       const meter = ph === "Trace" ? null : el("div", { class: "sum-meter", id: `meter_${ph}` }, [el("span")]);
-      const reeBox = ree && el("details", { class: "ree-box", ...(L.REE_FIELDS.some((f) => state.sample[ph][f] > 0) ? { open: "" } : {}) }, [el("summary", { text: "Rare earth elements and Y (optional, ppm)" }), el("p", { class: "form-hint", text: "For the thermometer of Liang et al. (2013). Enter at least four elements in both pyroxenes, in the same unit." }), ree]);
+      const reeBox = ree && el("details", { class: "ree-box", ...(L.REE_FIELDS.some((f) => state.sample[ph][f] > 0) ? { open: "" } : {}) }, [el("summary", { text: "Rare earth elements and Y (optional, ppm)" }), el("p", { class: "form-hint", text: state.system === "grt_cpx" ? "For Sun & Liang (2015) and Pickles et al. (2016). Enter at least five elements in both minerals, in the same unit." : "For the thermometer of Liang et al. (2013). Enter at least four elements in both pyroxenes, in the same unit." }), ree]);
       box.appendChild(el("div", { class: "card-highlight" }, [head, meter, grid, reeBox]));
     }
     // phases kept from another system still feed the P–T pairs, tests and share link: say so and offer to drop them
@@ -364,7 +380,8 @@
         if (!note && !Number.isFinite(v)) note = "undefined for this composition (e.g. log of a non-positive component)";
         else if (!note && !L.plausible(e.id, v)) note = "physically implausible — composition far outside the calibration of this equation";
         if (note) { const m = L.missingOxides(e.id, state.sample, cond); if (m) note = `needs ${m.join(" and ")}, which ${m.length > 1 ? "are" : "is"} zero or not entered`; }
-        if (note && e.id === "T_Liang2013" && !L.reeTwoPyroxene(s)) note = "needs at least four rare earth elements (or Y) measured in both pyroxenes: open “Rare earth elements and Y” above";
+        const ree = { T_Liang2013: ["four", "pyroxenes", ""], T_SunLiang2015: ["five", "minerals", ""], P_SunLiang2015: ["five", "minerals", ""], T_Pickles2016: ["five", "minerals", " from Nd to Lu"] }[e.id];
+        if (note && ree && !(ree[2] ? L.reeStrainT(s, 0) : L.reePair(s, ree[0] === "four" ? "Opx" : "Grt"))) note = `needs at least ${ree[0]} rare earth elements${ree[2]} (or Y) measured in both ${ree[1]}: open “Rare earth elements and Y” above`;
         if (note && (state.T == null || state.P == null)) note = `needs ${state.T == null ? "a temperature" : "a pressure"}: the field above is empty`;
       }
       if (s && !note) nOk++;
@@ -443,13 +460,14 @@
       list.appendChild(el("label", { class: "checkbox-inline" }, [box, `${subOx(sys.name)} (${n})`]));
     }
     if (!list.firstChild) list.appendChild(el("p", { class: "form-hint", text: "Enter analyses in the Calculator to see the systems you can use." }));
+    let p = null; try { p = prepared(); } catch (e) { /* incomplete analysis: no marks */ }
     for (const [id, kind] of [["ptThermo", "T"], ["ptBaro", "P"]]) {
       const sel = $(id), keep = sel.value;
       sel.textContent = "";
       const groups = new Map();
       for (const e of L.EQUATIONS.filter((x) => x.kind === kind && eqAvailable(x))) {
         if (!groups.has(e.system)) groups.set(e.system, sel.appendChild(el("optgroup", { label: L.SYSTEMS[e.system].name })));
-        groups.get(e.system).appendChild(el("option", { value: e.id, text: `${e.name} (${e.see})` }));
+        const w = p && L.limitWarning(e.id, p); groups.get(e.system).appendChild(el("option", { value: e.id, text: `${w ? "⚠ " : ""}${e.name} (${e.see})`, ...(w && { title: w }) }));
       }
       if ([...sel.options].some((o) => o.value === keep)) sel.value = keep; else ptAuto = true;
     }
@@ -1250,7 +1268,7 @@
       const one = (x) => card(L.EQ[x.id].name, `${displayValue(L.EQ[x.id], x.value)} (${x.see})`, x.score, x.why);
       section(state.P == null ? "Thermometers that need no pressure" : `Thermometers, at ${fmt(state.P, 1)} kbar`, r.thermometers.slice(0, 3).map(one));
       section(state.T == null ? "Barometers that need no temperature" : `Barometers, at ${fmt(state.T, 0)} °C`, r.barometers.slice(0, 3).map(one));
-      out.appendChild(el("p", { class: "form-hint", text: "The score is a fixed, transparent heuristic: phases present and result plausible 25, calibration domain 30, analytical totals and Fe–Mg equilibrium tests 20, error (measured on independent experiments where available, else published) 15, and for pairs the intersection angle 10. It ranks what the numbers can show; it cannot check that the minerals grew together or that buffering phases (quartz, Al₂SiO₅, rutile…) are present." }));
+      out.appendChild(el("p", { class: "form-hint", text: "The score is a fixed, transparent heuristic: phases present and result plausible 25, calibration domain 30, analytical totals and Fe–Mg equilibrium tests 20, error (measured on independent experiments where available, else published) 15, and for pairs the intersection angle 10. Among pairs with the same barometer that score within two points of the best, the thermometer with the smallest error comes first. The score ranks what the numbers can show; it cannot check that the minerals grew together or that buffering phases (quartz, Al₂SiO₅, rutile…) are present." }));
     }));
   }
 

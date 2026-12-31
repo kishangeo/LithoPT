@@ -1,4 +1,4 @@
-LithoPT 4.9.0 vs Thermobar 1.0.73
+LithoPT 4.10.0 vs Thermobar 1.0.73
 
 | Equation | n | max difference | |
 |---|---|---|---|

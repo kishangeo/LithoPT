@@ -2,7 +2,7 @@
 const { test, expect } = require("@playwright/test");
 const L = require("../../lithopt-core.js");
 
-const PRESETS = ["pelite", "lherzolite", "reeLherzolite", "eclogite", "spinel", "chondrite", "basalt", "phonolite", "amphibole", "mantleGrt", "granite", "zircon", "olNi", "ampLiq", "ampPlag", "feTi", "mtLiq"];
+const PRESETS = ["pelite", "lherzolite", "reeLherzolite", "eclogite", "granulite", "charnockite", "amphibolite", "spinel", "chondrite", "basalt", "phonolite", "amphibole", "mantleGrt", "granite", "zircon", "olNi", "ampLiq", "ampPlag", "feTi", "mtLiq"];
 
 test.beforeEach(async ({ page }) => {
   const errors = [];
@@ -135,12 +135,12 @@ test("batch CSV: a blank P or T is calculated at the given value of the other", 
   await page.setInputFiles("#csvFileInput", { name: "c.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
   const cell = (row, col) => page.locator("#batchTable tbody tr").nth(row).locator("td").nth(col);
   const s = L.prepare(S), top = L.recommendModels(S, { Pmin: 0, Pmax: 70, topOnly: true }).pairs[0], q = L.solvePT(top.T, top.P, s, { Pmax: 70 });
-  expect(top.P).toBe("P_Koziol1988_GASP"); // the solution lies in the kyanite field
+  expect(top.P).toBe("P_Wu2004_Fe"); // needs no Al2SiO5 mineral, unlike GASP
   await expect(cell(0, 1)).toHaveText(String(+q.P_kbar.toFixed(2)));
   await expect(cell(0, 2)).toHaveText(String(+(q.T_K - 273.15).toFixed(1)));
   await expect(cell(1, 1)).toHaveText("6");
   await expect(cell(1, 2)).toHaveText(String(+(L.evaluate(L.recommendModels(S, { P_kbar: 6 }).thermometers[0].id, s, { P_kbar: 6 }) - 273.15).toFixed(1)));
-  await expect(cell(2, 1)).toHaveText(String(+L.evaluate("P_Koziol1988_GASP", s, { T_K: 923.15 }).toFixed(2)));
+  await expect(cell(2, 1)).toHaveText(String(+L.evaluate("P_Wu2004_Fe", s, { T_K: 923.15 }).toFixed(2)));
   await expect(cell(2, 2)).toHaveText("650");
 });
 
@@ -176,11 +176,13 @@ test("GASP: activity effect is shown, and a solution in the other Al2SiO5 field 
 test("ensemble: disagreeing barometers raise a warning and can be left out", async ({ page }) => {
   await page.selectOption("#presetSelect", "lherzolite");
   await page.click('[data-tab="tab-pt"]');
-  await page.click("#runEnsBtn");
+  await page.click("#runEnsBtn"); // equations known to fail for garnet lherzolite are left out unless asked for
+  await expect(page.locator(".ens-detail").first().locator("summary")).toHaveText("Barometers used (5)");
+  await page.locator("label.switch", { has: page.locator("#ensRestricted") }).click(); await page.click("#runEnsBtn"); await expect(page.locator(".ens-detail").first().locator("summary")).toHaveText("Barometers used (11)");
   await expect(page.locator(".ens-warning").first()).toContainText("barometers do not agree");
   for (const n of ["Beyer et al. (2015)", "Putirka (2008) eq. 29c", "Putirka (2008) eq. 32a", "Putirka (2008) eq. 38", "Putirka (2008) eq. 39", "Wang et al. (2021) eq. 1"]) await page.locator(".ens-detail").first().getByRole("checkbox", { name: `Use ${n}` }).uncheck();
   await page.click("#runEnsBtn");
-  await expect(page.locator(".ens-detail").first().locator("summary")).toHaveText("Barometers used (4)");
+  await expect(page.locator(".ens-detail").first().locator("summary")).toHaveText("Barometers used (5)");
   await expect(page.locator(".ens-detail").first()).toContainText("left out");
   expect(page.errors).toEqual([]);
 });
@@ -468,6 +470,8 @@ test("P-T tab: a sensible pair is preselected for the user's own sample", async 
   await page.selectOption("#ptThermo", "T_Put2008_eq33"); await expect(page.locator("#ptAutoHint")).toBeHidden();
   await page.click('[data-tab="tab-calc"]'); await page.getByLabel("Clinopyroxene CaO", { exact: true }).fill("20.2"); await page.click('[data-tab="tab-pt"]');
   expect(await pair()).toEqual(["T_Put2008_eq33", want.P]);
+  await page.selectOption("#presetSelect", "amphibolite"); // barometers made for granites are marked, the one for garnet amphibolites is not
+  await expect(page.locator('#ptBaro option[value="P_Schmidt1992"]')).toHaveText(/^⚠ /); await expect(page.locator('#ptBaro option[value="P_KohnSpear1990_Mg"]')).toHaveText(/^Kohn/);
   expect(page.errors).toEqual([]);
 });
 
@@ -604,10 +608,37 @@ test("trace elements in ppm: no 100 limit; REE typed, pasted, in batch files, sh
   await expect(page.locator('input[aria-label="Orthopyroxene Y_ppm"]')).toHaveValue("0.44");
   for (const k of ["La", "Ce", "Nd", "Sm", "Eu", "Gd", "Dy", "Ho", "Er"]) await page.locator(`input[aria-label="Orthopyroxene ${k}_ppm"]`).fill("");
   await expect(liang).toContainText("needs at least four rare earth elements");
+  // garnet + clinopyroxene (Sun & Liang, 2015): same fields, T and P; REE calculated from its eqs 6–8 for 900 °C and 30 kbar
+  await page.selectOption("#presetSelect", "eclogite");
+  const sl = page.locator("#resultsBody tr", { hasText: "Sun & Liang (2015)" }); await expect(sl).toHaveCount(2); await expect(sl.first()).toContainText("needs at least five rare earth elements");
+  const pk = page.locator("#resultsBody tr", { hasText: "Pickles et al. (2016) REE" }); await expect(pk).toContainText("needs at least five rare earth elements from Nd to Lu");
+  const els = ["La", "Ce", "Nd", "Sm", "Gd", "Dy", "Er", "Yb"], ppm = await page.evaluate((els) => {
+    const rad = { La: 1.16, Ce: 1.143, Nd: 1.109, Sm: 1.079, Gd: 1.053, Dy: 1.027, Er: 1.004, Yb: 0.985 }, s = LithoPT.prepare(window.LithoPTApp.snapshot().sample), g = s.Grt.cat, c = s.Cpx.cat, T = 1173.15;
+    const aT = Math.max(0, 2 - c.Si), m2 = Math.max(0, 1 - c.Ca - c.Na - c.Mn) * c.Mg / (c.Mg + c.Fe), rc = 1.066 - 0.104 * (c.Al - aT) - 0.212 * m2, rg = 0.785 + 0.153 * g.Ca, G = (r0, E, r) => E * ((r0 / 2) * (r0 - r) ** 2 - (r0 - r) ** 3 / 3);
+    return els.map((k) => +Math.exp(5.13 - 1.04 * g.Ca - 4.37 * aT - 1.98 * m2 + (2210 + 909.85 * (G(rc, 2270 * rc - 2000, rad[k]) - G(rg, 2350 * rg - 1670, rad[k])) - (422.66 * 3 - 11.19 * 9)) / T).toPrecision(6));
+  }, els);
+  await paste("Garnet", els.map((k, i) => `${k}\t${ppm[i]}`).join("\n")); await paste("Clinopyroxene", els.map((k) => `${k}\t1`).join("\n"));
+  await expect(page.locator('input[aria-label="Garnet SiO2"]')).toHaveValue("38.9"); // trace elements alone leave the oxides
+  await page.fill("#condP", "30"); const val = async (i) => parseFloat(await sl.nth(i).locator("strong").innerText());
+  await expect.poll(async () => Math.abs(await val(0) - 900)).toBeLessThan(3); expect(Math.abs(await val(1) - 30)).toBeLessThan(0.5);
+  await expect(pk.locator("strong")).toHaveText(/^\d{3,4}/);
   // batch file: header "La (ppm)" style, Zr above 100 ppm
   await page.click('[data-tab="tab-batch"]');
   await page.setInputFiles("#csvFileInput", { name: "z.csv", mimeType: "text/csv", buffer: Buffer.from("Sample,P_kbar,T_C,Liq_SiO2,Liq_Al2O3,Liq_FeOt,Liq_CaO,Liq_Na2O,Liq_K2O,Liq Zr (ppm)\ng,2,800,74,14,2,1.5,3.8,4.2,250") });
   await expect(page.locator("#batchTable tbody")).toContainText("g"); await expect(page.locator("#batchTable tbody")).not.toContainText("ignored");
   await expect(page.locator("#batchTable thead")).toContainText("Watson");
   expect(page.errors).toEqual([]);
+});
+
+test("the app opens offline after the first visit", async ({ page, context, browserName }) => {
+  test.skip(browserName !== "chromium", "service workers are tested in Chromium only");
+  await page.goto("/");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await page.waitForFunction(() => navigator.serviceWorker.controller);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator("body")).toContainText(/\d+ equations/);
+  await page.selectOption("#presetSelect", "charnockite");
+  await expect(page.locator("body")).toContainText("Aranovich & Berman (1997)");
 });

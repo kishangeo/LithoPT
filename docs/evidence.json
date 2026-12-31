@@ -1,9 +1,9 @@
 {
  "count": {
-  "experiments": 31,
+  "experiments": 34,
+  "author": 83,
   "independent": 41,
-  "author": 72,
-  "printed": 15
+  "printed": 17
  },
  "equations": {
   "T_FerrySpear1978": {
@@ -25,15 +25,16 @@
    ]
   },
   "T_Holdaway2000": {
-   "level": "experiments",
+   "level": "author",
    "source": [
-    "Ferry & Spear (1978), experiments at 2.07 kbar, part of the calibration data (n = 12, mean difference −5, RMSE 21 °C)"
+    "Wu (2019), Table S1"
    ]
   },
   "T_EllisGreen1979": {
    "level": "independent",
    "source": [
-    "Ravna (2000), Table 5"
+    "Ravna (2000), Table 5",
+    "Pickles et al. (2016), Table 5"
    ]
   },
   "T_Powell1985": {
@@ -60,6 +61,19 @@
     "Brey et al. (1990), experiments on natural lherzolites (n = 11, mean difference −15, RMSE 35 °C)"
    ]
   },
+  "T_Ganguly1996": {
+   "level": "author",
+   "source": [
+    "Ganguly et al. (1996), Fig. 10a"
+   ]
+  },
+  "T_Nakamura2009": {
+   "level": "experiments",
+   "source": [
+    "Brey et al. (1990), experiments on natural lherzolites (n = 11, mean difference 20, RMSE 41 °C)",
+    "Shatskiy et al. (2023), independent eclogite experiments at 60 kbar (n = 10, mean difference 17, RMSE 94 °C)"
+   ]
+  },
   "T_Sudholz2022_GrtOpx": {
    "level": "experiments",
    "source": [
@@ -76,6 +90,30 @@
    "level": "experiments",
    "source": [
     "Brey et al. (1990), experiments on natural lherzolites (n = 11, mean difference 30, RMSE 71 °C)"
+   ]
+  },
+  "T_AranovichBerman1997": {
+   "level": "author",
+   "source": [
+    "Pattison et al. (2003), Table 6"
+   ]
+  },
+  "T_Pattison2003": {
+   "level": "author",
+   "source": [
+    "Pattison et al. (2003), Tables 5 and 6"
+   ]
+  },
+  "T_HarleyGreen1982": {
+   "level": "experiments",
+   "source": [
+    "Harley (1984), Table 2, up to 20 kbar, calibration runs (n = 21, mean difference 16, RMSE 29 °C)"
+   ]
+  },
+  "P_HarleyGreen1982": {
+   "level": "experiments",
+   "source": [
+    "Harley (1984), Table 2, up to 20 kbar, calibration runs (n = 21, mean difference −0.6, RMSE 1.1 kbar)"
    ]
   },
   "P_Brey1990": {
@@ -95,6 +133,48 @@
    "level": "author",
    "source": [
     "Koziol & Newton (1988), eqs 5a, 5b"
+   ]
+  },
+  "P_Wu2004_Fe": {
+   "level": "author",
+   "source": [
+    "Wu (2019), Table S1, mean of the two reactions"
+   ]
+  },
+  "P_Wu2004_Mg": {
+   "level": "author",
+   "source": [
+    "Wu (2019), Table S1, mean of the two reactions"
+   ]
+  },
+  "P_Wu2019": {
+   "level": "author",
+   "source": [
+    "Wu (2019), Table S1"
+   ]
+  },
+  "P_Eckert1991_Opx": {
+   "level": "printed",
+   "source": [
+    "printed equation"
+   ]
+  },
+  "P_Eckert1991_Cpx": {
+   "level": "printed",
+   "source": [
+    "printed equation"
+   ]
+  },
+  "P_KohnSpear1990_Mg": {
+   "level": "author",
+   "source": [
+    "Kohn & Spear (1990), Tables 2 and 3"
+   ]
+  },
+  "P_KohnSpear1990_Fe": {
+   "level": "author",
+   "source": [
+    "Kohn & Spear (1990), Tables 2 and 3"
    ]
   },
   "T_Brey1990": {
@@ -713,7 +793,8 @@
    "level": "experiments",
    "source": [
     "Beyer et al. (2015), Table 3, calibration experiments (n = 9, mean difference 1.4, RMSE 2.0 kbar)",
-    "Shatskiy et al. (2023), independent experiments at 60 kbar (n = 5, mean difference −4.9, RMSE 7.0 kbar)"
+    "Shatskiy et al. (2023), independent experiments at 60 kbar (n = 5, mean difference −4.9, RMSE 7.0 kbar)",
+    "Pickles et al. (2016), independent experiments (n = 11, mean difference −0.7, RMSE 8.9 kbar)"
    ]
   },
   "P_Lessel2015_eq1": {
@@ -750,6 +831,24 @@
    "level": "author",
    "source": [
     "Liang et al. (2013), Figs 3 and 9"
+   ]
+  },
+  "T_SunLiang2015": {
+   "level": "author",
+   "source": [
+    "Sun & Liang (2015), Fig. 3b and d (elements read from the figure)"
+   ]
+  },
+  "P_SunLiang2015": {
+   "level": "author",
+   "source": [
+    "Sun & Liang (2015), Fig. 3b and d (elements read from the figure)"
+   ]
+  },
+  "T_Pickles2016": {
+   "level": "experiments",
+   "source": [
+    "Pickles et al. (2016), independent experiments (n = 12, mean difference 82, RMSE 132 °C)"
    ]
   },
   "P_Put2003": {

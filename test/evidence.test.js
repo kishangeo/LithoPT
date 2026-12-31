@@ -348,6 +348,8 @@ for (const [zr, p, ref] of [[112, 10, 750], [129, 10, 758], [59, 10, 718], [60, 
     return { P: r[0], T: r[1], na: r[5] > 0, s: { Opx: px(r.slice(2, 8)), Cpx: px(r.slice(8, 14)), Grt: { XCa_FMC: Ca / (Ca + fm), cat: { Si: 3, Ca, Mn, Mg: fm * g[5] / 100, Fe: fm * (1 - g[5] / 100), Al: g[1], Cr: g[2], Ti: g[3] } } } };
   });
   const src = "Brey et al. (1990), experiments on natural lherzolites";
+  fit("T_Nakamura2009", runs.map((r) => [r.T, L.EQ.T_Nakamura2009.fn(r.s, r.P) - K]), 21, 50, src);
+  fit("T_Ganguly1996", runs.map((r) => [r.T, L.EQ.T_Ganguly1996.fn(r.s, r.P) - K]), 95, 110, src);
   fit("T_Sudholz2022_GrtCpx", runs.map((r) => [r.T, L.EQ.T_Sudholz2022_GrtCpx.fn(r.s, r.P) - K]), 20, 50, src);
   fit("T_Sudholz2022_GrtOpx", runs.map((r) => [r.T, L.EQ.T_Sudholz2022_GrtOpx.fn(r.s, r.P) - K]), 20, 95, src);
   fit("T_Nimis2010_GrtOpx", runs.map((r) => [r.T, L.EQ.T_Nimis2010_GrtOpx.fn(r.s, r.P) - K]), 31, 72, src);
@@ -390,6 +392,17 @@ for (const [zr, p, ref] of [[112, 10, 750], [129, 10, 758], [59, 10, 718], [60, 
     check(independent, "T_Brey1990_CaOpx", s, P, r[1] - K, 5, we); check(independent, "T_Brey1990", s, P, r[2] - K, 4, we);
   }
 }
+{ // Sun & Liang (2015), Fig. 3b and d: ln D − A of each element read from the figure (± 0.05); T ± 21 and 26 °C, P ± 3.8 and 2.6 kbar in the paper. The analyses are not in the paper, so garnet Ca and the
+  // site radius of clinopyroxene (here through Al and Mg) are those that fit the plotted B values, rms below 0.07 of a range of 6.7–9.5 (10³ K). La and Ce of RV73-12 are left out, as in the paper
+  const el = ["La", "Ce", "Pr", "Nd", "Sm", "Eu", "Gd", "Tb", "Dy", "Y", "Ho", "Er", "Tm", "Yb", "Lu"], src = "Sun & Liang (2015), Fig. 3b and d (elements read from the figure)";
+  for (const [T, P, Ca, al, mg2, x] of [
+    [846, 42.1, 0.339, 0.25, 0.0458, [-10.01, -9.02, -8.35, -7.85, -6.37, -5.5, -4.97, -4.25, -3.59, -2.84, -2.99, -2.62, -1.87, -1.94]],
+    [809, 22.9, 0.348, 0.2, 0.1278, [null, null, null, -6.26, -5.62, -4.95, -4.42, -3.78, -3.16, -2.51, -2.5, -2.16, -1.66, -1.21, -1.4]]]) {
+    const A = 5.13 - 1.04 * Ca - 1.98 * mg2, ree = (f) => Object.fromEntries(el.map((k, i) => [`${k}_ppm`, x[i] == null ? 0 : f(x[i])])); // eq. 9a, no Al(IV)
+    const s = { raw: { Grt: ree((v) => Math.exp(v + A)), Cpx: ree(() => 1) }, Grt: { cat: { Si: 3, Al: 2, Fe: 1, Mn: 0, Mg: 2 - Ca, Ca, Na: 0 } }, Cpx: { cat: { Si: 2, Al: al, Fe: 0, Mn: 0, Mg: 1 - al + mg2, Ca: 0.7, Na: 0.3 - mg2 } } };
+    direct("T_SunLiang2015", s, P, T, 12, src); direct("P_SunLiang2015", s, null, P, 2, src);
+  }
+}
 { // Unit of ln P in Ridolfi & Renzulli (2012) eq. 2: with MPa the equation agrees with the authors' 2010 spreadsheet (T and P of its nine examples), with kbar it is about 100 °C low
   const ex = table(`
     45.474 2.529 9.07 0.026 12.682 0.235 14.214 11.315 2.038 0.620 876.5 1.766
@@ -420,6 +433,111 @@ for (const [zr, p, ref] of [[112, 10, 750], [129, 10, 758], [59, 10, 718], [60, 
     60 1300 41.3 21.1 9.83 15.2 10.8 54.7 .15 6.54 3.45 13.1 17.9 3.89
     60 1400 41.1 21.6 8.98 15.5 11.3 54.5 0 6.9 3.45 13.3 17.7 3.82
     60 1500 41.5 21.8 8.17 16.1 11 54.5 0 8.35 3.01 12.7 16.8 4.36`).map(run), 7, 9, "Shatskiy et al. (2023), independent experiments at 60 kbar");
+}
+{ // Pickles et al. (2016), Tables 1, 2, 4 and 5, their 12 experiments: P (kbar), T (°C), T of Ellis & Green (1979) printed for cpx with Fe2+ only (0: none), cpx Fe3+ per 6 O;
+  // garnet SiO2 TiO2 Al2O3 Cr2O3 FeO MnO MgO CaO Na2O; Cpx the same and K2O; then La Ce Pr Nd Sm Eu Gd Tb Dy Y Ho Er Yb Lu (ppm) of garnet and of Cpx (0: not measured in both).
+  // None of the equations was calibrated on them. Table 2 prints the same garnet analysis for the runs BL88 and G25 (rows 7 and 9), so one of the two is wrong.
+  // Lu of the clinopyroxene in row 1 is printed as 67 ppm; 6.7 is used, the only single value that gives the T of the paper (1188 °C) and those of Abbott (2018; 1226 and 1275 °C), all within 9 °C.
+  const ox = ["SiO2", "TiO2", "Al2O3", "Cr2O3", "FeOt", "MnO", "MgO", "CaO", "Na2O"], el = ["La", "Ce", "Pr", "Nd", "Sm", "Eu", "Gd", "Tb", "Dy", "Y", "Ho", "Er", "Yb", "Lu"].map((k) => k + "_ppm");
+  const an = (k, v) => Object.fromEntries(k.map((x, i) => [x, v[i]]).filter((q) => q[1] > 0)), src = "Pickles et al. (2016), independent experiments";
+  const X = table(`
+    30 1200 966 .063 41.82 .16 21.38 2.24 6.56 .26 21.05 6.51 .03 53.07 .07 4.29 1.11 3.77 .1 17.79 17.87 1.54 0 .2 .04 0 .6 2 11 19 0 0 22 0 57 103.3 228 2.1 1.4 0 1.9 2.2 6.7 7.7 0 0 2.2 0 4.2 4.6 6.7
+    34 1200 1051 .039 41.48 .27 20.71 4.35 7.81 .25 19.28 6.96 .03 54.75 .05 3.49 .94 4.06 .12 19.77 15.54 1.62 0 .09 .19 0 1 .0254 15 22 0 0 35 0 90 176 379 1 .8 0 1.1 .03 3.7 3.6 0 0 1.5 0 2.9 3.3 5.6
+    60 1200 1427 .016 42.6 .24 22.6 1.21 8.03 .24 18.79 7.31 .14 56 .39 9.44 .44 3.17 .05 11.17 14.39 5.67 0 1.6 2 0 1.7 2.177 7 9.8 0 0 14 0 30 49 103 1 2.7 0 3.15 1.2 2.9 2.4 0 0 .8 0 2.3 1.3 1.8
+    60 1400 886 .1 42.39 .11 21.91 1.23 6.63 .22 20.1 7.43 .18 54.21 .06 9.18 .02 4.07 .06 12.6 13.91 4.7 .66 .02 .11 0 .6 2 7.2 12.4 0 0 15 0 25 64 136 .15 .9 0 1 1.1 2.7 3.1 0 0 1.03 0 2.1 2.1 3.3
+    80 1400 2165 0 42.74 .36 21.3 1.02 7.71 .22 18.52 8.67 .3 56.17 .17 9.39 .68 4.6 .04 10.69 13 5.52 .23 .1 .9 0 2.2 7.3 19.7 20 0 0 19.4 0 45 75 149 .4 2.7 0 2.6 3.1 5.9 3.9 0 0 1.11 0 1.8 1.9 3.1
+    100 1400 1716 .067 43.45 .44 20.23 .89 7.45 .23 17.76 9.86 .56 56.55 .14 8.84 .68 4.77 .04 10.24 12.54 6.43 .35 .3 2 0 2.3 6 16 17 0 0 15.4 0 22 47 113 .8 3.4 0 3 2.1 4.2 4 0 0 .9 0 .77 1.6 3.1
+    30 1100 1149 .063 39.56 .78 21.98 .19 12.26 .34 13.69 10.91 .15 51.12 .88 6.78 .07 6.06 .11 12.87 19.28 2.19 0 .19 1 .4 4.4 3.6 1.9 7 1.8 13 72 3 0 10 12 4.2 14 2.5 15 4 1.3 3.9 .48 2.8 4.8 .28 0 .4 .12
+    30 1200 914 .133 40.58 .61 21.86 .26 12.65 .4 14.94 9.05 .11 50.27 .7 7.65 .08 6.66 .09 12.54 18.48 2.64 .01 .15 .8 .3 4 3.3 2.15 5 1.6 10 62 2.6 8 0 8 3.4 10.1 1.79 10.6 2.8 .78 1.9 .33 1.7 4.41 .21 .5 0 .03
+    50 1200 0 .137 39.56 .78 21.98 .19 12.26 .34 13.69 10.91 .15 52.65 .35 6.07 .08 4.81 .07 13.66 18.32 3.25 0 .2 .7 .29 3.2 2.7 1.6 5.3 1 8 39 1.72 4.9 5 1 1.8 6 1.1 6 1.5 .7 2 .23 1.3 2.3 .17 .36 .5 .02
+    30 1200 958 .117 40.24 .51 21.11 .92 13.15 .4 15.49 8.16 .04 51.01 .44 5.61 .5 6.97 .11 14.01 18.83 1.95 0 .3 1.69 .02 20 17 56 88 0 1.3 98 .2 252 445 767 11 30 .04 39 12.7 27 29 0 2.6 9 .08 22 28 43
+    50 1120 1758 0 41.04 1.46 21.03 .91 7.97 .29 20 6.34 .12 53.8 .46 5.23 .03 5.45 .13 15.03 16.97 2.04 0 .3 1.1 0 4 5 16 26 0 0 50 0 128 269 491 5 17 0 27 11 26 27 0 0 10 0 20 19 24
+    13 970 1275 .03 38.61 .94 21.29 0 19.4 1.07 11.77 6.45 .06 48.4 1.21 8.14 0 11.88 .29 10.91 16.64 1.5 .01 1 .6 0 5.3 29 67 146 0 0 1078 0 1131 0 1131 47.1 22.9 0 53 79 90 115 0 0 111 0 74 0 23.4`).map((r) => ({ P: r[0], T: r[1], eg: r[2], f3: r[3], s: { Grt: { ...an(ox, r.slice(4, 13)), ...an(el, r.slice(23, 37)) }, Cpx: { ...an([...ox, "K2O"], r.slice(13, 23)), ...an(el, r.slice(37, 51)) } } }));
+  for (const [id, bias, rmse] of [["T_Pickles2016", 90, 133], ["T_SunLiang2015", 190, 260], ["P_SunLiang2015", 3, 29], ["P_Beyer2015", 2, 9]])
+    fit(id, X.map(({ P, T, s }) => { const v = L.evaluate(id, L.prepare(s), { P_kbar: P, T_K: T + K }); return L.EQ[id].kind === "T" ? [T, v - K] : [P, v]; }).filter((q) => Number.isFinite(q[1])), bias, rmse, src);
+  for (const { P, eg, f3, s } of X) if (eg) check(independent, "T_EllisGreen1979", { ...s, feMode: { Cpx: { mode: "fixed", ratio: f3 / L.prepare(s).Cpx.cat.Fe } } }, { P_kbar: P }, eg, 15, "Pickles et al. (2016), Table 5");
+}
+{ // Shatskiy et al. (2023), Minerals 13, 82 (CC BY), Table 3: P (kbar), T (°C); garnet SiO2 TiO2 Al2O3 FeO MnO MgO CaO; Cpx the same and Na2O. Ten runs, published after Nakamura (2009)
+  const ox = ["SiO2", "TiO2", "Al2O3", "FeOt", "MnO", "MgO", "CaO", "Na2O"], an = (v) => Object.fromEntries(v.map((x, i) => [ox[i], x]));
+  const X = table(`
+    60 900 38.9 .39 19.2 12 .32 4.33 24 54.6 0 5.08 4.42 0 13 18.5 4.26
+    60 950 39.9 .61 19.4 10.3 .38 7.48 21.2 54.8 .05 4.82 3.89 0 13.8 18.9 3.43
+    60 1000 40.9 .3 22 11.4 .42 14.1 10.3 55.9 .23 8.86 2.68 0 11 15.2 5.79
+    60 1300 41.3 .5 21.1 9.83 .37 15.2 10.8 54.7 .15 6.54 3.45 0 13.1 17.9 3.89
+    60 1400 41.1 .43 21.6 8.98 .37 15.5 11.3 54.5 0 6.9 3.45 0 13.3 17.7 3.82
+    60 1500 41.5 .34 21.8 8.17 .33 16.1 11 54.5 0 8.35 3.01 0 12.7 16.8 4.36
+    60 900 39.8 .53 20 10.7 .42 6.84 21.1 55 .15 1.65 2.98 0 16.5 22.2 1.03
+    60 950 40 .46 20 10.7 .37 8.24 19.7 54.8 0 1.55 2.62 .15 16.8 22.8 .84
+    60 1300 41.2 .2 22 8.27 .27 15.2 12.3 54.2 0 2.64 3.32 0 16.6 22.3 .74
+    60 1400 41.6 .21 21.8 7.59 .26 15.5 12.6 54 0 2.07 3.04 .09 16.9 22.9 .47`).map((r) => ({ P: r[0], T: r[1], s: L.prepare({ Grt: an(r.slice(2, 9)), Cpx: an(r.slice(9)) }) }));
+  for (const [id, bias, rmse] of [["T_Nakamura2009", 20, 95], ["T_Ganguly1996", 41, 98]]) fit(id, X.map(({ P, T, s }) => [T, L.evaluate(id, s, { P_kbar: P }) - K]), bias, rmse, "Shatskiy et al. (2023), independent eclogite experiments at 60 kbar");
+}
+{ // Wu (2019), Minerals 9, 540 (CC BY), Table S1: Fe Mg Ca Mn of garnet, Fe Mg Al(VI) Ti of biotite, Ca Na K of plagioclase, T of Holdaway (2000), P of Wu et al. (2004), solved together. The tabulated pressure is the mean of
+  // the Mg and Fe reactions. Rocks with the extremes of P, T, Ca, Mn and X(An) among those that fit; of all 682 rocks, 456 agree within 0.05 kbar and 68 % of the temperatures within about 0.2 °C
+  const src = "Wu (2019), Table S1";
+  for (const [gF, gM, gC, gN, bF, bM, bA, bT, An, Ab, Or, t, p] of table(`
+    2.0465 .88027 .078661 0 1.0054 1.3978 .026758 .34183 .309 .686 .005 678.1 .691
+    1.572 .697 .67 .121 .982 1.412 .251 .204 .254 .714 .013 789.4 15.120
+    2.2042 .51484 .073663 .15912 1.0751 1.1901 .26264 .24176 .24265 .75358 .0096115 617.6 3.326
+    1.7894 .080406 .85391 .30751 1.2396 1.0683 .40193 .077801 .20105 .77012 .0072709 455.1 8.197
+    1.6175 .27024 .17819 1.0847 1.2798 .95821 .37534 .15434 .35377 .57043 .011178 676.0 4.286
+    1.838 .181 .609 .352 .915 1.424 .421 .085 .176 .798 .004 493.3 8.249
+    2.0938 .56659 .36056 .19181 .96877 1.5364 .30221 .08759 .81301 .17765 .0002937 622.8 6.183
+    2.0309 .73625 .24773 .032639 1.3549 .98494 .40295 .11758 .30697 .68381 .0056667 859.4 10.038`)) {
+    const z = An + Ab + Or, s = { Grt: { cat: { Fe: gF, Mg: gM, Ca: gC, Mn: gN } }, Bt: { cat: { Si: 8, Fe: bF, Mg: bM, Al: bA, Ti: bT } }, Pl: { An: An / z, Ab: Ab / z, Or: Or / z } };
+    direct("T_Holdaway2000", s, p, t, 0.1, src);
+    const a = L.EQ.P_Wu2004_Mg.fn(s, t + K), b = L.EQ.P_Wu2004_Fe.fn(s, t + K); assert.ok(Math.abs((a + b) / 2 - p) < 0.02, `GBPQ ${a} ${b} against ${p}`); n++;
+    for (const id of ["P_Wu2004_Mg", "P_Wu2004_Fe"]) author[id] = new Set([src + ", mean of the two reactions"]);
+  }
+}
+{ // Harley (1984), Table 2, runs up to 20 kbar, part of the calibration of Harley & Green (1982): P (kbar), T (K), X(Mg) and Al/2 of orthopyroxene, Mg/(Mg + Fe) and X(Ca) of garnet
+  const X = table(`
+    17.5 1323 .635 .091 .479 .031\n17.5 1323 .592 .097 .452 .01\n17.5 1323 .618 .082 .463 .037\n15 1323 .595 .112 .457 .029\n15 1323 .581 .1 .436 .059\n15 1323 .572 .084 .422 .122\n15 1248 .596 .074 .425 .042
+    15 1248 .596 .086 .433 .015\n15 1248 .613 .082 .451 .035\n15 1248 .615 .067 .441 .063\n15 1248 .598 .058 .41 .14\n12.5 1248 .583 .109 .424 .011\n12.5 1248 .603 .107 .43 .015\n12.5 1248 .606 .105 .43 .031
+    12.5 1248 .603 .1 .453 .029\n12.5 1248 .601 .09 .445 .07\n12.5 1248 .586 .081 .404 .134\n10 1248 .588 .135 .436 .04\n10 1248 .579 .109 .415 .06\n10 1248 .556 .088 .377 .091\n7.5 1173 .545 .083 .366 .052`)
+    .map(([P, T, m, a, g, c]) => ({ P, T, s: { Opx: { cat: { Al: 2 * a, Mg: m, Fe: 1 - m } }, Grt: { cat: { Ca: c, Mg: (1 - c) * g, Fe: (1 - c) * (1 - g) } } } }));
+  fit("T_AranovichBerman1997", X.map(({ P, T, s }) => { const c = s.Opx.cat.Al / 4, m = s.Opx.cat.Mg; return [T - K, L.EQ.T_AranovichBerman1997.fn({ ...s, Opx: { cat: { Al: s.Opx.cat.Al, Mg: (2 - 2 * c) * m, Fe: (2 - 2 * c) * (1 - m) } } }, P) - K]; }), 25, 32, "Harley (1984), Table 2, up to 20 kbar");
+  // Aranovich & Berman (1997), Table 2: reversed experiments with almandine and Mg-free orthopyroxene, P (kbar), T (°C), X(Ok) = Al/2 per 3 O
+  fit("T_AranovichBerman1997", table("15 950 .015\n15 950 .016\n15 1000 .019\n15 1000 .02\n15 900 .012\n15 900 .014\n15 850 .01\n15 850 .01\n12 950 .017\n12 950 .019\n12 850 .012\n12 850 .01\n20 1000 .014\n20 1000 .014\n20 900 .01\n20 900 .011\n20 1100 .024\n20 1100 .024")
+    .map(([P, t, x]) => [t, L.EQ.T_AranovichBerman1997.fn({ Opx: { cat: { Al: 4 * x, Mg: 0, Fe: 1 } }, Grt: { cat: { Fe: 3, Mg: 0, Ca: 0 } } }, P) - K]), 20, 30, "Aranovich & Berman (1997), Table 2, reversed calibration runs");
+  // Pattison et al. (2003), Table 6: Fe–Al temperature of granulite PCFM-1 (cations of Table 4) for different Al contents of orthopyroxene, from the same thermodynamic data
+  for (const [a, P, t] of table(".15 9.6 920\n.13 8.9 880\n.11 8.1 840\n.09 7.3 790\n.07 6.4 730\n.05 5.5 670"))
+    direct("T_AranovichBerman1997", { Opx: { cat: { Al: 2 * a, Mg: 1.23, Fe: 0.66 } }, Grt: { cat: { Fe: 1.55, Mg: 1.14, Ca: 0.11, Mn: 0.2 } } }, P, t, 20, "Pattison et al. (2003), Table 6");
+  // the same rock corrected for late Fe–Mg exchange: Table 5 (equal amounts of garnet and orthopyroxene) and Table 6 (Al contents for which the correction raises T), from the authors' program
+  for (const [a, P, t] of table(".1 7.63 868\n.15 9.7 1050\n.13 8.9 990\n.11 8.1 920\n.09 7.3 840"))
+    direct("T_Pattison2003", { Opx: { cat: { Al: 2 * a, Mg: 1.23, Fe: 0.66 } }, Grt: { XCa_FMC: 0.11 / 2.8, XAlm: 1.55 / 3, XPrp: 1.14 / 3, cat: { Fe: 1.55, Mg: 1.14, Ca: 0.11, Mn: 0.2 } } }, P, t, 20, "Pattison et al. (2003), Tables 5 and 6");
+  // experiments, as measured and after an artificial late exchange that lowers garnet Mg# by 0.04 (equal volumes): the correction must bring the temperature back
+  for (const d of [0, 0.04]) fit("T_Pattison2003", X.map(({ P, T, s }) => { const f = 2 - s.Opx.cat.Al / 2, c = s.Grt.cat.Ca, n = 3 * (1 - c), g = s.Grt.cat.Mg / (s.Grt.cat.Mg + s.Grt.cat.Fe) - d, o = s.Opx.cat.Mg / (s.Opx.cat.Mg + s.Opx.cat.Fe) + d * n / f / 1.8;
+    return [T - K, L.EQ.T_Pattison2003.fn({ Opx: { cat: { Al: s.Opx.cat.Al, Mg: f * o, Fe: f * (1 - o) } }, Grt: { XCa_FMC: c, XAlm: 1 - g, XPrp: g, cat: { Ca: 3 * c, Mg: n * g, Fe: n * (1 - g) } } }, P) - K]; }), 36, 44, `Harley (1984), Table 2, up to 20 kbar${d ? ", after an artificial exchange of 0.04" : ""}`);
+  fit("P_HarleyGreen1982", X.map(({ P, T, s }) => [P, L.EQ.P_HarleyGreen1982.fn(s, T)]), 0.7, 1.2, "Harley (1984), Table 2, up to 20 kbar, calibration runs");
+  fit("T_HarleyGreen1982", X.map(({ P, T, s }) => [T - K, L.EQ.T_HarleyGreen1982.fn(s, P) - K]), 20, 32, "Harley (1984), Table 2, up to 20 kbar, calibration runs");
+}
+{ // Kohn & Spear (1990), Tables 2 and 3: cations Mg Fe Mn Ca of garnet, An (mol%), Si Mg Fe of amphibole, T (°C), ln K (Mg), ln K (Fe). Rock D84-3F is left out: its printed ln K does not follow from its analysis (0.2–0.3 off)
+  for (const [gM, gF, gN, gC, An, Si, Mg, Fe, t, kM, kF] of table(`
+    .505 1.872 .223 .399 34.5 6.142 1.927 1.693 575 -3.42 .42
+    .382 1.872 .186 .585 26.8 6.435 1.976 2.068 600 -1.20 2.76
+    .441 1.930 .154 .513 30.2 6.194 2.003 1.760 565 -1.87 2.33
+    .410 1.900 .215 .490 33.9 6.265 1.991 1.699 565 -3.30 1.18
+    .281 2.043 .229 .385 59.8 6.284 1.556 2.163 520 -8.82 -4.38`)) {
+    const n = gM + gF + gN + gC, s = { Grt: { XPrp: gM / n, XAlm: gF / n, XSps: gN / n, XGrs: gC / n }, Pl: { An: An / 100 }, Amp: { c23: { Si, Mg, Fe } } }, T = t + K;
+    direct("P_KohnSpear1990_Mg", s, T, (79507 + T * (29.14 + 8.3144 * kM)) / 10988, 0.02, "Kohn & Spear (1990), Tables 2 and 3"); direct("P_KohnSpear1990_Fe", s, T, (35327 + T * (56.09 + 8.3144 * kF)) / 11906, 0.02, "Kohn & Spear (1990), Tables 2 and 3");
+  }
+}
+{ // Wu (2019), Minerals 9, 540 (CC BY), Table S1: Fe Mg Ca Mn of garnet, T (°C), P (kbar) of the garnet barometer. The highest and lowest Mn-, Ca- and P-values of the table and two ordinary rocks
+  for (const [Fe, Mg, Ca, Mn, T, P] of table(`
+    1.6175 .2702 .1782 1.0847 679 6.553
+    1.2634 .0478 .7385 .9089 449 7.612
+    2.5717 .3503 .0912 .1019 556 1.452
+    1.6515 .5498 .8127 .0661 782 15.123
+    1.7894 .0804 .8539 .3075 433 7.239
+    2.2930 .3580 .2600 .1030 569 5.475
+    2.1570 .6240 .1680 .0510 691 6.309`)) direct("P_Wu2019", { Grt: { cat: { Fe, Mg, Ca, Mn } } }, T + K, P, 0.005, "Wu (2019), Table S1");
+}
+{ // Ganguly et al. (1996), Fig. 10a: 12 granulites of the Ruby Range at 6 kbar. X(Ca), X(Mn) of garnet and Kd from the Ellis & Green and Krogh temperatures of their Fig. 10b; garnet Mg/(Mg + Fe) set to 0.2 (0.15–0.3 changes T by 5 °C).
+  // With the sign of W(FeCa) as printed in their eq. 8 the last sample would be 60 °C too high
+  for (const [Ca, Mn, kd, T] of table(`
+    .228 .010 6.77 765\n.257 .013 6.46 782\n.186 .088 7.19 743\n.245 .030 7.02 757\n.264 .031 6.78 771\n.196 .100 7.56 734\n.173 .180 8.40 715\n.338 .019 7.27 763\n.350 .096 11.19 673\n.350 .104 11.19 675\n.161 .319 8.87 709\n.540 .077 11.45 675`)) {
+    const fm = 1 - Ca - Mn; direct("T_Ganguly1996", { Grt: { cat: { Ca, Mn, Mg: 0.2 * fm, Fe: 0.8 * fm } }, Cpx: { cat: { Fe: 4 / kd, Mg: 1 } } }, 6, T, 8, "Ganguly et al. (1996), Fig. 10a"); }
 }
 { // Musselwhite et al. (2006), experiments on the shergottite Yamato-980459 (runs Y5-24, Y5-25, Y5-27, Y12-31, Y12-29); part of the calibration or test data of Lessel & Putirka (2015)
   const src = "Musselwhite et al. (2006), experiments on Yamato-980459", ox = ["SiO2", "TiO2", "Al2O3", "FeOt", "MnO", "MgO", "CaO", "Na2O", "K2O"], an = (v) => Object.fromEntries(ox.map((o, i) => [o, v[i] || 0]));

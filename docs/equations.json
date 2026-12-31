@@ -1,15 +1,15 @@
 {
- "version": "4.9.0",
+ "version": "4.10.0",
  "systems": {
   "grt_bt": {
-   "name": "Garnet–biotite Fe–Mg exchange",
+   "name": "Garnet–biotite (metapelite)",
    "phases": [
     "Grt",
     "Bt"
    ]
   },
   "grt_cpx": {
-   "name": "Garnet–clinopyroxene Fe–Mg exchange",
+   "name": "Garnet–clinopyroxene",
    "phases": [
     "Grt",
     "Cpx"
@@ -26,6 +26,38 @@
    "name": "GASP (garnet–Al2SiO5–plagioclase–quartz)",
    "phases": [
     "Grt",
+    "Pl"
+   ]
+  },
+  "grt_bt_pl": {
+   "name": "Garnet–biotite–plagioclase–quartz (metapelite)",
+   "phases": [
+    "Grt",
+    "Bt",
+    "Pl"
+   ]
+  },
+  "grt_opx_pl": {
+   "name": "Garnet–orthopyroxene–plagioclase–quartz (granulite)",
+   "phases": [
+    "Grt",
+    "Opx",
+    "Pl"
+   ]
+  },
+  "grt_cpx_pl": {
+   "name": "Garnet–clinopyroxene–plagioclase–quartz (granulite)",
+   "phases": [
+    "Grt",
+    "Cpx",
+    "Pl"
+   ]
+  },
+  "grt_amp_pl": {
+   "name": "Garnet–hornblende–plagioclase–quartz (garnet amphibolite)",
+   "phases": [
+    "Grt",
+    "Amp",
     "Pl"
    ]
   },
@@ -271,10 +303,10 @@
    "kind": "T",
    "src": "Published",
    "see": "±25 °C",
-   "range": "Metapelites with ilmenite and graphite, without hematite or magnetite; 550–950 °C experiments; corrects for Ca and Mn in garnet and for Al(VI) and Ti in biotite; with GASP it places most andalusite rocks slightly inside the sillimanite field",
+   "range": "Metapelites with ilmenite and graphite, without hematite or magnetite; 550–950 °C experiments; corrects for Ca and Mn in garnet and for Al(VI) and Ti in biotite; with GASP it puts andalusite rocks close to the andalusite–sillimanite boundary",
    "doi": "10.2138/am-2000-0701",
    "ref": null,
-   "code": "(s, P) => {\n        const c = s.Grt.cat, b = s.Bt.cat, gF = 0.97 * c.Fe, z = gF + c.Mg + c.Ca + c.Mn, x = [gF / z, c.Mg / z, c.Ca / z, c.Mn / z];\n        const bF = 0.884 * b.Fe, al = Math.max(0, b.Al - Math.max(0, 8 - b.Si)), q = bF + b.Mg + al + b.Ti, lnKD = ln(x[1] / x[0] / (b.Mg / bF));\n        const W = [[0, 1, -5672, -5.99, 11622, 5.5], [0, 2, 19932, 9.67, -1304, -0.34], [2, 1, 66114, 18.98, 25759, 12.87], [3, 1, 41249, 23.01, 41249, 23.01]];\n        // Everything is linear in T at fixed composition, so T = numerator(H terms) / denominator(S terms). d = ∂(nGex)/∂Mg − ∂(nGex)/∂Fe for the H (k = 2, 4) or S (k = 3, 5) parameters\n        const d = (k) => W.reduce((sum, w) => {\n          const [i, j] = w, X = x[i], Y = x[j], a = w[k], e = w[k + 2], u = (1 + Y - X) / 2, v = (1 + X - Y) / 2, m = a * u + e * v; // u = Yj + Xk/2, v = Xi + Xk/2\n          const dX = Y * m + X * Y * (e - a) / 2, dY = X * m + X * Y * (a - e) / 2; // ∂/∂Xi and ∂/∂Xj; the terms common to Mg and Fe cancel in the difference\n          return sum + (i === 1 ? dX : j === 1 ? dY : 0) - (i === 0 ? dX : 0);\n        }, 0);\n        const bt = (fm, a, t) => (fm * (b.Mg - bF) + a * al + t * b.Ti) / q;\n        return (40198 + 295 * P + d(2) + bt(22998, 245559, 310990)) / (7.802 - 3 * R * lnKD + d(3) + bt(17.396, 280.306, 370.39));\n      }"
+   "code": "(s, P) => {\n        // Everything is linear in T at fixed composition, so T = numerator (H and V terms) / denominator (S terms)\n        const { g, b: [F, M, A, Ti] } = holdawaySites(s), [h, e, v] = garnetExcess(g).map((q) => q[1] - q[0]), lnKD = ln(g[1] / g[0] / (M / F));\n        const bt = (fm, a, t) => fm * (M - F) + a * A + t * Ti;\n        return (40198 + 295 * P + h + 1000 * P * v + bt(22998, 245559, 310990)) / (7.802 - 3 * R * lnKD + e + bt(17.396, 280.306, 370.39));\n      }"
   },
   {
    "id": "T_EllisGreen1979",
@@ -283,7 +315,7 @@
    "kind": "T",
    "src": "Published",
    "see": "±50–99 °C",
-   "range": "750–1300 °C, 24–30 kbar experiments. Error: the authors' value, then RMSE on about 200 eclogite experiments compiled by Sudholz et al. (2022)",
+   "range": "750–1300 °C, 24–30 kbar experiments with garnet X(Ca) 0.11–0.47; no term for Mn in garnet. Error: the authors' value, then RMSE on about 200 eclogite experiments compiled by Sudholz et al. (2022)",
    "doi": "10.1007/BF00371878",
    "ref": null,
    "code": "(s, P) => (3104 * s.Grt.XCa_FMC + 3030 + 10.86 * P) / (ln(kdGrtCpx(s)) + 1.9034)"
@@ -319,7 +351,7 @@
    "kind": "T",
    "src": "Published",
    "see": "±65–138 °C",
-   "range": "600–1400 °C, 0–60 kbar. Error: the authors' value, then RMSE on about 200 eclogite experiments compiled by Sudholz et al. (2022)",
+   "range": "600–1400 °C, 0–60 kbar; includes natural granulites with garnet X(Mn) up to 0.53. Error: the authors' value, then RMSE on about 200 eclogite experiments compiled by Sudholz et al. (2022)",
    "doi": "10.1046/j.1525-1314.2000.00247.x",
    "ref": null,
    "code": "(s, P) => {\n        const g = s.Grt, m = g.MgNo;\n        return (1939.9 + 3270 * g.XGrs - 1396 * g.XGrs ** 2 + 3319 * g.XSps - 3535 * g.XSps ** 2 + 1105 * m - 3561 * m ** 2 + 2324 * m ** 3 + 169.4 * P / 10)\n          / (ln(kdGrtCpx(s)) + 1.223) + 0.15;\n      }"
@@ -335,6 +367,30 @@
    "doi": "10.1007/s00410-022-01944-3",
    "ref": null,
    "code": "(s, P) => {\n        const g = s.Grt.cat, c = s.Cpx.cat, m = g.Ca + g.Fe + g.Mg;\n        return 3356.34 / (-0.008 * P + 0.259 * g.Ca / m + 0.914 * g.Mg / m - 0.159 * (c.Na - c.Cr - 2 * c.Ti) + ln(g.Fe * c.Mg / (c.Fe * g.Mg)) + 1.265) + 0.15;\n      }"
+  },
+  {
+   "id": "T_Ganguly1996",
+   "name": "Ganguly et al. (1996)",
+   "system": "grt_cpx",
+   "kind": "T",
+   "src": "Published",
+   "see": "±97–109 °C",
+   "range": "Granulite, also with Mn-rich garnet; clinopyroxene Ca/(Ca + Mg + Fe) 0.40–0.45. The authors exclude eclogites formed below 1000 °C. No calibration error is given: the values are RMSE on ten independent eclogite experiments (Shatskiy et al., 2023) and on 37 lherzolite experiments (Brey et al., 1990), where it reads about 90 °C too high",
+   "doi": "10.1007/s004100050240",
+   "ref": null,
+   "code": "(s, P) => {\n        const g = s.Grt.cat, n = g.Fe + g.Mn + g.Mg + g.Ca, x = g.Ca / n, p = g.Mg / n, a = g.Fe / n, m = g.Mn / n, A = 0.5 * x * (p - a - m), B = 0.5 * x * (p - a + m);\n        const cm = A - 2 * x * p, mc = A - x * x, cf = B + 2 * x * a, fc = B + x * x; // factors of W(CaMg), W(MgCa), W(CaFe), W(FeCa)\n        return (4100 + 11.07 * P - (21627 * cm + 9834 * mc + 873 * cf + 6773 * fc - (12083 - 539) * m) / 8.314) / (ln(kdGrtCpx(s)) + 2.4 - (5.78 * (cm + mc) + 1.69 * (cf + fc) - 7.67 * m) / 8.314);\n      }"
+  },
+  {
+   "id": "T_Nakamura2009",
+   "name": "Nakamura (2009)",
+   "system": "grt_cpx",
+   "kind": "T",
+   "src": "Published",
+   "see": "±74–94 °C",
+   "range": "Eclogite, pyroxenite and peridotite, 800–1820 °C, 15–75 kbar; made from 333 experiments in graphite capsules, so for iron that is mostly Fe2+. Error: the author's value, then RMSE on ten independent eclogite experiments of Shatskiy et al. (2023)",
+   "doi": "10.1111/j.1525-1314.2009.00828.x",
+   "ref": null,
+   "code": "(s, P) => {\n        const g = s.Grt.cat, c = s.Cpx.cat, n = g.Fe + g.Mn + g.Mg + g.Ca, x = g.Ca / n, p = g.Mg / n, a = g.Fe / n, m = g.Mn / n;\n        const A = 0.5 * x * (p - a - m), B = 0.5 * x * (p - a + m), C = 0.5 * (x + m) * (p - a), kd = kdGrtCpx(s), fe2 = (g.Fe / g.Mg) * c.Mg / kd;\n        return (2784 + 14.52 * P + (2601 + 1.44 * P) * (2 * x * p - A) + (1183 + 6.98 * P) * (x * x - A) - 105 * (2 * x * a + B) + (814.6 + 3.61 * P) * (x * x + B) - (254.6 + 8.42 * P) * (2 * p * a - a * a + C)\n          - 83.6 * (p * p - 2 * p * a + C) + 1388 * m - 462 * (c.Mg - fe2) / (c.Al + c.Fe + c.Mg)) / (ln(kd) + 1.431 + 0.695 * (2 * x * p + x * x - 2 * A) + 0.203 * (x * x - 2 * x * a) + 0.922 * m) + 0.15; // printed with − 273 for °C\n      }"
   },
   {
    "id": "T_Sudholz2022_GrtOpx",
@@ -373,6 +429,54 @@
    "code": "(s, P) => { const g = s.Grt.cat, o = s.Opx.cat; return (1215 + 17.4 * P + 1495 * (g.Ca + g.Mn) / (g.Ca + g.Fe + g.Mg + g.Mn)) / (ln(g.Fe * o.Mg / (g.Mg * o.Fe)) + 0.732); }"
   },
   {
+   "id": "T_AranovichBerman1997",
+   "name": "Aranovich & Berman (1997) Al-in-Opx",
+   "system": "grt_opx",
+   "kind": "T",
+   "src": "Published",
+   "see": "±31–64 °C",
+   "range": "Granulites and other crustal rocks, 600–1100 °C, 2–20 kbar; reversed experiments on almandine + ferrosilite. In slowly cooled rocks Al records an earlier, higher temperature than Fe–Mg exchange. Error: RMSE on 80 runs of Harley (1984) up to 20 kbar, then on six independent runs of Nair and Chacko (2002), after Pattison et al. (2003, Table 2)",
+   "doi": "10.2138/am-1997-3-413",
+   "ref": null,
+   "code": "(s, P) => aranovichBerman(s, P)"
+  },
+  {
+   "id": "T_Pattison2003",
+   "name": "Al-in-Opx corrected for late Fe–Mg exchange (Pattison et al., 2003)",
+   "system": "grt_opx",
+   "kind": "T",
+   "src": "Published",
+   "see": "±39–80 °C",
+   "range": "Granulites, 600–1100 °C, 2–20 kbar. Method of the authors with the equations of Aranovich & Berman (1997) and Harley (1984), garnet and orthopyroxene in equal amounts: Fe and Mg are put back until both equations agree; no correction where Fe–Mg exchange gives the higher temperature. Error: RMSE on 80 runs of Harley (1984) up to 20 kbar, then enlarged in proportion to the independent error of Aranovich & Berman (1997)",
+   "doi": "10.1093/petrology/44.5.867",
+   "ref": null,
+   "code": "(s, P) => lateExchange(s, P)"
+  },
+  {
+   "id": "T_HarleyGreen1982",
+   "name": "Harley & Green (1982) Al-in-Opx, solved for T",
+   "system": "grt_opx",
+   "kind": "T",
+   "src": "Published",
+   "see": "±32–83 °C",
+   "range": "Granulite, garnet pyroxenite and lherzolite; experiments at 800–1200 °C, 5–20 kbar (FMAS–CFMAS). The barometer of the authors, solved for temperature. In slowly cooled rocks Al records an earlier, higher temperature than Fe–Mg exchange. Error: RMSE on 80 of their runs up to 20 kbar, then on 28 independent runs with mantle compositions (Taylor, 1998)",
+   "doi": "10.1038/300697a0",
+   "ref": null,
+   "code": "(s, P) => { const q = harleyGreen(s); return -(q.h + P * q.v) / q.k; }"
+  },
+  {
+   "id": "P_HarleyGreen1982",
+   "name": "Harley & Green (1982) Al-in-Opx",
+   "system": "grt_opx",
+   "kind": "P",
+   "src": "Published",
+   "see": "±1–3.1 kbar",
+   "range": "Granulite, garnet pyroxenite and lherzolite; experiments at 800–1200 °C, 5–20 kbar (FMAS–CFMAS). Error: the authors' value, then RMSE on 28 independent runs with mantle compositions (Taylor, 1998); 1.2 kbar on 80 of their own runs up to 20 kbar",
+   "doi": "10.1038/300697a0",
+   "ref": null,
+   "code": "(s, T) => { const q = harleyGreen(s); return -(T * q.k + q.h) / q.v; }"
+  },
+  {
    "id": "P_Brey1990",
    "name": "Brey & Köhler (1990) Al-in-Opx (P_BKN)",
    "system": "grt_opx",
@@ -407,6 +511,90 @@
    "doi": null,
    "ref": "Am. Mineral. 73, 216–223",
    "code": "(s, T, opt = {}) => gaspP(s, T, opt, (t) => -0.0009648 * t * t + 120.67 * t - 130, 5.154)"
+  },
+  {
+   "id": "P_Wu2004_Fe",
+   "name": "Wu et al. (2004) garnet–biotite–plagioclase–quartz, Fe reaction",
+   "system": "grt_bt_pl",
+   "kind": "P",
+   "src": "Published",
+   "see": "±1.2–2.1 kbar",
+   "range": "Metapelites with quartz, 515–878 °C, 1–11.4 kbar; needs no kyanite or sillimanite. Eq. 17, fitted to GASP pressures of 224 rocks",
+   "doi": "10.1093/petrology/egh038",
+   "ref": null,
+   "code": "(s, T) => gbpq(s, T, fe)"
+  },
+  {
+   "id": "P_Wu2004_Mg",
+   "name": "Wu et al. (2004) garnet–biotite–plagioclase–quartz, Mg reaction",
+   "system": "grt_bt_pl",
+   "kind": "P",
+   "src": "Published",
+   "see": "±1.2–2.1 kbar",
+   "range": "Metapelites with quartz, 515–878 °C, 1–11.4 kbar; needs no kyanite or sillimanite. Eq. 16, fitted to GASP pressures of 224 rocks",
+   "doi": "10.1093/petrology/egh038",
+   "ref": null,
+   "code": "(s, T) => gbpq(s, T, fe)"
+  },
+  {
+   "id": "P_Wu2019",
+   "name": "Wu (2019) garnet barometer",
+   "system": "grt_bt",
+   "kind": "P",
+   "src": "Published",
+   "see": "±1.3–2.3 kbar",
+   "range": "Metapelites, 430–895 °C, 1–15 kbar; needs no plagioclase. Assumes quartz, ilmenite and titanite: with ilmenite but no titanite the result is a lower limit, with titanite but no ilmenite an upper limit. Fitted to GASP pressures, so prefer GASP where it can be used. Error: the author's value, then the scatter against GASP (1.1 kbar on 625 rocks) combined with the 2 kbar of GASP itself",
+   "doi": "10.3390/min9090540",
+   "ref": null,
+   "code": "(s, T) => {\n        const g = s.Grt.cat, n = 0.97 * g.Fe + g.Mg + g.Ca + g.Mn, F = 0.97 * g.Fe / n, M = g.Mg / n, C = g.Ca / n, N = g.Mn / n;\n        const q = (ff, mm, cc, nn, fm, fc, fn, mc, mn, cn) => ff * F * F + mm * M * M + cc * C * C + nn * N * N + fm * F * M + fc * F * C + fn * F * N + mc * M * C + mn * M * N + cn * C * N;\n        const a = q(0.337, -24.976, 9.67, -5.07, 1.4335, -20.014, -4.6665, -16.1735, -16.173, -5.4735), b = q(0.04, 0.102, -0.135, -5.19, -0.1515, 0.19, 0.1165, 0.3315, 0.137, 0.0035);\n        const c = q(-1304, 71786, -19932, 1002, 8082.5, 42472, 9122, 20191.5, 42769.5, 28282);\n        return (-8904.5 + 24.542 * T + 0.45 * 8.3144 * T * ln(C / F) + 0.15 * (a * T + c)) / (1 - 0.15 * b) / 1000;\n      }"
+  },
+  {
+   "id": "P_Eckert1991_Opx",
+   "name": "Eckert et al. (1991) garnet–orthopyroxene–plagioclase–quartz",
+   "system": "grt_opx_pl",
+   "kind": "P",
+   "src": "Published",
+   "see": "±1.55 kbar",
+   "range": "Granulites and charnockites with quartz. The error covers enthalpy and entropy only, not the activity models. All Fe as Fe²⁺",
+   "doi": null,
+   "ref": "Am. Mineral. 76, 148–160",
+   "code": "(s, T) => { const a = npActivity(s, T), c = s.Opx.cat, m = c.Mg / (c.Mg + c.Fe); return 3.47 + 0.01307 * T + 0.003504 * T * (a.Ca + 2 * a.Mg - a.An - ln(m * m * pos(1 - c.Al_VI - c.Ti - c.Cr) * pos(1 - c.Ca - c.Na - c.Mn))); }"
+  },
+  {
+   "id": "P_Eckert1991_Cpx",
+   "name": "Eckert et al. (1991) garnet–clinopyroxene–plagioclase–quartz",
+   "system": "grt_cpx_pl",
+   "kind": "P",
+   "src": "Published",
+   "see": "±1.9 kbar",
+   "range": "Mafic granulites with quartz. The error covers enthalpy and entropy only, not the activity models. All Fe as Fe²⁺",
+   "doi": null,
+   "ref": "Am. Mineral. 76, 148–160",
+   "code": "(s, T) => { const a = npActivity(s, T), c = s.Cpx.cat; return 2.60 + 0.01718 * T + 0.003596 * T * (2 * a.Ca + a.Mg - a.An - ln(c.Ca * c.Mg)); }"
+  },
+  {
+   "id": "P_KohnSpear1990_Mg",
+   "name": "Kohn & Spear (1990) garnet–hornblende–plagioclase–quartz, Mg reaction",
+   "system": "grt_amp_pl",
+   "kind": "P",
+   "src": "Published",
+   "see": "±0.8–1.3 kbar",
+   "range": "Garnet amphibolites with quartz, 520–800 °C. Error: the scatter over the 37 calibration rocks, then combined with the error of their own pressures (1 kbar)",
+   "doi": null,
+   "ref": "Am. Mineral. 75, 89–96",
+   "code": "(s, T) => {\n        const { XAlm: A, XPrp: P, XGrs: G, XSps: S } = s.Grt, c = s.Amp.c23, w = (13800 - 6.28 * T) / (R * T), Si = (c.Si - 4) / 4, x = M === \"Mg\" ? c.Mg / (c.Fe + c.Mg) : c.Fe / (c.Fe + c.Mg);\n        const grs = 3 * (ln(G) + w * (P * P + A * P + P * S)), py = 3 * (M === \"Mg\" ? ln(P) + w * (G * G + A * G + G * S) : ln(A) - w * P * G), an = ln(s.Pl.An) + 610.34 / T - 0.3837;\n        const lnK = 2 * grs + py + 3 * (ln(256 / 27 * pos(1 - Si)) - ln(Si) - ln(x)) - 6 * an; // tschermakite 256/27 X(Al)X(Si)³x, tremolite X(Si)⁴x²\n        return (M === \"Mg\" ? (79507 + T * (29.14 + R * lnK)) / 10.988 : (35327 + T * (56.09 + R * lnK)) / 11.906) / 1000;\n      }"
+  },
+  {
+   "id": "P_KohnSpear1990_Fe",
+   "name": "Kohn & Spear (1990) garnet–hornblende–plagioclase–quartz, Fe reaction",
+   "system": "grt_amp_pl",
+   "kind": "P",
+   "src": "Published",
+   "see": "±0.8–1.3 kbar",
+   "range": "Garnet amphibolites with quartz, 520–800 °C. Error: the scatter over the 37 calibration rocks, then combined with the error of their own pressures (1 kbar)",
+   "doi": null,
+   "ref": "Am. Mineral. 75, 89–96",
+   "code": "(s, T) => {\n        const { XAlm: A, XPrp: P, XGrs: G, XSps: S } = s.Grt, c = s.Amp.c23, w = (13800 - 6.28 * T) / (R * T), Si = (c.Si - 4) / 4, x = M === \"Mg\" ? c.Mg / (c.Fe + c.Mg) : c.Fe / (c.Fe + c.Mg);\n        const grs = 3 * (ln(G) + w * (P * P + A * P + P * S)), py = 3 * (M === \"Mg\" ? ln(P) + w * (G * G + A * G + G * S) : ln(A) - w * P * G), an = ln(s.Pl.An) + 610.34 / T - 0.3837;\n        const lnK = 2 * grs + py + 3 * (ln(256 / 27 * pos(1 - Si)) - ln(Si) - ln(x)) - 6 * an; // tschermakite 256/27 X(Al)X(Si)³x, tremolite X(Si)⁴x²\n        return (M === \"Mg\" ? (79507 + T * (29.14 + R * lnK)) / 10.988 : (35327 + T * (56.09 + R * lnK)) / 11.906) / 1000;\n      }"
   },
   {
    "id": "T_Brey1990",
@@ -1615,7 +1803,7 @@
    "kind": "P",
    "src": "Published",
    "see": "±2–8 kbar",
-   "range": "Eclogite without orthopyroxene, 900–1550 °C, 20–70 kbar; needs a good SiO₂ analysis of clinopyroxene. Error: the authors' value, then RMSE on five eclogite experiments of Shatskiy et al. (2023)",
+   "range": "Eclogite without orthopyroxene, 900–1550 °C, 20–70 kbar; needs a good SiO₂ analysis of clinopyroxene. Error: the authors' value, then RMSE on 16 independent experiments (Shatskiy et al., 2023; Pickles et al., 2016)",
    "doi": "10.1007/s00410-015-1113-z",
    "ref": null,
    "code": "(s, T) => {\n      const g = s.Grt.cat, sum = g.Ca + g.Mg + g.Fe, C = g.Ca / sum, M = g.Mg / sum, F = g.Fe / sum, c = s.Cpx.cat;\n      const CM = 21.6 - 0.00578 * T, MC = 9.8 - 0.00578 * T, CF = 0.87 - 0.00169 * T, FC = 0.68 - 0.00169 * T, MF = 2.1, FM = 0.7, W3 = (MC - CM + CF - FC + FM - MF) / 2;\n      // one site: component i with neighbours j and k (asymmetric Margules, Ganguly et al., 1996)\n      const pair = (i, j, Wij, Wji) => 0.5 * Wij * j * (1 - i + j + 2 * i * (i - j - 1)) + 0.5 * Wji * j * (1 - i - j - 2 * i * (i - j - 1));\n      const cross = (j, k, Wjk, Wkj) => Wjk * j * k * (j - k - 0.5) + Wkj * j * k * (k - j - 0.5);\n      const grs = pair(C, M, CM, MC) + pair(C, F, CF, FC) + cross(M, F, MF, FM) + W3 * M * F * (1 - 2 * C), prp = pair(M, C, MC, CM) + pair(M, F, MF, FM) + cross(C, F, CF, FC) + W3 * C * F * (1 - 2 * M);\n      // Cpx: Al(IV) = 2 − Si; M1 filled with Al, Ti, then Mg + Fe; the rest of Mg + Fe on M2 with the same Mg/Fe\n      const a4 = 2 - c.Si, al = c.Al - a4, mf = c.Mg + c.Fe, m1 = Math.min(mf, 1 - al - c.Ti), x = c.Mg / mf, mg = m1 * x, fe = m1 - mg, mg2 = (mf - m1) * x, fe2 = mf - m1 - mg2, na = c.Na, S = c.Si / 2, A = a4 / 2;\n      const m2 = 24.9 * mg2 ** 2 + 11.6 * na ** 2 - 49.3 * fe2 ** 2 + mg2 * fe2 * (24.9 - 49.3) + mg2 * na * (24.9 + 11.6 + 35.9) + na * fe2 * (11.6 - 49.3 - 59.3);\n      const di = 4.9 * al ** 2 + fe * al * (4.9 - 3.6) + m2 + 7 * A ** 2, cats = 4.9 * mg ** 2 + 3.6 * fe ** 2 + mg * fe * (4.9 + 3.6) + m2 + 7 * S ** 2;\n      const lnK = ln(pos(c.Ca * mg * S * S)) + ln(pos(4 * c.Ca * al * A * S)) - 2 * ln(C) - ln(M);\n      return -(16.5 - 0.0235 * T + RkJ * T * lnK + di + cats - 2 * grs - prp) / 0.719;\n    }"
@@ -1690,7 +1878,43 @@
    "range": "Peridotites and mafic rocks with pyroxene Mg# > 0.70; needs REE of both pyroxenes. In slowly cooled rocks it records an earlier, higher temperature than major elements",
    "doi": "10.1016/j.gca.2012.10.035",
    "ref": null,
-   "code": "(s) => { const f = reeTwoPyroxene(s); return f ? f.T_K : NaN; }"
+   "code": "(s) => { const f = reePair(s, \"Opx\"); return f ? f.T : NaN; }"
+  },
+  {
+   "id": "T_SunLiang2015",
+   "name": "Sun & Liang (2015) REE-in-garnet–clinopyroxene",
+   "system": "grt_cpx",
+   "kind": "T",
+   "src": "Published",
+   "see": "±80–260 °C",
+   "range": "Eclogite, granulite and garnet peridotite; needs REE of both minerals; rises by about 6 °C per kbar. In rocks that cooled it records an earlier, higher temperature than Fe–Mg. Error: RMS on the 14 experiments of the paper (all above 1100 °C), read from its Fig. 4, then on 12 independent experiments of Pickles et al. (2016)",
+   "doi": "10.1016/j.chemgeo.2014.11.014",
+   "ref": null,
+   "code": "(s, P) => { const f = reePair(s, \"Grt\"), q = fOfP(P / 10); return f ? f.x.reduce((a, x, i) => a + f.w[i] * x * (f.y[i] - q), 0) / f.x.reduce((a, x, i) => a + f.w[i] * x * x, 0) : NaN; }"
+  },
+  {
+   "id": "P_SunLiang2015",
+   "name": "Sun & Liang (2015) REE-in-garnet–clinopyroxene",
+   "system": "grt_cpx",
+   "kind": "P",
+   "src": "Published",
+   "see": "±15–29 kbar",
+   "range": "Eclogite, granulite and garnet peridotite; needs REE of both minerals; T-independent. Error: RMS on the 14 experiments of the paper, read from its Fig. 4, then on 12 independent experiments of Pickles et al. (2016)",
+   "doi": "10.1016/j.chemgeo.2014.11.014",
+   "ref": null,
+   "code": "(s) => { const f = reePair(s, \"Grt\"); return f ? 10 * pOfF(f.f) : NaN; }"
+  },
+  {
+   "id": "T_Pickles2016",
+   "name": "Pickles et al. (2016) REE-in-garnet–clinopyroxene",
+   "system": "grt_cpx",
+   "kind": "T",
+   "src": "Published",
+   "see": "±80–132 °C",
+   "range": "Eclogite and garnet peridotite, X(Grs) < 0.4; garnet components as corrected by Abbott (2018); needs five or more of Nd to Lu and Y in both minerals; rises by about 5 °C per kbar. In rocks that cooled it records an earlier, higher temperature than Fe–Mg. Error: the authors' value, then RMSE of LithoPT on their 12 experiments (13–100 kbar, none below 970 °C)",
+   "doi": "10.2138/am-2016-5427",
+   "ref": null,
+   "code": "(s, P) => { const f = reeStrainT(s, P); return f ? f.T : NaN; }"
   },
   {
    "id": "P_Put2003",

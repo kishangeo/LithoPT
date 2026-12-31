@@ -195,8 +195,9 @@ const pelite = {
 // ---- Holdaway (2000): the closed form must satisfy the printed implicit eq. 1, with G and B from numerical derivatives of the excess energy ----
 {
   const s = L.prepare({ Grt: { SiO2: 37, Al2O3: 21, FeOt: 33, MnO: 3, MgO: 3, CaO: 3 }, Bt: { SiO2: 35, TiO2: 2.5, Al2O3: 19, FeOt: 20, MgO: 9, K2O: 9 } }), T = L.evaluate("T_Holdaway2000", s, { P_kbar: 5 }), g = s.Grt.cat, b = s.Bt.cat;
-  const n = [0.97 * g.Fe, g.Mg, g.Ca, g.Mn], w = [[0, 1, -5672 + 5.99 * T, 11622 - 5.5 * T], [0, 2, 19932 - 9.67 * T, -1304 + 0.34 * T], [2, 1, 66114 - 18.98 * T, 25759 - 12.87 * T], [1, 3, 41249 - 23.01 * T, 41249 - 23.01 * T]];
-  const Gx = (m) => { const S = m.reduce((a, c) => a + c), x = m.map((v) => v / S); return S * w.reduce((a, [i, j, wi, wj]) => a + x[i] * x[j] * (wi * (x[j] + (1 - x[i] - x[j]) / 2) + wj * (x[i] + (1 - x[i] - x[j]) / 2)), 0); };
+  const n = [0.97 * g.Fe, g.Mg, g.Ca, g.Mn], P = 5000, w = [[0, 1, -5672 + 5.993 * T - 0.034 * P, 11622 - 5.503 * T + 0.05 * P], [0, 2, 19932 - 9.67 * T + 0.135 * P, -1304 + 0.337 * T + 0.04 * P], [2, 1, 66114 - 18.983 * T + 0.068 * P, 25759 - 12.873 * T + 0.14 * P], [1, 3, 41249 - 23.01 * T + 0.038 * P, 41249 - 23.01 * T + 0.038 * P], [0, 3, 1617 + 0.024 * P, 1617 + 0.024 * P], [2, 3, 1425 + 0.065 * P, 1425 + 0.065 * P]],
+    w3 = [[0, 1, 2, 31326.5 - 9.5725 * T - 0.0515 * P], [0, 1, 3, 45841 - 22.765 * T + 0.07 * P], [0, 2, 3, 12356 - 4.6665 * T + 0.1765 * P], [1, 2, 3, 88610.5 - 38.938 * T + 0.207 * P]]; // three-component coefficients as printed by Wu et al. (2004), eqs A1–A9
+  const Gx = (m) => { const S = m.reduce((a, c) => a + c), x = m.map((v) => v / S); return S * (w.reduce((a, [i, j, wi, wj]) => a + x[i] * x[j] * (wi * x[j] + wj * x[i]), 0) + w3.reduce((a, [i, j, k, q]) => a + x[i] * x[j] * x[k] * q, 0)); };
   const h = 1e-5, dG = (k) => (Gx(n.map((v, i) => v + (i === k ? h : 0))) - Gx(n.map((v, i) => v - (i === k ? h : 0)))) / (2 * h);
   const f = 0.884 * b.Fe, al = b.Al - (8 - b.Si), q = f + b.Mg + al + b.Ti, B = ((22998 - 17.396 * T) * (b.Mg - f) + (245559 - 280.306 * T) * al + (310990 - 370.39 * T) * b.Ti) / q;
   assert.ok(Math.abs((40198 + 0.295 * 5000 + dG(1) - dG(0) + B) / (7.802 - 3 * 8.31446 * Math.log(n[1] / n[0] / (b.Mg / f))) - T) < 0.05); passed++;
@@ -388,6 +389,11 @@ near(L.evaluate("T_Montierth1995", L.prepare({ Liq: { SiO2: 51, TiO2: 2.2, Al2O3
     const g = { Cpx, Opx, Grt }, a = L.prepare(g), b = L.prepare({ Cpx, Opx });
     for (const id of ["P_Put2008_eq39", "P_Put2008_eq32a", "P_Wang2021_eq1", "T_Put2008_eq37"]) { assert.ok(/garnet/.test(L.limitWarning(id, a)), id); assert.ok(!/garnet/.test(L.limitWarning(id, b) || ""), id); }
     assert.strictEqual(L.limitWarning("P_NickelGreen1985", a), null);
+    { // eclogite: garnet + clinopyroxene alone; not when a melt is entered as well
+      const e = { Grt: { SiO2: 38.9, TiO2: 0.05, Al2O3: 21.9, FeOt: 22.5, MnO: 0.5, MgO: 8.1, CaO: 8.3 }, Cpx: { SiO2: 55.2, TiO2: 0.1, Al2O3: 9.6, FeOt: 4.1, MgO: 9.2, CaO: 14.6, Na2O: 6.4 } }, Liq = { SiO2: 50, Al2O3: 15, FeOt: 9, MgO: 8, CaO: 11, Na2O: 2.5 };
+      assert.match(L.limitWarning("P_Wang2021_eq1", L.prepare(e)), /no melt entered.*eclogites/); assert.ok(!/garnet/.test(L.limitWarning("P_Wang2021_eq1", L.prepare({ ...e, Liq })) || ""));
+      assert.strictEqual(L.recommendModels(e, { Pmin: 0, Pmax: 80, topOnly: true }).pairs[0].P, "P_Beyer2015");
+    }
     assert.ok(!/Put2008|Wang/.test(L.recommendModels(g, { Pmin: 0, Pmax: 80, topOnly: true }).pairs[0].P));
     assert.throws(() => L.prepare({ Grt: { SiO2: 41.9, FeO: 7.4, MgO: 20.6 } }), /FeOt/);
     // the same pyroxenes are recognised without garnet, magmatic ones are not; Taylor (1998) run T2188 (20 kbar, 1175 °C) is recovered
@@ -400,6 +406,67 @@ near(L.evaluate("T_Montierth1995", L.prepare({ Liq: { SiO2: 51, TiO2: 2.2, Al2O3
     const good = two(oR, cR), tR = L.evaluate("T_Liang2013", good, {}); assert.ok(Math.abs(tR - 273.15 - 933) < 40, tR);
     assert.ok(Math.abs(tR - L.evaluate("T_Liang2013", two(oR.map((x) => x / 1000), cR.map((x) => x / 1000)), {})) < 1e-6); assert.strictEqual(L.limitWarning("T_Liang2013", good), null);
     assert.ok(Number.isNaN(L.evaluate("T_Liang2013", two(oR.slice(0, 3), cR.slice(0, 3)), {}))); assert.match(L.limitWarning("T_Liang2013", two(oR.map((x, i) => x * [30, 9, 4, 1, 0.5, 0.3, 0.1][i]), cR)), /do not define one temperature/);
+    // REE of garnet and clinopyroxene: partitioning written out from Sun & Liang (2015) eqs 6–8 for 900 °C and 30 kbar is inverted to that T and P, alone and as a pair; altered light REE and too few elements are reported
+    const G = { SiO2: 40.5, TiO2: 0.2, Al2O3: 22.3, Cr2O3: 0.1, FeOt: 15, MnO: 0.3, MgO: 14.5, CaO: 7.6 }, C = { SiO2: 54.9, TiO2: 0.3, Al2O3: 7.5, Cr2O3: 0.1, FeOt: 4.2, MnO: 0.04, MgO: 11.5, CaO: 15.6, Na2O: 5 };
+    const rad = { La: 1.16, Ce: 1.143, Nd: 1.109, Sm: 1.079, Gd: 1.053, Dy: 1.027, Y: 1.019, Er: 1.004, Yb: 0.985, Lu: 0.977 }, base = L.prepare({ Grt: G, Cpx: C }), g0 = base.Grt.cat, c0 = base.Cpx.cat, TK = 1173.15, RT = 8.314462618 * TK;
+    const strain = (E, r0, r) => (-4 * Math.PI * 602.214076 * E * ((r0 / 2) * (r0 - r) ** 2 - (r0 - r) ** 3 / 3)) / RT, alT = 2 - c0.Si, m2 = (1 - c0.Ca - c0.Na - c0.Mn) * c0.Mg / (c0.Mg + c0.Fe), rc = 1.066 - 0.104 * (c0.Al - alT) - 0.212 * m2, rg = 0.785 + 0.153 * g0.Ca;
+    const lnD = (r) => -2.01 + (9.03e4 - 93.02 * 3 * (37.78 - 3)) / RT - 1.04 * g0.Ca + strain((-1.67 + 2.35 * rg) * 1e3, rg, r) - (-7.14 + 7.19e4 / RT + 4.37 * alT + 1.98 * m2 + strain((2.27 * rc - 2) * 1e3, rc, r));
+    const gc = (els, f = () => 1) => L.prepare({ Grt: { ...G, ...Object.fromEntries(els.map((k) => [`${k}_ppm`, 2 * Math.exp(lnD(rad[k])) * f(k)])) }, Cpx: { ...C, ...Object.fromEntries(els.map((k) => [`${k}_ppm`, 2])) } }), all = gc(Object.keys(rad));
+    assert.ok(Math.abs(L.evaluate("T_SunLiang2015", all, { P_kbar: 30 }) - TK) < 0.1 && Math.abs(L.evaluate("P_SunLiang2015", all, {}) - 30) < 0.02); assert.strictEqual(L.limitWarning("T_SunLiang2015", all, 30, TK), null);
+    const sl = L.solvePT("T_SunLiang2015", "P_SunLiang2015", all, { Pmax: 100 }); assert.ok(Math.abs(sl.T_K - TK) < 0.1 && Math.abs(sl.P_kbar - 30) < 0.02);
+    const alt = gc(Object.keys(rad), (k) => ({ La: 60, Ce: 12 })[k] || 1); assert.match(L.limitWarning("P_SunLiang2015", alt, 30, TK), /given no weight: La, Ce/); assert.ok(Math.abs(L.evaluate("P_SunLiang2015", alt, {}) - 30) < 0.1);
+    assert.ok(Number.isNaN(L.evaluate("T_SunLiang2015", gc(["La", "Nd", "Dy", "Yb"]), { P_kbar: 30 }))); assert.ok(Number.isNaN(L.evaluate("P_SunLiang2015", base, {})));
+    // Pickles et al. (2016) eq. 3, written out from the paper (garnet per 8 cations, P in GPa): REE made for 900 °C and 30 kbar give 900 °C back, and scattered ones are reported
+    const k8 = 8 / g0.sum, f3 = 24 * (1 - k8), fe = k8 * g0.Fe - f3, X = fe + k8 * (g0.Mg + g0.Mn + g0.Ca), and = (f3 + k8 * g0.Cr) / 2; assert.ok(f3 > 0 && f3 < k8 * g0.Fe);
+    const r0 = (0.9302 * k8 * g0.Mg + 0.993 * k8 * g0.Ca + 0.916 * fe + 0.946 * k8 * g0.Mn) / X + (1.05 - 0.993) * and - 0.0044 * (3 - 3) + 0.000058 * (TK - 1818), rC = 0.974 + 0.067 * c0.Ca - 0.051 * (c0.Al - alT);
+    const eG = 2826 * (1.38 + r0) ** -3 + 12.4 * 3 - 0.072 * TK + 237 * k8 * (g0.Al + g0.Cr), eC = 318.6 + 6.9 * 3 - 0.036 * TK, ls = (r) => strain(eG, r0, r) - strain(eC, rC, r);
+    const pk = (els, f = () => 1) => L.prepare({ Grt: { ...G, ...Object.fromEntries(els.map((k) => [`${k}_ppm`, 3 * Math.exp(ls(rad[k])) * f(k)])) }, Cpx: { ...C, ...Object.fromEntries(els.map((k) => [`${k}_ppm`, 3])) } });
+    const tP = (s) => L.evaluate("T_Pickles2016", s, { P_kbar: 30 }), pa = pk(Object.keys(rad)); assert.ok(Math.abs(tP(pa) - TK) < 0.5, tP(pa) - TK); assert.strictEqual(L.limitWarning("T_Pickles2016", pa, 30, TK), null);
+    assert.ok(Math.abs(tP(pk(Object.keys(rad), (k) => (k === "La" || k === "Ce" ? 50 : 1))) - TK) < 0.5); assert.ok(Number.isNaN(tP(pk(["La", "Ce", "Nd", "Gd", "Y", "Yb"]))));
+    assert.match(L.limitWarning("T_Pickles2016", pk(Object.keys(rad), (k) => ({ Nd: 3, Gd: 0.3, Er: 3 })[k] || 1), 30, TK), /do not follow one curve/);
+    // equations with very large errors stay in the table and are not chosen automatically
+    const rec = L.recommendModels({ Grt: all.raw.Grt, Cpx: all.raw.Cpx }, { Pmin: 0, Pmax: 80 }), has = (r, id) => r.pairs.some((p) => p.T === id || p.P === id);
+    assert.ok(rec.pairs.length && !has(rec, "P_SunLiang2015") && has(rec, "T_Pickles2016") && has(L.recommendModels({ Grt: all.raw.Grt, Cpx: all.raw.Cpx }, { Pmin: 0, Pmax: 80, restricted: true }), "P_SunLiang2015"));
+    // pairs within two points of the best: the thermometer with the smallest error first (eclogite run of Shatskiy et al., 2023, 1300 °C, 60 kbar)
+    { const e = { Grt: { SiO2: 41.3, TiO2: 0.5, Al2O3: 21.1, FeOt: 9.83, MnO: 0.37, MgO: 15.2, CaO: 10.8 }, Cpx: { SiO2: 54.7, TiO2: 0.15, Al2O3: 6.54, FeOt: 3.45, MgO: 13.1, CaO: 17.9, Na2O: 3.89 } };
+      const all = L.recommendModels(e, { Pmin: 0, Pmax: 80 }).pairs, top = L.recommendModels(e, { Pmin: 0, Pmax: 80, topOnly: true }).pairs[0];
+      assert.strictEqual(`${all[0].T}+${all[0].P}`, "T_Nakamura2009+P_Beyer2015"); assert.strictEqual(top.T, all[0].T); assert.ok(Math.max(...all.map((p) => p.score)) - all[0].score <= 2); }
+    { // Wu (2019): a metapelite without plagioclase gets a pressure, close to the one GASP gives with plagioclase; eclogite garnet is flagged
+      const m = { Grt: { SiO2: 37.52, Al2O3: 21.4, FeOt: 29.8, MnO: 1.85, MgO: 4.2, CaO: 4.5 }, Bt: { SiO2: 35.8, TiO2: 2.85, Al2O3: 18.5, FeOt: 18.2, MgO: 11.2, Na2O: 0.25, K2O: 9.4 } }, pl = { SiO2: 60.1, Al2O3: 25, CaO: 6.6, Na2O: 7.6 };
+      const p = L.recommendModels(m, { Pmin: 0, Pmax: 30 }).pairs[0], g = L.recommendModels({ ...m, Pl: pl }, { Pmin: 0, Pmax: 30 }).pairs.find((q) => q.T === p.T && q.P === "P_Koziol1988_GASP");
+      assert.strictEqual(`${p.T}+${p.P}`, "T_Holdaway2000+P_Wu2019"); assert.ok(Math.abs(p.P_kbar - g.P_kbar) < 0.5);
+      assert.ok(/X\(Fe\)/.test(L.limitWarning("P_Wu2019", { Grt: { XGrs: 0.2, XAlm: 0.3 } }))); }
+    { // Granulites and garnet amphibolites: Eckert et al. (1991), Kohn & Spear (1990)
+      const R = 8.3144, T = 1023.15, px = { Al_VI: 0, Ti: 0, Cr: 0, Ca: 0, Na: 0, Mn: 0, Mg: 2, Fe: 0 }, g = { Ca: 1, Mg: 2, Fe: 0, Mn: 0 }, w = (13807 - 6.3 * T) / R / T;
+      // pure anorthite and enstatite, garnet Prp67Grs33: only the garnet terms remain (their eq. 7 as printed would add 20 kbar here)
+      const lnK = Math.log(1 / 3) + w * (4 / 9) + 2 * (Math.log(2 / 3) + w / 9);
+      assert.ok(Math.abs(L.EQ.P_Eckert1991_Opx.fn({ Grt: { cat: g }, Pl: { An: 1 }, Opx: { cat: px } }, T) - (3.47 + 0.01307 * T + 0.003504 * T * lnK)) < 1e-3);
+      const G = { Grt: { SiO2: 38.5, Al2O3: 21.5, FeOt: 26, MnO: 1, MgO: 7, CaO: 6.5 }, Pl: { SiO2: 57, Al2O3: 27, CaO: 9, Na2O: 6.3, K2O: 0.3 }, Cpx: { SiO2: 51, TiO2: 0.4, Al2O3: 3.5, FeOt: 10, MnO: 0.2, MgO: 12.5, CaO: 21.5, Na2O: 0.7 } };
+      const top = (m) => L.recommendModels(m, { Pmin: 0, Pmax: 70 }).pairs[0], a = top(G), b = top({ ...G, Opx: { SiO2: 51.5, TiO2: 0.1, Al2O3: 1.5, FeOt: 25, MnO: 0.4, MgO: 21, CaO: 0.6 } });
+      assert.strictEqual(a.P, "P_Eckert1991_Cpx"); assert.strictEqual(b.P, "P_Eckert1991_Opx"); assert.ok(Math.abs(a.P_kbar - b.P_kbar) < 0.5); // not GASP; the two barometers agree
+      assert.ok(/kyanite or sillimanite/.test(L.limitWarning("P_Koziol1988_GASP", L.prepare(G))));
+      const A = { Grt: { SiO2: 37.75, Al2O3: 21.17, FeOt: 30.44, MnO: 3.37, MgO: 2.35, CaO: 4.48 }, Amp: { SiO2: 42.2, TiO2: 0.3, Al2O3: 17.61, FeOt: 17.37, MnO: 0.29, MgO: 7.01, CaO: 11.05, Na2O: 1.25, K2O: 0.29 }, Pl: { SiO2: 53.05, Al2O3: 29.95, CaO: 12.33, Na2O: 4.55, K2O: 0.05 } }, c = top(A);
+      assert.strictEqual(`${c.T}+${c.P}`, "T_HB1994_A+P_KohnSpear1990_Mg"); assert.ok(Math.abs(c.P_kbar - 3.75) < 0.5); // their pressure for 71-49H
+      assert.ok(/made for magmas/.test(L.limitWarning("P_Schmidt1992", L.prepare(A)))); assert.ok(!/made for magmas/.test(L.limitWarning("P_Schmidt1992", L.prepare({ Amp: A.Amp })) || "")); }
+    { // Granulite PCFM-1 of Pattison et al. (2003), Table 4: Al-in-Opx and plagioclase give 807 °C, 7.63 kbar there (868 °C after correction for late exchange), Fe–Mg exchange 703 °C
+      const G = { Grt: { SiO2: 39.28, Al2O3: 22.14, FeOt: 24.18, MnO: 3.08, MgO: 9.98, CaO: 1.34 }, Opx: { SiO2: 51.23, TiO2: 0.36, Al2O3: 4.58, FeOt: 21.28, MnO: 0.32, MgO: 22.24 }, Pl: { SiO2: 60.42, Al2O3: 24.97, CaO: 6.5, Na2O: 7.76, K2O: 0.35 } };
+      const s = L.prepare(G), q = L.recommendModels(G, { Pmin: 0, Pmax: 70 }).pairs[0]; assert.strictEqual(`${q.T}+${q.P}`, "T_AranovichBerman1997+P_Eckert1991_Opx"); assert.ok(Math.abs(q.T_C - 807) < 30 && Math.abs(q.P_kbar - 7.63) < 0.8);
+      for (const t of ["T_HarleyGreen1982", "T_AranovichBerman1997", "T_Pattison2003"]) assert.ok(/nearly parallel/.test(L.solvePT(t, "P_HarleyGreen1982", s).reason)); // both from Al in orthopyroxene
+      const b = L.recommendModels({ ...G, Bt: { SiO2: 37, TiO2: 4.28, Al2O3: 14.79, FeOt: 12.5, MnO: 0.16, MgO: 16.01, Na2O: 0.07, K2O: 10.19 } }, { P_kbar: 7, T_K: 1080, Pmin: 0, Pmax: 70 }); // biotite must not bring back the reset Fe–Mg temperature
+      assert.strictEqual(b.pairs[0].T, "T_AranovichBerman1997"); assert.ok(/slow cooling/.test(b.thermometers.find((x) => x.id === "T_Holdaway2000").why.join(" ")));
+      for (const id of ["P_Brey1990", "P_Taylor1998", "P_NickelGreen1985", "T_Nimis2010_GrtOpx"]) assert.ok(/mantle rocks/.test(L.limitWarning(id, s))); }
+    { // Metapelite: with biotite the barometer that needs no Al2SiO5 mineral comes first; without biotite GASP stays, with its condition
+      const M = { Grt: { SiO2: 37.5, Al2O3: 21.2, FeOt: 33, MnO: 1.5, MgO: 4, CaO: 2.5 }, Bt: { SiO2: 35.5, TiO2: 2.2, Al2O3: 19, FeOt: 19, MgO: 10, K2O: 9.2, Na2O: 0.2 }, Pl: { SiO2: 61, Al2O3: 24.3, CaO: 5.8, Na2O: 8.2, K2O: 0.1 } };
+      const q = L.recommendModels(M, { P_kbar: 7, T_K: 930, Pmin: 0, Pmax: 70 }), g = q.barometers.find((x) => x.id === "P_Koziol1988_GASP"); assert.ok(/^P_Wu2004/.test(q.pairs[0].P), q.pairs[0].P); assert.ok(/upper limit/.test(g.why.join(" "))); }
+    // Nakamura (2009): values of a second, separate typing of the printed equation, and the two limits
+    { const s = (Ca, Mg, Fe, Mn, Al, F, M) => ({ Grt: { XGrs: Ca / 3, cat: { Ca, Mg, Fe, Mn } }, Cpx: { cat: { Al, Fe: F, Mg: M } } }), e = L.EQ.T_Nakamura2009;
+      const a = s(0.75, 1.35, 0.85, 0.05, 0.4, 0.1, 0.5), b = s(1.32, 0.6, 1.05, 0.03, 0.35, 0.2, 0.45);
+      assert.ok(Math.abs(e.fn(a, 30) - 273.15 - 1046.008) < 0.01 && Math.abs(e.fn(b, 50) - 273.15 - 1174.785) < 0.01);
+      assert.strictEqual(L.limitWarning("T_Nakamura2009", a), null);
+      for (const id of ["T_EllisGreen1979", "T_Powell1985", "T_Krogh1988", "T_Ravna2000"]) { const g = (x, m = 0.02) => ({ ...a, Grt: { ...a.Grt, XCa_FMC: x, XGrs: x, XSps: m, MgNo: 0.5 } }); assert.strictEqual(L.limitWarning(id, g(0.45)), null); assert.ok(/0\.55.*0\.5/.test(L.limitWarning(id, g(0.55))));
+        assert.strictEqual(/Mn/.test(L.limitWarning(id, g(0.3, 0.2)) || ""), id !== "T_Ravna2000"); } // garnet rich in Mn: only Ravna (2000) of these has an Mn term
+      { const g = (Ca, Mg, Mn) => ({ Grt: { XGrs: 0.2, XSps: Mn }, Cpx: { cat: { Ca, Mg, Fe: 1 - Ca - Mg } } }); assert.strictEqual(L.limitWarning("T_Ganguly1996", g(0.43, 0.4, 0.3)), null); assert.ok(/0\.48/.test(L.limitWarning("T_Ganguly1996", g(0.48, 0.4, 0.3)))); }
+      assert.ok(/Grs/.test(L.limitWarning("T_Nakamura2009", s(1.8, 0.6, 0.6, 0, 0.35, 0.2, 0.45)))); assert.ok(/Al/.test(L.limitWarning("T_Nakamura2009", s(0.75, 1.35, 0.85, 0.05, 0.7, 0.1, 0.5)))); }
     // an equation that fails because an oxide is missing says which one
     const at = { P_kbar: 20, T_K: 1448 };
     assert.deepStrictEqual(L.missingOxides("T_Brey1990_Na", t, at), ["Na₂O in Opx"]); assert.strictEqual(L.missingOxides("T_Taylor1998", t, at), null);

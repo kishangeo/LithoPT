@@ -9,18 +9,18 @@
   <link rel="apple-touch-icon" href="LithoPT_Logo_HighRes.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>LithoPT | Browser-based thermobarometry</title>
-  <meta name="description" content="Free, open-source thermobarometry in the browser: 159 mineral and melt thermometers and barometers, coupled P–T solutions and Monte Carlo uncertainty.">
+  <meta name="description" content="Free, open-source thermobarometry in the browser: 175 mineral and melt thermometers and barometers, coupled P–T solutions and Monte Carlo uncertainty.">
   <link rel="canonical" href="https://lithopt.vercel.app/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://lithopt.vercel.app/">
   <meta property="og:title" content="LithoPT | Browser-based thermobarometry">
-  <meta property="og:description" content="Free, open-source thermobarometry in the browser: 159 mineral and melt thermometers and barometers, coupled P–T solutions and Monte Carlo uncertainty.">
+  <meta property="og:description" content="Free, open-source thermobarometry in the browser: 175 mineral and melt thermometers and barometers, coupled P–T solutions and Monte Carlo uncertainty.">
   <meta property="og:image" content="https://lithopt.vercel.app/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="LithoPT logo with the text: browser-based thermobarometry">
   <meta name="twitter:card" content="summary_large_image">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"LithoPT","applicationCategory":"ScientificApplication","operatingSystem":"Web browser","url":"https://lithopt.vercel.app/","description":"Free, open-source thermobarometry in the browser: 159 mineral and melt thermometers and barometers, coupled P–T solutions and Monte Carlo uncertainty.","softwareVersion":"4.9.0","license":"https://opensource.org/licenses/MIT","author":{"@type":"Person","name":"Kishan Tiwari"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"LithoPT","applicationCategory":"ScientificApplication","operatingSystem":"Web browser","url":"https://lithopt.vercel.app/","description":"Free, open-source thermobarometry in the browser: 175 mineral and melt thermometers and barometers, coupled P–T solutions and Monte Carlo uncertainty.","softwareVersion":"4.10.0","license":"https://opensource.org/licenses/MIT","author":{"@type":"Person","name":"Kishan Tiwari"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
   <meta name="color-scheme" content="light dark">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.googletagmanager.com; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; img-src 'self' data: https://*.google-analytics.com https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
@@ -216,7 +216,7 @@
           <div class="grid-2col grid-split">
             <div class="panel">
               <div class="panel-header"><h2 class="panel-title">Coupled thermometer–barometer</h2></div>
-              <p class="panel-desc">Equations are listed when every phase they need has been entered in the Calculator. The intersection is found by bracketed bisection on g(P) = P<sub>eq</sub>(T<sub>eq</sub>(P)) − P; failure to bracket a root is reported, never hidden.</p>
+              <p class="panel-desc">Equations are listed when every phase they need has been entered in the Calculator; ⚠ marks those not suited to this sample. The intersection is found by bracketed bisection on g(P) = P<sub>eq</sub>(T<sub>eq</sub>(P)) − P; failure to bracket a root is reported, never hidden.</p>
               <div class="form-group"><label for="ptThermo"><span class="kind-dot kind-T"></span>Thermometer</label><select id="ptThermo" class="select-input"></select></div>
               <div class="form-group"><label for="ptBaro"><span class="kind-dot kind-P"></span>Barometer</label><select id="ptBaro" class="select-input"></select></div>
               <p id="ptAutoHint" class="form-hint" hidden>Chosen automatically: the best-ranked pair for this sample. You can pick others.</p>
@@ -261,7 +261,7 @@
               <h3 class="section-heading">Model-choice uncertainty</h3>
               <p class="form-hint">Solves every compatible thermometer × barometer pair for the entered phases and summarises how much the answer depends on the choice of equations. Liquid-only saturation thermometers are off at first, because they assume a mineral that may not have been present.</p>
               <fieldset class="form-group ens-systems"><legend>Systems included</legend><div id="ensSystems"></div></fieldset>
-              <label class="switch"><input type="checkbox" id="ensRestricted"><span class="switch-track"></span>Include calibrations restricted to particular magma types (e.g. alkaline-only)</label>
+              <label class="switch"><input type="checkbox" id="ensRestricted"><span class="switch-track"></span>Include calibrations restricted to particular magma types (e.g. alkaline-only) and equations known to fail for this rock or with errors above 200 °C or 15 kbar</label>
               <button id="runEnsBtn" class="btn btn-secondary btn-block"><svg class="ico"><use href="#i-layers"/></svg><span>Run model ensemble</span></button>
               <div class="convergence-card" id="ensSummary"></div>
             </div>
