@@ -10,7 +10,7 @@ Browser-based thermobarometry with source-verified equations, calibration-domain
 
 LithoPT is an open-source thermobarometry program that runs entirely in the web browser. It takes oxide analyses (wt%) of coexisting phases and computes:
 
-- temperatures, pressures, melt water contents and oxygen fugacity from 187 published equations in 32 equilibrium systems: mineral–mineral exchange and net-transfer equilibria (garnet–biotite, garnet–pyroxene, garnet–pyroxene–plagioclase–quartz, garnet–hornblende–plagioclase–quartz, garnet–biotite–plagioclase–quartz, GASP, biotite–muscovite, chlorite–quartz, two-pyroxene, olivine–spinel, magnetite–ilmenite), mineral–melt and melt-only equations (clinopyroxene, orthopyroxene, olivine, amphibole, plagioclase, alkali feldspar), amphibole and amphibole–plagioclase thermobarometers, two-feldspar, Ti-in-mica, trace-element and Ni-in-garnet thermometers;
+- temperatures, pressures, melt water contents and oxygen fugacity from 190 published equations in 32 equilibrium systems: mineral–mineral exchange and net-transfer equilibria (garnet–biotite, garnet–pyroxene, garnet–pyroxene–plagioclase–quartz, garnet–hornblende–plagioclase–quartz, garnet–biotite–plagioclase–quartz, GASP, biotite–muscovite, chlorite–quartz, two-pyroxene, olivine–spinel, magnetite–ilmenite), mineral–melt and melt-only equations (clinopyroxene, orthopyroxene, olivine, amphibole, plagioclase, alkali feldspar), amphibole and amphibole–plagioclase thermobarometers, two-feldspar, Ti-in-mica, trace-element and Ni-in-garnet thermometers;
 - Fe–Mg equilibrium tests for mineral–melt pairs and a calibration-domain check that flags analyses unlike an equation's calibration data;
 - intersections of any compatible thermometer–barometer pair;
 - model-choice uncertainty from all compatible thermometer × barometer pairs;
@@ -53,6 +53,19 @@ The calibration-domain check (shrinkage Mahalanobis D² of an analysis from an e
 4. Open *P–T & Monte Carlo*, pick one thermometer and one barometer, and press *Solve P–T* for the intersection and its correlated uncertainty. *Run model ensemble* solves all compatible pairs.
 5. *Share* gives a link that reproduces the calculation exactly, and the list of papers to cite.
 6. *Interpretation report* (below the results in either tab) explains the result in words and downloads it as Markdown or prints it to PDF.
+
+### New in 4.13.0
+
+- **Melt alone: a better choice of equation.** Before, the app put thermometers for dry Hawaiian glass first for almost any basaltic to andesitic melt, although they read 60–130 °C too high with more than 3 wt% H₂O. On 1470 experimental melts of known temperature (58 studies, compiled by Wieser et al., [2023](https://doi.org/10.1093/petrology/egad050)) the error of the first choice falls from 137 to 47 °C (RMSE). The same experiments gave the errors used for the ranking, so this is not an independent test. **If you used the recommended melt-only temperature, or a batch file with melts only, for a wet melt, calculate it again.**
+- **Name the minerals that grew with the melt** (Calculator, system Liquid-only; column `Melt_minerals` in batch files). Each melt-only equation is right for one mineral or assemblage. The equations for the minerals you name come first, and the automatic choice uses no others.
+- **New thermometer for wet melts with olivine**: Sugawara ([2000](https://doi.org/10.1029/2000JB900010), eqs 3 and 7a), with pressure and water. Its error is 32 °C on 409 experiments not used for it.
+- **Pressure from a melt alone**: the barometer and thermometer of Higgins & Stock ([2024](https://doi.org/10.1093/petrology/egae043)) for melts that grew olivine, plagioclase and augite, dry or hydrous, 0.5–10 kbar (±1.14 kbar, ±36 °C). With the three minerals named, a glass analysis alone gives P and T, also in batch files. On other melts the pressure error is about 3.6 kbar, so without the three minerals the app shows the value with a warning and does not use it.
+- **Measured errors for 14 melt-only thermometers**, from the same experiments. The largest changes: the glass thermometer of Montierth et al. (1995) from ±10 to ±27 °C, and Putirka (1999) from ±51 to ±99 °C. The published errors are still shown. Thermometers for basaltic glass now carry limits: at most 1 wt% H₂O, 2 kbar and (except Sugawara, eq. 1) 57 wt% SiO₂.
+- **Hygrometers checked**: errors measured on experiments at known P and T are ±0.9 wt% H₂O for Waters & Lange (2015; published ±0.35), ±1.0 for Putirka (2008) eq. 25b and ±2.1 for the olivine hygrometer of Gavrilenko et al. (2016; published ±1.4–1.8). They include the error of the water contents of the experiments, about 0.7 wt%. Waters & Lange and Masotta & Mollo (2019) now warn outside the pressures, temperatures and compositions of their calibration: above 3.5 kbar Waters & Lange read 1.3 wt% too low on average.
+- **Missing melt water is now visible.** An empty H₂O field means a dry melt. In 864 experiments with at least 2 wt% H₂O, leaving the water out made the recommended temperature 97 °C too high on average. When no H₂O is entered, the Calculator, the P–T tab, the report and the `Check` column of batch files now show what 3 wt% would change for your sample. Enter 0 if the melt was dry.
+- **Better automatic choice for magmas.** Equations with errors measured on many experiments now count as much as those with a calibration-domain check, if your melt is like the melts of those experiments. The barometer of Higgins & Stock is used when olivine, plagioclase, augite and melt are all entered. On 1428 experiments the pressure error of the first choice falls from 2.7 to 2.4 kbar (68 %) and the temperature error from 62 to 55 °C (RMSE). The same experiments gave the errors used for the ranking, so this is not an independent test. **Recommended pairs, and batch results without P and T, can therefore differ from 4.12.0.**
+- **The reported ± is realistic for magmas**: with measured errors, the total 1σ held the experimental temperature in 70 % and the pressure in 71 % of the 1428 experiments (ideal: 68 %), when the water content of the melt was entered. The errors come from the same experiments.
+- The Martian clinopyroxene equations of Lessel & Putirka (2015) are no longer chosen for melts with more than 12 wt% Al₂O₃: on 65 Fe-rich terrestrial melts the barometer read 5 kbar too high on average.
 
 ### New in 4.12.0
 
@@ -312,7 +325,7 @@ Headers with other units (`P (GPa)`, `T_K`) are converted. Iron can be `FeOt`, `
 
 ## Citing
 
-> Tiwari, K. (2026). LithoPT: browser-based thermobarometry with calibration-domain diagnostics and model-choice uncertainty (Version v4.12.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24341232
+> Tiwari, K. (2026). LithoPT: browser-based thermobarometry with calibration-domain diagnostics and model-choice uncertainty (Version v4.13.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24341232
 
 Cite LithoPT **and** the original publication of every equation you use. The *Equations & references* tab lists each one with its DOI, and the Share dialog builds the citation list for your calculation.
 

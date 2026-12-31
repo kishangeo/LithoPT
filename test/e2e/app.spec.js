@@ -23,7 +23,8 @@ for (const key of PRESETS) {
     const { sample, P, T, opt } = await page.evaluate(() => window.LithoPTApp.snapshot());
     const shown = await page.locator("#resultsBody tr td:nth-child(2) strong").allInnerTexts();
     const s = L.prepare(Object.assign({}, sample, { cpxFe2: opt.cpxFe2 }));
-    eqs.sort((a, b) => (L.lacking(sample, a).length > 0) - (L.lacking(sample, b).length > 0)); // single values: equations that can be calculated come first
+    const last = (e) => L.lacking(sample, e).length > 0 || (!!sample.MeltWith && L.unconfirmed(e, L.prepare(sample)).length > 0);
+    eqs.sort((a, b) => last(a) - last(b)); // single values and named melt minerals: equations that can be used come first
     eqs.forEach((e, i) => {
       let v; try { v = L.evaluate(e.id, s, { P_kbar: P, T_K: T + 273.15, opt }); } catch (err) { v = NaN; }
       if (!Number.isFinite(v) || !L.plausible(e.id, v)) { expect(shown[i]).toBe("—"); return; }
@@ -185,6 +186,18 @@ test("evidence: result badge opens the equation, filter and word search work", a
   await page.fill("#catalogSearch", "spear and ferry");
   await expect(page.locator("#catalogBody tr")).toHaveCount(3); // the equation itself and the two that were tested on its experiments
   await expect(page.locator("#catalogBody tr", { hasText: "Ferry & Spear (1978)" })).toHaveCount(3);
+});
+
+test("melt alone: the minerals named with the melt decide which equations come first, in links and batch files too", async ({ page }) => {
+  await page.selectOption("#presetSelect", "granite");
+  await expect(page.locator('#meltWith input[value="Zrc"]')).toBeChecked(); await expect(page.locator("#resultsBody tr").first()).toContainText("Zircon saturation");
+  await page.locator('#meltWith input[value="Zrc"]').uncheck(); await page.locator('#meltWith input[value="Ap"]').uncheck(); await page.locator('#meltWith input[value="Pl"]').check();
+  await expect(page.locator("#resultsBody tr").first()).toContainText("plagioclase saturation");
+  expect((await page.evaluate(() => window.LithoPTApp.snapshot())).sample.MeltWith).toBe("Pl");
+  await page.click('[data-tab="tab-batch"]'); await clearBatch(page);
+  const ox = "52,1,17,8,6,10,3,.7,4"; await page.setInputFiles("#csvFileInput", { name: "melts.csv", mimeType: "text/csv", buffer: Buffer.from(`Sample,Melt_minerals,P_kbar,Liq_SiO2,Liq_TiO2,Liq_Al2O3,Liq_FeOt,Liq_MgO,Liq_CaO,Liq_Na2O,Liq_K2O,Liq_H2O\na,ol + cpx,5,${ox}\nb,plagioclase,5,${ox}\nc,,5,${ox}\nd,rubbish,5,${ox}\ne,ol + pl + cpx,,${ox}\n`) });
+  const row = (i) => page.locator("#batchTable tbody tr").nth(i);
+  await expect(row(0)).toContainText("Sugawara (2000) eqs 3 and 7a"); await expect(row(0)).toContainText("olivine, clinopyroxene"); await expect(row(1)).toContainText("plagioclase saturation"); await expect(row(2)).toContainText("orthopyroxene saturation"); await expect(row(3)).toContainText("non-numeric value in Melt_minerals"); await expect(row(4)).toContainText("Higgins & Stock (2024) eq. 10a");
 });
 
 test("GASP: activity effect is shown, and a solution in the other Al2SiO5 field is flagged", async ({ page }) => {
@@ -554,6 +567,15 @@ test("system options: labelled, impossible values are flagged and not used", asy
   await page.selectOption("#systemSelect", "grt_only"); await page.getByLabel(/coexisting olivine/).fill("2500"); expect(await page.evaluate(() => window.LithoPTApp.snapshot().opt.niOl)).toBe(2500);
   await page.click('[data-tab="tab-formula"]'); await page.fill("#sf_SiO2", "-4"); await expect(page.locator("#sf_SiO2")).toHaveAttribute("aria-invalid", "true");
   expect(page.errors).toEqual([]);
+});
+
+test("a melt without H2O: the effect of 3 wt% is shown in the calculator, P–T tab, report and batch table", async ({ page }) => {
+  const Cpx = { SiO2: 51.5, TiO2: 0.7, Al2O3: 3.5, FeOt: 7.5, MnO: 0.2, MgO: 16, CaO: 20, Na2O: 0.35 }, Liq = { SiO2: 52, TiO2: 1, Al2O3: 17, FeOt: 8, MnO: 0.2, MgO: 5, CaO: 9, Na2O: 3, K2O: 0.8 };
+  const open = async (l) => { await page.goto("about:blank"); await page.goto("/#state=" + encodeURIComponent(JSON.stringify({ system: "cpx_liq", P: 5, T: 1100, sample: { Cpx, Liq: l }, pt: ["T_Put2008_eq33", "P_Neave2017"] }))); };
+  await open(Liq); await expect(page.locator("#tab-calculator, #tab-calc").first()).toContainText("no melt H₂O entered; with 3 wt%");
+  await page.click('[data-tab="tab-pt"]'); await page.click("#runPtBtn"); await expect(page.locator("#ptSummary")).toContainText("Melt H₂O not entered"); await expect(page.locator("#ptSummary")).toContainText(/with 3 wt% H₂O, T is \d+ °C lower/);
+  const [d] = await Promise.all([page.waitForEvent("download"), page.click('#tab-pt [data-report="md"]')]); expect(require("fs").readFileSync(await d.path()).toString()).toContain("**Water.** ⚠ No melt H₂O entered");
+  await open({ ...Liq, H2O: 0 }); await page.click('[data-tab="tab-pt"]'); await page.click("#runPtBtn"); await expect(page.locator("#ptSummary")).toContainText("The real error can be larger"); await expect(page.locator("#ptSummary")).not.toContainText("Melt H₂O not entered");
 });
 
 test("shallow sample: upper limit for P, also in the report; PNG is light in the dark theme", async ({ page }) => {

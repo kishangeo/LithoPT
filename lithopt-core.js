@@ -1,5 +1,5 @@
 /**
- * LithoPT core engine v4.12.0
+ * LithoPT core engine v4.13.0
  * Author: Kishan Tiwari <kishantiwari@iitkgp.ac.in>
  *
  * Pure, DOM-free calculation library: stoichiometry, mineral components, thermobarometric
@@ -19,7 +19,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const VERSION = "4.12.0";
+  const VERSION = "4.13.0";
   const R = 8.314462618; // J mol⁻¹ K⁻¹ (CODATA 2018)
   const ln = Math.log, log10 = Math.log10;
 
@@ -1324,7 +1324,7 @@
   add("T_Beattie1993_opx", "opx_liq", "T", "Beattie (1993) eq. 11, orthopyroxene–liquid", "10.1007/BF00712982", "±15 °C", "Anhydrous melts; D_Mg from orthopyroxene and liquid cation fractions",
     (s, P) => { const [n, d] = beattie(125.9, 67.92, 6.50, P), l = s.Liq, o = s.Opx.cat; return n / (d + 2 * ln((o.Mg / o.sum) / l.p.Mg) + 2 * ln(2 * l.CNM) - l.NF); });
   // ---- Gavrilenko et al. (2016) Ca-in-olivine hygrometer, eqs 2–7; melt normalised anhydrous ----
-  add("H_Gavr2016", "ol_liq", "H2O", "Gavrilenko et al. (2016) Ca-in-olivine hygrometer", "10.1093/petrology/egw062", "±1.4–1.8 wt%", "Olivine + melt inclusion; ±1.4 wt% (low-MgO melts), ±1.8 wt% (high-MgO melts)",
+  add("H_Gavr2016", "ol_liq", "H2O", "Gavrilenko et al. (2016) Ca-in-olivine hygrometer", "10.1093/petrology/egw062", "±1.4–1.8 wt%", "Olivine + melt inclusion; ±1.4 wt% (low-MgO melts), ±1.8 wt% (high-MgO melts); on experiments it reads 1.5 wt% too low at 4–6 wt% H2O and 3 wt% too low above 6",
     (s) => {
       const liq = s.raw.Liq, tot = LIQUID_OXIDES.reduce((a, o) => a + num(liq[o]), 0), mgo = 100 * num(liq.MgO) / tot, cao = 100 * num(liq.CaO) / tot;
       const D = num(s.raw.Ol.CaO) / cao, low = D > 0.00462 * mgo - 0.027; // eq. 7 separates the two populations
@@ -1397,12 +1397,16 @@
     return -17.3204203938587 - 0.389218669342048 * (lnK + (vAn - vAb) / (8.3144 * T) + G) + 2.98588693659695 * 1e4 / T
       - 7.8289140199477 * m.SiO2 + 50.1063951084878 * m.Al2O3 - 14.114740308799 * m.FeOt - 23.9996276026497 * m.MgO + 15.9003801663855 * m.CaO - 18.6326909831708 * m.Na2O - 24.0180473651546 * m.K2O;
   }
-  add("H_Waters2015", "plag_liq", "H2O", "Waters & Lange (2015) hygrometer", "10.2138/am-2015-5232", "±0.35 wt%", "Metaluminous to alkaline melts, 45–80 wt% SiO2, An17–95, 750–1244 °C, to 350 MPa; Fe as FeO",
+  add("H_Waters2015", "plag_liq", "H2O", "Waters & Lange (2015) hygrometer", "10.2138/am-2015-5232", "±0.35 wt%", "Metaluminous to alkaline melts, 45–80 wt% SiO2, An17–95, 750–1244 °C, to 3.5 kbar; Fe as FeO; a temperature 30 °C too high gives about 0.5 wt% H2O too little",
     (s, T, P) => H_Waters2015(s, T, P ?? 0));
+  // 164 experiments at 3.5–20 kbar: 1.3 wt% too low on average
+  last({ prange: [0, 3.5], pnote: "gave on average 1.3 wt% H₂O too little in experiments at higher pressure", trange: [750, 1244], tnote: "the temperatures of its calibration data",
+    limit: (s) => outOf([["melt SiO2 (wt%, water-free)", liqDry(s, "SiO2"), 45, 80], ["plagioclase An (mol%)", 100 * s.Pl.An, 17, 95]]) });
   // ---- Masotta & Mollo (2019) eq. 2, plagioclase–liquid hygrometer for trachytic melts (T in °C) ----
   //      Coefficients from the authors' spreadsheet (Table S1); the paper rounds the T term to 0.035, which lowers H2O by 0.17 wt% at 1000 °C.
-  add("H_Masotta2019", "plag_liq", "H2O", "Masotta & Mollo (2019) hygrometer", "10.3390/min9060375", "±0.29 wt%", "Trachytic melts, 850–1020 °C, 1.2–7.6 wt% H2O (±0.84 wt% on test data)",
+  add("H_Masotta2019", "plag_liq", "H2O", "Masotta & Mollo (2019) hygrometer", "10.3390/min9060375", "±0.29–0.84 wt%", "Trachytic melts, 850–1020 °C, 1.2–7.6 wt% H2O (±0.84 wt% on the authors' test data); on 535 runs with other melts the error is 1.3 wt%",
     (s, T) => { const l = s.Liq.p; return 46.2207233 - 0.3290079 * anCaAlSi(s) - 0.03482794 * (T - K) - 12.3069192 * s.Pl.Ab - 1.3086867 * l.Na / (l.Na + l.K); });
+  last({ trange: [775, 1020], tnote: "the temperatures of its calibration and test data", limit: (s) => outOf([["melt SiO2 (wt%, water-free)", liqDry(s, "SiO2"), 60, 69], ["melt Na2O + K2O (wt%, water-free)", liqDry(s, "Na2O") + liqDry(s, "K2O"), 8.4, 15.3]]) }); // its Table S1
 
   // ---- Olivine–spinel Al exchange: k_d = Al2O3(olivine)/Al2O3(spinel) in wt%; Cr# = Cr/(Cr + Al) of spinel ----
   const kdAl = (s) => pos(num(s.raw.Ol.Al2O3)) / num(s.raw.Sp.Al2O3);
@@ -1422,10 +1426,28 @@
   add("T_Montierth1995", "liq_only", "T", "Montierth et al. (1995) MgO", "10.1029/GM092p0207", "±10 °C", "Mauna Loa glass at 1 atm, 1110–1310 °C, with olivine ± plagioclase or pigeonite + augite + plagioclase; MgO in wt%", (s) => 23.0 * liqWt(s, "MgO") + 1012 + K);
   add("T_Shea2022_MgO", "liq_only", "T", "Shea et al. (2022) MgO", "10.1007/s00410-022-01969-8", "±13 °C", "Hawaiian tholeiitic glass, 1060–1500 °C; MgO in wt%", (s) => 21.2 * liqWt(s, "MgO") + 1017 + K);
   add("T_Sug2000_eq1", "liq_only", "T", "Sugawara (2000) eq. 1", "10.1029/2000JB900010", "not stated", "Olivine-saturated liquids at 0.1 MPa; MgO in mol%", (s) => 1316 + 12.95 * 100 * s.Liq.mf.MgO);
+  // Eq. 3 with the olivine constants of his Table 2 and the water term 7a. MgO and H2O in mol% of the hydrous melt: on 44 of the hydrous runs he used, the mean misfit is then 24 °C, against 38 °C with MgO in mol% of the dry melt
+  add("T_Sug2000_eq3", "liq_only", "T", "Sugawara (2000) eqs 3 and 7a, olivine saturation", "10.1029/2000JB900010", "±33–40 °C", "Olivine-saturated natural melts from komatiite to dacite, dry or hydrous, to 35 kbar; needs only the melt with its H2O, and P",
+    (s, P) => { const w = meltBasicity(s).xH2O; return 1293 + 1460 * s.Liq.mfAll.MgO * (1 - w) + 5.5 * P - 540.3 * w; });
+  const sugSi = (s) => outOf([["melt SiO2 (wt%, water-free)", liqDry(s, "SiO2"), 35, 70]]); // his Fig. 1
+  last({ prange: [0, 35], limit: sugSi });
+  // MgO or CaO alone, fitted to glass made dry at 1 atm. Error on dry runs below 1 kbar (n = 39): 15–27 °C; with more than 3 wt% H2O (n = 250) they read 57–131 °C too high on average
+  for (const id of ["T_Helz1987_MgO", "T_Helz1987_CaO", "T_Montierth1995", "T_Shea2022_MgO", "T_Sug2000_eq1"]) Object.assign(EQUATIONS.find((e) => e.id === id), { prange: [0, 2], pnote: "was made at 1 atm: the olivine temperature of a melt rises by about 5 °C per kbar",
+    limit: (s) => { const h = liqWt(s, "H2O"); return h > 1 ? `melt H₂O ${h.toFixed(1)} wt%: made for nearly dry glass, this equation reads ${h > 3 ? "60–130" : "10–60"} °C too high in hydrous melts` : id === "T_Sug2000_eq1" ? sugSi(s) : outOf([["melt SiO2 (wt%, water-free)", liqDry(s, "SiO2"), -Infinity, 57]]); } });
   add("T_Put1999", "liq_only", "T", "Putirka (1999) eq. 3.8, clinopyroxene saturation", "10.1007/s004100050503", "±51 °C", "Clinopyroxene-saturated liquids to 100 kbar; Fm = FeO + MgO",
     (s, P) => { const l = s.Liq.p, fm = l.Fe + l.Mg; return 1e4 / (3.12 - 2.59e-2 * P - 0.37 * ln(l.Mg / fm) + 0.47 * ln(l.Ca * fm * l.Si ** 2) - 0.78 * ln(fm ** 2 * l.Si ** 2) - 0.34 * ln(l.Ca * l.Al ** 2 * l.Si)); });
   add("T_Molina2015_amp_sat", "liq_only", "T", "Molina et al. (2015) amphibole saturation", "10.1016/j.lithos.2015.06.027", "±37–42 °C", "Amphibole-saturated liquids; anhydrous cation fractions",
     (s) => { const l = s.Liq.p; return 107 * ln(l.Mg) - 108 * ln(l.Ca / (l.Ca + l.Al)) + 1184 + K; });
+  // ---- Higgins & Stock (2024) eqs 10a and 10b: melt grown with olivine + plagioclase + augite (OPAM), 0–7.7 wt% H2O; water-free cation fractions, all Fe as FeO ----
+  // On 122 runs of 19 studies (Wieser et al., 2023; olivine, plagioclase and clinopyroxene, no orthopyroxene or amphibole, 0.5–10 kbar), some of them perhaps in its calibration: 68 % within 0.95 kbar and 37 °C, RMSE 1.07 kbar and 36 °C.
+  // On melts of the same SiO2 without all three minerals: 3.6 kbar
+  add("P_HigginsStock2024", "liq_only", "P", "Higgins & Stock (2024) eq. 10a, melt with olivine + plagioclase + augite", "10.1093/petrology/egae043", "±1.14 kbar", "Melts grown with olivine, plagioclase and augite, with or without Fe–Ti oxides, 0.5–10 kbar; dry or hydrous, 43–63 wt% SiO2; does not use T or H2O",
+    (s) => { const l = s.Liq.p; return 90.17 - 258.61 * l.Si + 34.47 * l.Al + 107.40 * l.Mg - 191.57 * l.Ca - 50.28 * l.Na + 191.90 * l.Si ** 2; });
+  const opam = (s) => outOf([["melt SiO2 (wt%, water-free)", liqDry(s, "SiO2"), 43, 64], ["melt Ca (cation fraction)", s.Liq.p.Ca, 0.04, 0.14]]); // the paper's compilation: 43.4–63.2 wt% SiO2
+  last({ prange: [0.5, 10], limit: opam });
+  add("T_HigginsStock2024", "liq_only", "T", "Higgins & Stock (2024) eq. 10b, melt with olivine + plagioclase + augite", "10.1093/petrology/egae043", "±36 °C", "Melts grown with olivine, plagioclase and augite, with or without Fe–Ti oxides, 955–1265 °C, 0.5–10 kbar; dry or hydrous, 43–63 wt% SiO2; does not use P or H2O",
+    (s) => { const l = s.Liq.p; return -6807.12 + 7805.36 * l.Si + 5364.02 * l.Fe + 8395.40 * l.Mg + 6146.55 * l.Na + 8280.95 * l.K + 7251.05 * l.Al / (l.Al + l.Si) + 17637.90 * l.Si * l.Ti + 1019.36 * l.Ca / l.Al + K; });
+  last({ prange: [0.5, 10], limit: opam });
   // ---- Kress & Carmichael (1991) eq. 7 with Table 7: melt fO2 from Fe3+/ΣFe; reported relative to FMQ of Frost (1991) ----
   add("fO2_Kress1991", "liq_only", "fO2", "Kress & Carmichael (1991) melt fO2 from Fe3+/ΣFe", "10.1007/BF00307328", "not stated", "Natural silicate melts, 1200–1630 °C; requires measured Fe3+/ΣFe; on 13 basalt runs in the paper ΔFMQ is 0.4 too high on average (RMSE 0.6); ΔFMQ uses the FMQ buffer of Frost (1991)",
     (s, T, P) => {
@@ -1471,6 +1493,13 @@
     (s, P, opt) => { const g = s.Grt; return -8254.568 / (g.XCa_FMC * 3.023 + g.XCr * 2.307 + ln(niGrt(s) / niOl(opt)) - 2.639) + 0.15; });
 
   const EQ = Object.fromEntries(EQUATIONS.map((e) => [e.id, e]));
+  /** Minerals each melt-only equation takes the melt to be saturated in. sample.MeltWith ("Ol+Cpx") names those seen with the melt; an analysed mineral counts too. */
+  const MELT_MINERALS = { Ol: "olivine", Opx: "orthopyroxene", Cpx: "clinopyroxene", Pl: "plagioclase", Amp: "amphibole", Kfs: "alkali feldspar", Zrc: "zircon", Ap: "apatite" };
+  for (const [sat, ids] of [["Ol", "Put2008_eq13 Put2008_eq14 Put2008_eq15 Helz1987_MgO Montierth1995 Shea2022_MgO Sug2000_eq1 Sug2000_eq3"], ["Ol+Pl+Cpx", "Put2008_eq16 Helz1987_CaO HigginsStock2024"], ["Opx", "Put2008_eq28b_opx_sat"], ["Cpx", "Put2008_eq34_cpx_sat Put1999"],
+    ["Pl", "Put2008_eq26_plag_sat"], ["Kfs", "Put2008_eq24c_kspar_sat"], ["Amp", "Molina2015_amp_sat"], ["Zrc", "Watson1983_Zrc Boehnke2013_Zrc Crisp2022_Zrc"], ["Ap", "Harrison1984_Ap Klein2026_Ap"]]) for (const id of ids.split(" ")) EQ["T_" + id].sat = sat.split("+");
+  EQ.P_HigginsStock2024.sat = ["Ol", "Pl", "Cpx"];
+  /** Names of the minerals a melt-only equation needs and the sample does not confirm. */
+  const unconfirmed = (e, s) => (e.sat || []).filter((p) => !s[p] && !String(s.raw.MeltWith || "").split("+").includes(p)).map((p) => MELT_MINERALS[p]);
 
   // ---------------------------------------------------------------------------
   // 4. Sample preparation and evaluation
@@ -1636,15 +1665,31 @@
   // Runs outside an equation's limits, or used by its authors for calibration (Wang 2021, Neave & Putirka 2017), are left out.
   // Fe–Ti oxide pairs (no published error, so nine studies are accepted): experiments compiled by Arató & Audétat (2017, Table S-1), none used for the calibration; ΔFMQ of the oxide pair at the temperature of the pair
   // P_Anderson1995 keeps its error over all temperatures (only 4 runs lie below its 800 °C limit)
-  const TESTED = { P_Ridolfi2021: [2.5,327,34], P_Molina2015: [2.8,90,19], P_Medard2022: [2.4,253,29], T_Liao2021: [113,289,32], T_Molina2015: [30,171,28], T_Put2008_eq19: [92,453,33], T_Put2008_eq21: [41,453,33], T_Put2008_eq22: [29,453,33], T_Put2008_eq23: [32,791,47], T_Put2008_eq24a: [34,791,47], P_Put2008_eq25: [2.9,780,46], T_Put2008_eq28a: [45,411,39], P_Put2008_eq29a: [2.5,342,37], P_Put2008_eq29b: [1.9,368,38], P_Put2008_eq29c: [3.3,171,16], T_Put2008_eq33: [40,841,53], P_Put2008_eq30: [2.7,813,52], P_Put2008_eq31: [2.4,838,53], P_Put2008_eq32c: [2.6,836,53], P_Put2008_eq32a: [3.9,949,54], T_Put2008_eq32d: [173,963,54], P_Put1996_eqP1: [2.7,116,11], P_Put1996_eqP2: [2.8,122,13], T_Put1996_eqT1: [143,842,53], T_Put1996_eqT2: [146,842,53], P_Ridolfi2012_1a: [3.2,327,34], P_Ridolfi2012_1b: [2.2,327,34], P_Ridolfi2012_1c: [2.5,327,34], P_Ridolfi2012_1d: [3.4,291,32], P_Ridolfi2012_1e: [3.8,327,34], T_Ridolfi2012: [56,325,34], P_Hammarstrom1986_eq1: [1.9,184,18], P_Hollister1987: [2.1,183,18], P_Johnson1989: [1.7,184,18], P_Schmidt1992: [2.2,184,18], P_Anderson1995: [4.8,269,29], P_Mutch2016: [1.7,183,18], P_Ridolfi2010: [2.4,303,33], T_Put2016_eq5: [44,352,34], T_Put2016_eq6: [43,352,34], T_Put2016_SiHbl: [53,352,34], T_Put2016_eq9: [27,255,33], P_Put2016_eq7a: [1.9,255,33], P_Put2016_eq7b: [2.2,255,33], T_HB1994_A: [88,86,14], T_HB1994_B: [80,95,17], P_Put2003: [3.9,703,52], T_Put2003: [94,842,53], P_Neave2017: [2.5,506,40], P_Wang2021_eq1: [2.8,472,46], T_Wang2021_eq2: [52,349,43], T_Beattie1993: [92,431,32], T_Beattie1993_opx: [165,411,39], T_Pu2017_Mg: [88,207,26], T_Put2008_eq36: [58,240,33], T_Put2008_eq37: [44,165,24], P_Put2008_eq38: [2.9,165,24], P_Put2008_eq39: [2.8,164,24], T_Molina2021_A2: [39,105,20], T_Molina2021_B2: [43,86,19], T_Wood1973: [89,240,33], T_Wells1977: [89,240,33], T_GhiorsoEvans2008: [79,31,9], fO2_GhiorsoEvans2008: [0.5,31,9] };
-  const testedOf = (e) => { const t = Object.hasOwn(TESTED, e.id) ? TESTED[e.id] : null; return t && { err: t[0], n: t[1], studies: t[2], text: `±${t[0]} ${{ T: "°C", P: "kbar", fO2: "log units" }[e.kind]}` }; };
-  /** Oxides that are zero or not entered and without which an equation has no usable result, e.g. ["Na₂O in Opx"]; null when that is not the reason. */
+  // Hygrometers: at the known P and T; the 40 calibration runs of Waters & Lange (2015) found by composition and temperature are left out. The error includes that of the H2O given for the experiments:
+  // for those 40 runs the compilation and Waters & Lange (2015) differ by 0.7 wt% (RMSE). Spread (SD) of H2O in the runs: 2.5 wt% with plagioclase, 2.2 with olivine
+  const TESTED = { H_Put2008_eq25b: [1,609,43], H_Waters2015: [0.9,419,31], H_Gavr2016: [2.1,345,28], P_Ridolfi2021: [2.5,327,34], P_Molina2015: [2.8,90,19], P_Medard2022: [2.4,253,29], T_Liao2021: [113,289,32], T_Molina2015: [30,171,28], T_Put2008_eq19: [92,453,33], T_Put2008_eq21: [41,453,33], T_Put2008_eq22: [29,453,33], T_Put2008_eq23: [32,791,47], T_Put2008_eq24a: [34,791,47], P_Put2008_eq25: [2.9,780,46], T_Put2008_eq28a: [45,411,39], P_Put2008_eq29a: [2.5,342,37], P_Put2008_eq29b: [1.9,368,38], P_Put2008_eq29c: [3.3,171,16], T_Put2008_eq33: [40,841,53], P_Put2008_eq30: [2.7,813,52], P_Put2008_eq31: [2.4,838,53], P_Put2008_eq32c: [2.6,836,53], P_Put2008_eq32a: [3.9,949,54], T_Put2008_eq32d: [173,963,54], P_Put1996_eqP1: [2.7,116,11], P_Put1996_eqP2: [2.8,122,13], T_Put1996_eqT1: [143,842,53], T_Put1996_eqT2: [146,842,53], P_Ridolfi2012_1a: [3.2,327,34], P_Ridolfi2012_1b: [2.2,327,34], P_Ridolfi2012_1c: [2.5,327,34], P_Ridolfi2012_1d: [3.4,291,32], P_Ridolfi2012_1e: [3.8,327,34], T_Ridolfi2012: [56,325,34], P_Hammarstrom1986_eq1: [1.9,184,18], P_Hollister1987: [2.1,183,18], P_Johnson1989: [1.7,184,18], P_Schmidt1992: [2.2,184,18], P_Anderson1995: [4.8,269,29], P_Mutch2016: [1.7,183,18], P_Ridolfi2010: [2.4,303,33], T_Put2016_eq5: [44,352,34], T_Put2016_eq6: [43,352,34], T_Put2016_SiHbl: [53,352,34], T_Put2016_eq9: [27,255,33], P_Put2016_eq7a: [1.9,255,33], P_Put2016_eq7b: [2.2,255,33], T_HB1994_A: [88,86,14], T_HB1994_B: [80,95,17], P_Put2003: [3.9,703,52], T_Put2003: [94,842,53], P_Neave2017: [2.5,506,40], P_Wang2021_eq1: [2.8,472,46], T_Wang2021_eq2: [52,349,43], T_Beattie1993: [92,431,32], T_Beattie1993_opx: [165,411,39], T_Pu2017_Mg: [88,207,26], T_Put2008_eq36: [58,240,33], T_Put2008_eq37: [44,165,24], P_Put2008_eq38: [2.9,165,24], P_Put2008_eq39: [2.8,164,24], T_Molina2021_A2: [39,105,20], T_Molina2021_B2: [43,86,19], T_Wood1973: [89,240,33], T_Wells1977: [89,240,33], T_GhiorsoEvans2008: [79,31,9], fO2_GhiorsoEvans2008: [0.5,31,9],
+    // melt-only: melts next to the mineral(s) the equation assumes, at the pressure and H2O of the experiment
+    T_Put2008_eq13: [86,453,33], T_Put2008_eq14: [41,453,33], T_Put2008_eq15: [41,453,33], T_Put2008_eq16: [39,154,24], T_Put2008_eq28b_opx_sat: [45,411,39], T_Put2008_eq34_cpx_sat: [45,854,53], T_Put2008_eq26_plag_sat: [35,791,47], T_Helz1987_MgO: [26,44,10],
+    T_Montierth1995: [27,39,10], T_Shea2022_MgO: [21,44,10], T_Sug2000_eq1: [26,59,11], T_Sug2000_eq3: [32,409,30], T_Put1999: [99,854,53], T_Molina2015_amp_sat: [42,126,28] };
+  /** The same error on melts of these experiments (up to 1316) for which the mineral(s) were not analysed, though another one was. */
+  const UNSEEN = { T_HigginsStock2024: 49, T_Put2008_eq13: 118, T_Put2008_eq14: 49, T_Put2008_eq15: 47, T_Put2008_eq16: 112, T_Put2008_eq28b_opx_sat: 41, T_Put2008_eq34_cpx_sat: 45, T_Put2008_eq26_plag_sat: 59, T_Helz1987_MgO: 26, T_Helz1987_CaO: 56, T_Montierth1995: 27, T_Shea2022_MgO: 24, T_Sug2000_eq1: 34, T_Sug2000_eq3: 45, T_Put1999: 77, T_Molina2015_amp_sat: 110, T_Harrison1984_Ap: 132, T_Klein2026_Ap: 176, T_Put2008_eq24c_kspar_sat: 446 };
+  const testedOf = (e) => { const t = Object.hasOwn(TESTED, e.id) ? TESTED[e.id] : null; return t && { err: t[0], n: t[1], studies: t[2], text: `±${t[0]} ${{ T: "°C", P: "kbar", fO2: "log units", H2O: "wt%" }[e.kind]}` }; };
+  // Melts of these experiments: 1st–99th percentile of 2002 melts, water-free wt%, rounded
+  const TESTED_MELTS = { SiO2: [47, 79], TiO2: [0, 3], Al2O3: [11.5, 21.5], FeOt: [0, 16], MgO: [0, 13], CaO: [0, 13], Na2O: [1.2, 6.5], K2O: [0, 7] };
+  /** Text when the melt of a prepared sample is unlike the melts on which the errors were measured (most lunar, Martian and HED melts), else null. */
+  function unlikeTested(s) {
+    if (!s.Liq) return null;
+    const o = Object.keys(TESTED_MELTS).find((k) => { const x = liqDry(s, k); return x < TESTED_MELTS[k][0] || x > TESTED_MELTS[k][1]; });
+    return o ? `melt ${o} ${liqDry(s, o).toFixed(1)} wt% (water-free) lies outside the experiments on which the errors were measured (${TESTED_MELTS[o].join("–")}), so the real error can be larger` : null;
+  }
+  /** Oxides (for melts also Zr and Fe3+/ΣFe) that are zero or not entered and without which an equation has no usable result, e.g. ["Na₂O in Opx"]; null when that is not the reason. */
   function missingOxides(eqId, sample, cond) {
-    const zero = SYSTEMS[EQ[eqId].system].phases.filter((p) => p !== "Trace" && sample[p]).flatMap((p) => MINERAL_OXIDES.filter((o) => !(num(sample[p][o]) > 0)).map((o) => [p, o]));
-    const works = (set) => { const q = Object.assign({}, sample); for (const [p, o] of set) q[p] = Object.assign({}, q[p], { [o]: 0.01 }); try { return plausible(eqId, evaluate(eqId, prepare(q), cond)); } catch (e) { return false; } };
+    const TRY = { P2O5: 0.1, Zr_ppm: 100, Fe3Fet: 0.15 }; // other melt inputs, with a usual value
+    const zero = SYSTEMS[EQ[eqId].system].phases.filter((p) => p !== "Trace" && sample[p]).flatMap((p) => MINERAL_OXIDES.concat(p === "Liq" ? Object.keys(TRY) : []).filter((o) => !(num(sample[p][o]) > 0)).map((o) => [p, o]));
+    const works = (set) => { const q = Object.assign({}, sample); for (const [p, o] of set) q[p] = Object.assign({}, q[p], { [o]: TRY[o] || 0.01 }); try { return plausible(eqId, evaluate(eqId, prepare(q), cond)); } catch (e) { return false; } };
     if (works([]) || !works(zero)) return null;
     const need = zero.filter((z) => !works(zero.filter((x) => x !== z)));
-    return need.length ? need.map(([p, o]) => `${o.replace("FeOt", "FeO").replace(/\d/g, (d) => "₀₁₂₃₄₅₆₇₈₉"[d])} in ${p}`) : null;
+    return need.length ? need.map(([p, o]) => `${o === "Fe3Fet" ? "Fe³⁺/ΣFe" : o.replace("_ppm", "").replace("FeOt", "FeO").replace(/\d/g, (d) => "₀₁₂₃₄₅₆₇₈₉"[d])} in ${p}`) : null;
   }
   /** Error of an equation as shown to the user: the measured one, which the calculations use, beside the published one. */
   const errText = (e) => { const t = testedOf(e); return t ? `${t.text} measured; published ${e.see}` : e.see; };
@@ -1655,6 +1700,16 @@
     if (!m) return null;
     const v = parseFloat(m[2] || m[1]);
     return m[3] === "%" ? { rel: v / 100 } : { abs: v };
+  }
+  const noWater = (sample, eqOpt) => !(eqOpt && Number.isFinite(eqOpt.meltH2O)) && !(sample.Liq && Number.isFinite(parseFloat(sample.Liq.H2O)));
+  /** The sample and equation options with h wt% H2O in the melt, when none was entered (it is then read as 0), else null. */
+  const wetter = (sample, eqOpt, h = 3) => noWater(sample, eqOpt) ? { sample: sample.Liq ? Object.assign({}, sample, { Liq: Object.assign({}, sample.Liq, { H2O: h }) }) : sample, eqOpt: Object.assign({}, eqOpt, { meltH2O: h }) } : null;
+  /** What a missing melt H2O may do to a solved pair: null when H2O was entered or changes T by < 10 °C and P by < 0.5 kbar. */
+  function waterEffect(tId, pId, sample, det, opt = {}) {
+    const w = det.converged && wetter(sample, opt.eqOpt); if (!w) return null;
+    let r; try { r = solvePT(tId, pId, prepare(w.sample), Object.assign({}, opt, { eqOpt: w.eqOpt })); } catch (e) { return null; }
+    const dT = r.T_K - det.T_K, dP = r.P_kbar - det.P_kbar, by = (d, n, u) => `${Math.abs(d).toFixed(n)} ${u} ${d < 0 ? "lower" : "higher"}`;
+    return !r.converged || (Math.abs(dT) < 10 && Math.abs(dP) < 0.5) ? null : { dT, dP, text: `no melt H₂O entered, so a dry melt is assumed; with 3 wt% H₂O, T is ${by(dT, 0, "°C")} and P ${by(dP, 1, "kbar")}` };
   }
   function withOffsets(tId, pId, dT, dP) {
     const eT = EQ[tId], eP = EQ[pId];
@@ -1743,6 +1798,10 @@
   /** Why an equation made for other rocks is known to fail for this prepared sample, else null. The automatic choice and the ensemble leave such equations out, like restricted ones. */
   function knownToFail(eqId, s) {
     const e = EQ[eqId]; if (!s || !s.raw) return null;
+    if (e.kind === "P" && e.sat && !s.raw.MeltWith && unconfirmed(e, s).length) return "say in the Calculator, system Liquid-only, that olivine, plagioclase and clinopyroxene grew with this melt: on other melts the error of this barometer is about ±3.6 kbar";
+    if (e.sat && s.raw.MeltWith) { const no = unconfirmed(e, s); if (no.length) return `${no.join(" and ")} not among the minerals you named with this melt; this equation needs ${no.length > 1 ? "them" : "it"}`; }
+    // 65 terrestrial runs of 8 studies with FeO ≥ 12 and Al2O3 > 12 wt%: eq. 1 has an RMSE of 5.7 kbar (Putirka, 2008, eq. 31: 2.1), eq. 2 of 30 °C (eq. 33: 21). 33 of 37 Martian melts have less Al2O3
+    if (/_Lessel2015_eq[12]$/.test(eqId) && liqWt(s, "Al2O3") > 12) return `melt Al2O3 ${liqWt(s, "Al2O3").toFixed(1)} wt%: made for Al-poor Martian magmas; on 65 Fe-rich terrestrial melts with more than 12 wt% ${e.kind === "P" ? "this barometer read 5 kbar too high on average" : "other thermometers had smaller errors"}`;
     if (/_NimisTaylor2000$/.test(eqId) && s.Cpx) { // 10 eclogite experiments (≤ 0.047): 25 kbar and 400 °C too little; 3400 magmatic ones: errors of 100–190 °C and 11–30 kbar; 37 of garnet lherzolite (≥ 0.081): 27 °C, 3 kbar
       const x = s.Cpx.cat.Cr / (s.Cpx.cat.Cr + s.Cpx.cat.Al), why = s.Liq ? "melt entered" : x < 0.06 ? `clinopyroxene Cr/(Cr + Al) ${x.toFixed(2)}` : null;
       return why && `${why}: made for Cr-diopside of garnet peridotite, this equation has errors of 100 °C and 10 kbar or more for eclogites and magmas`;
@@ -1959,7 +2018,9 @@
     const lin = (v, best, worst) => Math.max(0, Math.min(1, (worst - v) / (worst - best)));
     const single = [];
     // Amphibole–plagioclase errors were measured on magmas. For garnet amphibolites the published ones rank better: six rocks of Kohn & Spear (1990) give 34–46 °C for Holland & Blundy (1994), 107–115 °C for Molina et al. (2021)
-    const errOf = (e) => seeOf(e, e.system === "amp_plag" && s.Grt && !s.Liq);
+    // Wang et al. (2021) eq. 2 needs the H2O of the melt. Read as dry, its error on the experiments is 114 °C (mean +74) instead of 52, so without melt and H2O it does not count as inside its calibration
+    const dryWang = (e) => e.id === "T_Wang2021_eq2" && !s.Liq && noWater(sample, opt.eqOpt);
+    const errOf = (e) => (dryWang(e) ? { abs: 114 } : UNSEEN[e.id] && unconfirmed(e, s).length ? { abs: UNSEEN[e.id] } : seeOf(e, e.system === "amp_plag" && s.Grt && !s.Liq));
     for (const e of EQUATIONS) {
       if (!phasesPresent(sample, e) || (!opt.restricted && (tooUncertain(e) || knownToFail(e.id, s) || (e.restricted && limitWarning(e.id, s))))) continue; // restricted equations join when the sample is within their stated limits
       // An equation may give nonsense at the entered (or missing) P and T and still be right at the solution, so it stays available for pairs.
@@ -1968,8 +2029,12 @@
       if (!plausible(e.id, v)) continue;
       const why = [], phs = SYSTEMS[e.system].phases.filter((p) => p !== "Trace");
       const a = applicability(e.id, sample);
-      const lw = limitWarning(e.id, s), dom = lw || e.system === "liq_only" ? 0 : !a ? (e.restricted ? 30 : 15) : a.status === "inside" ? 30 : a.status === "marginal" ? 15 : 0;
-      why.push(!a ? "· calibration domain not assessed (no calibration data distributed for this equation)" : `${a.status === "inside" ? "✓" : "⚠"} ${a.status} the calibration data (D² = ${a.d2.toFixed(1)}, 95th percentile ${a.p95.toFixed(1)})`);
+      const lw = limitWarning(e.id, s), odd = testedOf(e) && unlikeTested(s), named = e.system === "liq_only" && e.kind === "P" && e.sat && !unconfirmed(e, s).length;
+      const like = testedOf(e) && !odd && s.Liq; // error measured on magmas like this one: as good as inside the calibration data
+      const dom = lw || (e.system === "liq_only" && !named) ? 0 : !a ? (e.restricted || like || named ? 30 : 15) : a.status === "inside" && !dryWang(e) ? 30 : a.status === "marginal" ? 15 : 0;
+      if (odd) why.push("⚠ " + odd);
+      if (dryWang(e)) why.push("⚠ needs the H₂O of the melt (Calculator, system Clinopyroxene-only): read as a dry melt, as now, it was on average 74 °C too high on 571 experiments");
+      why.push(!a ? (like ? `✓ error measured on ${testedOf(e).n} experiments of ${testedOf(e).studies} studies with melts like this one` : "· calibration domain not assessed (no calibration data distributed for this equation)") : `${a.status === "inside" ? "✓" : "⚠"} ${a.status} the calibration data (D² = ${a.d2.toFixed(1)}, 95th percentile ${a.p95.toFixed(1)})`);
       if (lw) why.push("⚠ " + lw);
       const rng = outsideRange(e.id, v, here ? (e.kind === "P" ? opt.T_K : opt.P_kbar) : NaN), why1 = rng ? [rng] : []; // applies to this value only; pairs are checked at their own solution
       const badTot = phs.filter((p) => !totalOk(p, sample[p]));
@@ -1985,7 +2050,11 @@
       const reset = s.Grt && s.Opx && !s.Cpx && !s.Amp && !s.Liq && s.Opx.cat.Mg < 0.85 * (s.Opx.cat.Mg + s.Opx.cat.Fe) && e.kind === "T" && (e.system === "grt_bt" || (e.system === "grt_opx" && !OPX_AL.test(e.id)));
       const second = (gasp && (s.Bt || s.Ms)) || (e.id === "P_Wu2019" && s.Pl) || (e.system === "bt_ms" && s.Grt) || reset, prec = (melt && lw) || second ? 0 :
         !Number.isFinite(seAbs) ? 5 : e.kind === "T" ? 15 * lin(seAbs, 25, 75) : e.kind === "P" ? 15 * lin(seAbs, 1, 4) : 10;
-      if (melt) why.push("⚠ assumes the melt was saturated in the phase concerned");
+      if (melt && e.sat) {
+        const no = unconfirmed(e, s), all = e.sat.map((p) => MELT_MINERALS[p]).join(", ");
+        why.push(no.length ? `⚠ needs a melt that grew ${all}: say in the Calculator, system Liquid-only, which minerals you saw${UNSEEN[e.id] ? `; without them its error was ±${UNSEEN[e.id]} °C` : ""}` : `✓ needs a melt that grew ${all}, as you entered`);
+        if (!(liqWt(s, "H2O") > 0) && e.sat[0] !== "Ap" && !/HigginsStock/.test(e.id)) why.push("⚠ no H₂O entered: read as a dry melt. In a wet melt minerals grow at lower temperatures: olivine 37 °C lower with 1 wt% H₂O and 119 °C with 4 wt% (Médard & Grove, 2008)");
+      }
       if (reset) why.push("⚠ Fe–Mg exchange goes on during slow cooling: in 281 granulites it gave on average 84–121 °C less than Al in orthopyroxene (Pattison et al., 2003)");
       if (e.system === "bt_ms") why.push("⚠ the pressure follows mainly from the temperature and the Al₂SiO₅ mineral you chose; without rutile in the rock it is an upper limit");
       if (["grt_ms", "ms_only"].includes(e.system)) why.push("⚠ a rough estimate: in natural metapelites its error is no smaller than that of assuming 600 °C for every rock");
@@ -2025,6 +2094,6 @@
     phases: { garnet, biotite, clinopyroxene, orthopyroxene, feldspar, olivine, spinel, ilmenite, liquid },
     DEPTH_MODELS, pressureToDepth, applicability, statedRange, limitWarning, limitStatus, conditionWarning, polymorphWarning, mineralCheck, AL2SIO5, gammaAn, feldsparT, outsideLimits, ensemblePT, seeOf, testedOf, missingOxides, reePair, reeStrainT, robustLine, REE_FIELDS, errText, plausible, PLAUSIBLE, DOMAINS: () => DOMAINS,
     prepare, evaluate, equilibriumTests, solvePT, monteCarloPT, analyticalErrors, perturbSample, mulberry32, stats,
-    intersectionGeometry, classifyMineral, recommendModels, phasesPresent, lacking, copiedPhases, totalOk, sampleTotal, ferricOxygen
+    intersectionGeometry, classifyMineral, recommendModels, unlikeTested, waterEffect, wetter, unconfirmed, MELT_MINERALS, phasesPresent, lacking, copiedPhases, totalOk, sampleTotal, ferricOxygen
   };
 });

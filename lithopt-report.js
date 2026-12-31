@@ -1,5 +1,5 @@
 /**
- * LithoPT interpretation report v4.12.0
+ * LithoPT interpretation report v4.13.0
  * Author: Kishan Tiwari <kishantiwari@iitkgp.ac.in>
  *
  * DOM-free: builds a Markdown report from a calculation (and converts that Markdown to HTML for the
@@ -40,6 +40,7 @@
     if (/_Raman$/.test(e.id)) return ["Ordering of carbon", "Organic matter in a sediment turns into graphite on heating, and its Raman spectrum shows how far this has gone. The change is not reversed on cooling, so the result is the peak temperature and hardly depends on pressure. It needs time: next to an intrusion the carbon may not have reached the order that belongs to the temperature. Graphite deposited from a fluid, detrital graphite and polished surfaces give wrong values, and the band areas and widths depend on the laser, the instrument and the way the bands are fitted. Use grains below the surface of the section, fit the spectra as in the paper cited and enter the mean of many spectra."];
     if (["trace", "grt_only"].includes(e.system)) return ["Trace-element solubility or partitioning", "The concentration of a trace element in a single mineral depends on temperature when the mineral coexists with the buffering phases named in the calibration (and, for partitioning, a partner of assumed composition). The result is only as good as that assumption."];
     if (e.kind === "fO2") return ["Redox equilibrium", "The oxygen fugacity is obtained from the Fe3+ content of spinel, itself estimated from stoichiometry; analytical error in the spinel total therefore dominates."];
+    if (e.system === "liq_only" && e.kind === "P") return ["Melt saturated in three minerals", "The composition of a melt that grows olivine, plagioclase and augite together shifts with pressure, mainly because augite grows more readily at higher pressure. The equation is an empirical fit to experiments. The pressure is real only if all three minerals grew from this melt; use clean glass, not a rock with accumulated crystals."];
     if (e.system === "liq_only") return ["Melt saturation", "The equation gives the temperature at which the melt would be saturated in the phase concerned. It is a real temperature only if that phase was present and in equilibrium with the melt."];
     if (e.id === "P_Molina2015") return ["Partitioning of Al and Si between two minerals", "The barometer is an empirical fit to experiments: with rising pressure amphibole takes up Al relative to plagioclase. It needs the temperature and rims in contact."];
     if (e.system === "amp_plag") return ["Net-transfer and exchange reaction between two minerals", "The thermometer is based on reactions between amphibole and plagioclase end members, with a non-ideal mixing model fitted to experiments and natural rocks. Both minerals must have been in equilibrium; use compositions of rims in contact."];
@@ -113,6 +114,7 @@
       if (s.Ms) comp.push(`Muscovite: Si ${f(s.Ms.cat.Si, 3)}, Al ${f(s.Ms.cat.Al, 3)}, Ti ${f(s.Ms.cat.Ti, 3)} apfu (11 O)`);
       if (s.Chl) comp.push(`Chlorite: Si ${f(s.Chl.cat.Si, 3)}, Al(IV) ${f(s.Chl.Al_IV, 3)}, Al(VI) ${f(s.Chl.Al_VI, 3)}, octahedral vacancies ${f(s.Chl.vac, 3)} apfu (14 O, all Fe as Fe²⁺), X_Mg ${f(s.Chl.XMg, 3)}`);
       if (L.AL2SIO5[sample.Al2SiO5]) comp.push(`Al₂SiO₅ mineral seen in the rock, as entered: ${L.AL2SIO5[sample.Al2SiO5]}`);
+      if (sample.MeltWith) comp.push(`Minerals seen with the melt, as entered: ${sample.MeltWith.split("+").map((k) => L.MELT_MINERALS[k]).filter(Boolean).join(", ")}`);
       if (s.Cpx) comp.push(`Clinopyroxene: Al(IV) ${f(s.Cpx.cat.Al_IV, 3)}, Al(VI) ${f(s.Cpx.cat.Al_VI, 3)}, jadeite ${f(s.Cpx.P.Jd, 3)}, DiHd ${f(s.Cpx.P.DiHd, 3)}, EnFs ${f(s.Cpx.P.EnFs, 3)}, Mg# ${f(s.Cpx.cat.Mg / (s.Cpx.cat.Mg + s.Cpx.cat.Fe), 3)}`);
       if (s.Opx) comp.push(`Orthopyroxene: Mg# ${f(s.Opx.cat.Mg / (s.Opx.cat.Mg + s.Opx.cat.Fe), 3)}, Ca ${f(s.Opx.cat.Ca, 3)}, Al ${f(s.Opx.cat.Al, 3)} apfu`);
       if (s.Pl) comp.push(`Plagioclase: X_An ${f(s.Pl.An, 3)}, X_Ab ${f(s.Pl.Ab, 3)}, X_Or ${f(s.Pl.Or, 3)}`);
@@ -173,6 +175,8 @@
       mcT = L.monteCarloPT(pt.tId, pt.pId, base, Object.assign({}, o, { calibration: true }));
       out.push("Three sources of uncertainty are kept apart.",
         `- **Error of the equations**: ${eT.name} ${L.errText(eT)}; ${eP.name} ${L.errText(eP)}. A published error is the scatter of the calibration data about the equation; a measured error is the misfit to experiments compiled by Wieser et al. (2023; for Fe–Ti oxides by Arató & Audétat, 2017), and is used where it is given. It contains experimental error, the imperfect activity model and components the equation ignores, and it does not shrink with better analyses. For samples unlike the data behind either number, above all for pressure, the real error is often larger, so the total below is best read as a minimum.\n- **Analytical**: the effect of microprobe precision, obtained by Monte Carlo: ${o.N} draws, each oxide of each phase perturbed independently with σ = max(${f(o.rel * 100, 1)} % of the value, ${o.floor} wt%), seed ${o.seed}; the coupled system is solved again for every draw.\n- **Model choice**: the spread among different published equations for the same assemblage (section 5).`);
+      const dry = L.waterEffect(pt.tId, pt.pId, base, pt.det, pt.solveOpt);
+      if (dry) out.push(`**Water.** ⚠ ${dry.text[0].toUpperCase() + dry.text.slice(1)}. This error is not part of the numbers below.`);
       if (mcA.T_C && mcT.T_C) {
         const row = (n, m) => [n, `${f(m.T_C.mean)} / ${f(m.T_C.median)}`, f(m.T_C.sd), `${f(m.T_C.mean - 2 * m.T_C.sd)} to ${f(m.T_C.mean + 2 * m.T_C.sd)}`, `${f(m.P_kbar.mean, 2)} / ${f(m.P_kbar.median, 2)}`, f(m.P_kbar.sd, 2), `${f(m.P_kbar.mean - 2 * m.P_kbar.sd, 2)} to ${f(m.P_kbar.mean + 2 * m.P_kbar.sd, 2)}`, f(m.rho, 3), `${m.points.length}/${m.N}`];
         out.push(table(["Monte Carlo run", "T mean / median (°C)", "σ_T", "T ±2σ", "P mean / median (kbar)", "σ_P", "P ±2σ", "ρ(T,P)", "Draws solved"], [row("Analytical only", mcA), row("Analytical + calibration", mcT)]));

@@ -263,6 +263,25 @@ assert.throws(() => L.evaluate("T_FerrySpear1978", L.prepare({ Grt: pelite.Grt }
   const cb = { SiO2: 60.39, TiO2: 0.03, Al2O3: 15.32, MgO: 7.3, FeOt: 0.07, CaO: 6.37, Na2O: 1.93, K2O: 2.05, P2O5: 0.03, H2O: 6.5 }, xw = 0.2095, zr = 10 ** (0.96 - 5790 / 1273.15 - 1.28 + 12.39 * 0.554 + 0.83 * xw + 2.06 * 0.554);
   close(L.evaluate("T_Crisp2022_Zrc", L.prepare({ Liq: { ...cb, Zr_ppm: zr } }), { P_kbar: 10 }) / 1273.15, 1, 0.004, "Crisp & Berry 2022");
   assert.match(L.limitWarning("T_Crisp2022_Zrc", L.prepare({ Liq: { ...cb, SiO2: 20, Zr_ppm: zr } })), /SiO2|optical basicity/); passed++;
+  { // melt-only thermometers: water, pressure and the minerals named with the melt
+    const m = { SiO2: 52, TiO2: 1, Al2O3: 17, FeOt: 8, MgO: 6, CaO: 10, Na2O: 3, K2O: 0.7 }, wet = { Liq: { ...m, H2O: 4 } }, top = (x, P = 5) => L.recommendModels(x, { P_kbar: P }).thermometers;
+    const mol = { SiO2: 60.0843, TiO2: 79.8658, Al2O3: 101.9613, FeOt: 71.8444, MgO: 40.3044, CaO: 56.0774, Na2O: 61.9789, K2O: 94.196, H2O: 18.01528 }, tot = Object.keys(mol).reduce((a, o) => a + wet.Liq[o] / mol[o], 0), x = (o) => 100 * wet.Liq[o] / mol[o] / tot;
+    close(L.evaluate("T_Sug2000_eq3", L.prepare(wet), { P_kbar: 5 }), 1293 + 14.6 * x("MgO") + 0.0055 * 5000 - 5.403 * x("H2O"), 1e-4, "Sugawara (2000) eqs 3 and 7a");
+    for (const e of L.EQUATIONS) if (e.system === "liq_only" && e.kind === "T") assert.ok(e.sat.every((p) => L.MELT_MINERALS[p]), e.id); passed++;
+    assert.match(L.limitWarning("T_Montierth1995", L.prepare(wet), 0.001), /60–130 °C too high/); assert.match(L.limitWarning("T_Shea2022_MgO", L.prepare({ Liq: m }), 5), /made at 1 atm/); assert.strictEqual(L.limitWarning("T_Montierth1995", L.prepare({ Liq: m }), 0.001), null); passed += 3;
+    assert.strictEqual(top(wet)[0].id, "T_Put2008_eq28b_opx_sat"); assert.ok(top(wet)[0].why.some((w) => /say in the Calculator/.test(w))); passed += 2; // minerals unknown: the equation with the smallest error on melts where its mineral was not analysed
+    for (const [k, id] of [["Ol", "T_Sug2000_eq3"], ["Pl", "T_Put2008_eq26_plag_sat"], ["Amp", "T_Molina2015_amp_sat"]]) { assert.strictEqual(top({ ...wet, MeltWith: k })[0].id, id); passed++; }
+    assert.ok(top({ ...wet, MeltWith: "Ol+Cpx" }).every((t) => L.EQ[t.id].sat.every((p) => ["Ol", "Cpx"].includes(p)))); passed++;
+    { // Higgins & Stock (2024): eqs 10a and 10b written out with water-free cation fractions; a pressure only when all three minerals are known
+      const c = {}, cat = { SiO2: 1, TiO2: 1, Al2O3: 2, FeOt: 1, MgO: 1, CaO: 1, Na2O: 2, K2O: 2 }, sum = Object.keys(cat).reduce((a, o) => a + (c[o] = m[o] / mol[o] * cat[o]), 0); for (const o in c) c[o] /= sum;
+      close(L.evaluate("P_HigginsStock2024", L.prepare(wet), {}), 90.17 - 258.61 * c.SiO2 + 34.47 * c.Al2O3 + 107.4 * c.MgO - 191.57 * c.CaO - 50.28 * c.Na2O + 191.9 * c.SiO2 ** 2, 2e-4, "Higgins & Stock (2024) eq. 10a");
+      close(L.evaluate("T_HigginsStock2024", L.prepare(wet), {}) - 273.15, -6807.12 + 7805.36 * c.SiO2 + 5364.02 * c.FeOt + 8395.4 * c.MgO + 6146.55 * c.Na2O + 8280.95 * c.K2O + 7251.05 * c.Al2O3 / (c.Al2O3 + c.SiO2) + 17637.9 * c.SiO2 * c.TiO2 + 1019.36 * c.CaO / c.Al2O3, 2e-4, "Higgins & Stock (2024) eq. 10b");
+      const pair = (x) => L.recommendModels(x, { topOnly: true }).pairs[0];
+      assert.strictEqual(pair(wet), undefined); assert.strictEqual(pair({ ...wet, MeltWith: "Ol+Cpx" }), undefined); assert.strictEqual(pair({ ...wet, MeltWith: "Ol+Pl+Cpx" }).P, "P_HigginsStock2024"); passed += 3;
+      assert.match(L.limitWarning("P_HigginsStock2024", L.prepare(wet)), /say in the Calculator/); assert.match(L.limitWarning("P_HigginsStock2024", L.prepare({ Liq: { ...m, SiO2: 90 }, MeltWith: "Ol+Pl+Cpx" })), /SiO2/); passed += 2;
+    }
+    assert.deepStrictEqual(L.unconfirmed(L.EQ.T_Put2008_eq16, L.prepare({ ...wet, MeltWith: "Ol", Cpx: { SiO2: 51, MgO: 16, CaO: 20, FeOt: 8, Al2O3: 3 } })), ["plagioclase"]); passed++; // an analysed mineral counts as seen
+  }
   // a melt-only equation outside its stated range must rank below those inside it: basalt MgO thermometers for a granite
   const rk = L.recommendModels({ Liq: liq }).thermometers, sc = (id) => rk.find((x) => x.id === id).score;
   assert.ok(sc("T_Montierth1995") < sc("T_Watson1983_Zrc") && sc("T_Shea2022_MgO") < sc("T_Crisp2022_Zrc")); passed++;
@@ -274,6 +293,24 @@ assert.throws(() => L.evaluate("T_FerrySpear1978", L.prepare({ Grt: pelite.Grt }
   assert.match(L.limitWarning("T_Klein2026_Ap", L.prepare({ Liq: { ...liq, CaO: 0.2, P2O5: 0.6 } })), /too little Ca/); passed++;
   assert.match(L.limitWarning("T_Harrison1984_Ap", L.prepare({ Liq: { ...liq, Al2O3: 17 } })), /peraluminous/); passed++;
   assert.ok(Math.abs(L.evaluate("T_Boehnke2013_Zrc", s, {}) - 273.15 - 800) < 80); passed++; // sanity: granite ~ 750–850 °C
+}
+
+{ // a melt without H2O is read as dry: the app says what 3 wt% would change; an entered 0 is respected
+  const Cpx = { SiO2: 51.5, TiO2: 0.7, Al2O3: 3.5, FeOt: 7.5, MnO: 0.2, MgO: 16, CaO: 20, Na2O: 0.35 }, Liq = { SiO2: 52, TiO2: 1, Al2O3: 17, FeOt: 8, MnO: 0.2, MgO: 5, CaO: 9, Na2O: 3, K2O: 0.8 };
+  const eff = (l, id = "T_Put2008_eq33", o = {}) => { const smp = { Cpx, ...(l && { Liq: l }) }, p = l ? "P_Neave2017" : "P_Wang2021_eq1"; return L.waterEffect(id, p, smp, L.solvePT(id, p, L.prepare(smp), o), o); };
+  const a = eff(Liq); assert.ok(a.dT < -30 && a.dT > -120); assert.match(a.text, /with 3 wt% H₂O, T is \d+ °C lower/); assert.strictEqual(eff({ ...Liq, H2O: 0 }), null); assert.strictEqual(eff({ ...Liq, H2O: 2 }), null);
+  assert.ok(Math.abs(eff(null, "T_Wang2021_eq2").dT + 3 * 23.384) < 0.01); assert.strictEqual(eff(null, "T_Wang2021_eq2", { eqOpt: { meltH2O: 0 } }), null); passed += 6;
+  // equations with measured errors rank like those inside their calibration data, but only for melts like those of the experiments
+  const moon = { SiO2: 44, TiO2: 9, Al2O3: 8, FeOt: 20, MgO: 9, CaO: 10, Na2O: 0.3, K2O: 0.05 }, dom = (l, id) => { const r = L.recommendModels({ Cpx, Liq: l }, { P_kbar: 5, T_K: 1400 }); return r.barometers.find((x) => x.id === id).parts.domain; };
+  assert.strictEqual(dom(Liq, "P_Put2008_eq31"), 30); assert.strictEqual(dom(moon, "P_Put2008_eq31"), 15); assert.match(L.unlikeTested(L.prepare({ Liq: moon })), /outside the experiments/); assert.strictEqual(L.unlikeTested(L.prepare({ Liq })), null); passed += 4;
+  // Martian equations are not chosen for Fe-rich terrestrial melts
+  const fe = (Al2O3) => L.limitWarning("P_Lessel2015_eq1", L.prepare({ Cpx, Liq: { ...Liq, FeOt: 15, Al2O3 } })); assert.match(fe(14), /Al-poor Martian/); assert.strictEqual(fe(9), null); passed += 2;
+}
+
+{ // hygrometers: limits of their calibration, and errors in wt%
+  const x = L.prepare({ Pl: { SiO2: 51, Al2O3: 31, CaO: 14, Na2O: 3.4, K2O: 0.1 }, Liq: { SiO2: 52, TiO2: 1, Al2O3: 17, FeOt: 8, MgO: 6, CaO: 10, Na2O: 3, K2O: 0.7 } });
+  assert.strictEqual(L.limitWarning("H_Waters2015", x, 2, 1323), null); assert.match(L.limitWarning("H_Waters2015", x, 8, 1323), /too little in experiments at higher pressure/); assert.match(L.limitWarning("H_Waters2015", x, 2, 1573), /750–1244 °C/); assert.match(L.limitWarning("H_Masotta2019", x, 2, 1223), /SiO2/); passed += 4;
+  assert.match(L.errText(L.EQ.H_Waters2015), /^±0\.9 wt% measured; published ±0\.35 wt%$/); passed++;
 }
 
 // ---- robustness: invalid input, invalid bounds, implausible output ----
@@ -508,13 +545,15 @@ near(L.evaluate("T_Montierth1995", L.prepare({ Liq: { SiO2: 51, TiO2: 2.2, Al2O3
     // an equation that fails because an oxide is missing says which one
     const at = { P_kbar: 20, T_K: 1448 };
     assert.deepStrictEqual(L.missingOxides("T_Brey1990_Na", t, at), ["Na₂O in Opx"]); assert.strictEqual(L.missingOxides("T_Taylor1998", t, at), null);
+    const melt = { Liq: { SiO2: 72, TiO2: 0.3, Al2O3: 14, FeOt: 2, MgO: 0.5, CaO: 1.5, Na2O: 3.8, K2O: 4.2 } };
+    for (const [id, x] of [["T_Watson1983_Zrc", "Zr in Liq"], ["T_Klein2026_Ap", "P₂O₅ in Liq"], ["fO2_Kress1991", "Fe³⁺/ΣFe in Liq"]]) assert.deepStrictEqual(L.missingOxides(id, melt, at), [x]);
     passed++;
   }
   { // measured errors replace the published SEE in the calculations of magmatic systems only, and both are shown
     const E = L.EQ.T_Put1996_eqT2, G = L.EQ.T_FerrySpear1978;
     assert.deepStrictEqual(L.seeOf(E), { abs: L.testedOf(E).err }); assert.ok(L.testedOf(E).err > 100 && L.errText(E).includes(E.see));
     assert.strictEqual(L.testedOf(G), null); assert.strictEqual(L.errText(G), G.see);
-    for (const e of L.EQUATIONS) { const q = L.testedOf(e); if (q) assert.ok(q.n >= 30 && q.studies >= (e.see === "not stated" ? 9 : 10) && q.err > 0 && /^(cpx|opx|ol|plag|amp|two|fe)_/.test(e.system), e.id); }
+    for (const e of L.EQUATIONS) { const q = L.testedOf(e); if (q) assert.ok(q.n >= 30 && q.studies >= (e.see === "not stated" ? 9 : 10) && q.err > 0 && /^(cpx|opx|ol|plag|amp|two|fe|liq)_/.test(e.system), e.id); }
     passed++;
   }
   { // draws below 0 kbar are kept: same spread as a search that starts far below zero; a P min above 0 is respected
@@ -686,7 +725,7 @@ near(L.evaluate("T_Montierth1995", L.prepare({ Liq: { SiO2: 51, TiO2: 2.2, Al2O3
 { // blank P and T (0 kbar, 0 °C) must not remove T-dependent barometers from the choice of a pair
   const Cpx = { SiO2: 51.5, TiO2: 0.7, Al2O3: 3.5, FeOt: 7.5, MnO: 0.2, MgO: 16, CaO: 20, Na2O: 0.35 }, Liq = { SiO2: 66, TiO2: 0.6, Al2O3: 16, FeOt: 4, MnO: 0.1, MgO: 1.5, CaO: 4, Na2O: 4, K2O: 2.5 };
   const top = (c) => L.recommendModels({ Cpx, Liq }, { ...c, Pmin: 0, Pmax: 70 }), blank = top({ P_kbar: 0, T_K: 273.15 }), real = top({ P_kbar: 2, T_K: 1440 });
-  assert.strictEqual(blank.pairs[0].P, "P_Neave2017"); assert.strictEqual(blank.pairs[0].T, real.pairs[0].T); assert.strictEqual(blank.pairs.length, real.pairs.length);
+  assert.strictEqual(blank.pairs[0].P, real.pairs[0].P); assert.ok(L.EQ[blank.pairs[0].P].kind === "P" && blank.pairs.some((q) => q.P === "P_Neave2017")); assert.strictEqual(blank.pairs[0].T, real.pairs[0].T); assert.strictEqual(blank.pairs.length, real.pairs.length);
   assert.ok(!blank.barometers.some((x) => x.id === "P_Neave2017"), "single results are listed only where they are plausible"); passed += 4;
 }
 { // the same analysis entered for two phases is reported

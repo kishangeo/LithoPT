@@ -1,6 +1,6 @@
 {
   "name": "lithopt",
-  "version": "4.12.0",
+  "version": "4.13.0",
   "description": "Browser-based thermobarometry: 183 source-verified equations, coupled P–T solutions and Monte Carlo uncertainty",
   "keywords": ["thermobarometry", "geothermometry", "geobarometry", "petrology", "mineralogy", "geochemistry", "pressure-temperature", "monte-carlo", "electron-microprobe"],
   "homepage": "https://lithopt.vercel.app",

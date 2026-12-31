@@ -234,6 +234,7 @@ select[multiple] option { padding: 0.35rem 0.5rem; border-radius: 5px; }
 .ens-systems { border: 0; padding: 0; min-width: 0; }
 .ens-systems legend { font-size: 0.82rem; font-weight: 600; color: var(--text-2); padding: 0; margin-bottom: 0.4rem; }
 #ensSystems { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.45rem 1rem; }
+.tick-row { display: flex; flex-wrap: wrap; gap: 0.45rem 1.1rem; }
 .checkbox-inline { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; cursor: pointer; }
 
 /* phase cards */

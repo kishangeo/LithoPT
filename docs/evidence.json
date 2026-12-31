@@ -1,6 +1,6 @@
 {
  "count": {
-  "experiments": 35,
+  "experiments": 38,
   "author": 94,
   "independent": 41,
   "printed": 17
@@ -1081,6 +1081,12 @@
     "Thermobar 1.0.73"
    ]
   },
+  "T_Sug2000_eq3": {
+   "level": "experiments",
+   "source": [
+    "18 hydrous experiments of 18 studies (Wieser et al., 2023), not used in the calibration (n = 18, mean difference 10, RMSE 39 °C)"
+   ]
+  },
   "T_Put1999": {
    "level": "printed",
    "source": [
@@ -1091,6 +1097,18 @@
    "level": "independent",
    "source": [
     "Thermobar 1.0.73"
+   ]
+  },
+  "P_HigginsStock2024": {
+   "level": "experiments",
+   "source": [
+    "17 experiments of 17 studies (Wieser et al., 2023), some perhaps used in the calibration (n = 17, mean difference −0.2, RMSE 1.1 kbar)"
+   ]
+  },
+  "T_HigginsStock2024": {
+   "level": "experiments",
+   "source": [
+    "17 experiments of 17 studies (Wieser et al., 2023), some perhaps used in the calibration (n = 17, mean difference −4, RMSE 31 °C)"
    ]
   },
   "fO2_Kress1991": {
