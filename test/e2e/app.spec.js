@@ -720,6 +720,7 @@ test("batch CSV: neural-network columns for rows with clinopyroxene, with or wit
   const csv = [head, ["a", 2, 1150, ...Object.values(Cpx), ...Object.values(Liq)], ["cpx only", 2, 1150, ...Object.values(Cpx), ...Object.keys(Liq).map(() => "")], ["deep", 2, 1150, ...Object.values(deepC), ...Object.values(deepL)]].map((r) => r.join(",")).join("\n");
   await page.click('[data-tab="tab-batch"]');
   await page.setInputFiles("#csvFileInput", { name: "b.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await expect(page.locator("#batchTable tbody tr")).toHaveCount(3); // the headings are read once: wait until the table is there
   const cols = await page.locator("#batchTable th").allInnerTexts(), at = (row, name) => page.locator("#batchTable tbody tr").nth(row).locator("td").nth(cols.findIndex((c) => c.toLowerCase() === name.toLowerCase()));
   const m = ML.predict({ Cpx, Liq });
   await expect(at(0, "NN P_kbar")).toHaveText(String(+Math.max(0, m.P_kbar).toFixed(2)));
