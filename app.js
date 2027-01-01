@@ -131,7 +131,7 @@
   const prevShown = {}; // last displayed value per equation, to highlight changes
   let lastRows = [];    // rows shown in the results table, reused by the share summary and feedback report
   const subOx = (t) => String(t).replace(/\b(Al2SiO5|SiO2|TiO2|Al2O3|Cr2O3|Fe2O3|H2O|Na2O|K2O|P2O5|CO2)\b/g, (m) => m.replace(/\d/g, (d) => String.fromCharCode(0x2080 + +d))); // display only
-  const EVIDENCE_TEXT = { author: ["badge-success", "author's numbers"], independent: ["badge-info", "independent calculation"], experiments: ["badge-info", "published experiments"], printed: ["badge-warning", "printed equation only"] };
+  const EVIDENCE_TEXT = { author: ["badge-success", "author's numbers"], independent: ["badge-info", "independent calculation"], experiments: ["badge-info", "experiments or rocks"], printed: ["badge-warning", "printed equation only"] };
   let evidence = {}; // docs/evidence.json, written by test/evidence.test.js: how each equation was checked
   const REDUCED = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const isDark = () => document.documentElement.dataset.theme === "dark";
@@ -171,7 +171,7 @@
   function evidenceBadge(e) {
     const r = evidence[e.id]; if (!r) return null;
     const [cls, text] = EVIDENCE_TEXT[r.level];
-    const a = el("a", { class: "badge " + cls, href: "#catalog", title: `How this equation was checked: ${text}${r.level === "printed" ? "" : ". " + r.source.join("; ")}`, text });
+    const a = el("a", { class: "badge " + cls, href: "#catalog", title: `How this equation was checked: ${text}${r.level === "printed" ? "" : ". " + r.source.join("; ")}${r.tests ? ". Compared with experiments or rocks: " + r.tests.join("; ") : ""}`, text });
     a.addEventListener("click", (ev) => { ev.preventDefault(); $("catalogEvidence").value = ""; $("catalogSearch").value = e.name; $("catalogSearch").dispatchEvent(new Event("input")); goTab("tab-catalog"); });
     return a;
   }
@@ -236,7 +236,7 @@
     const needs = $("systemNeeds"); needs.textContent = "";
     needs.append("You need: ", el("b", { text: state.system === "trace" ? "one of zircon (Ti), rutile (Zr), titanite (Zr), quartz (Ti), biotite (Ti) or graphite (Raman spectrum)" : sys.phases.map((ph) => (ph === "Sp" && ["fe_ti", "mt_liq"].includes(state.system) ? "magnetite (entered under Spinel)" : ph === "Sp" ? "spinel or chromite" : PHASE_LABEL[ph].toLowerCase())).join(" + ") }), `. Gives ${kinds.join(", ")}.`);
     if (state.system === "fe_ti") box.appendChild(el("p", { class: "form-hint", text: "Enter all iron as FeOt; Fe³⁺ is calculated from stoichiometry, so the analytical quality decides. For the oxygen fugacity, set T to the temperature given by the oxide pair. Not for exsolved or slowly cooled (plutonic, metamorphic) oxides." }));
-    if (state.system === "ol_sp") box.appendChild(el("p", { class: "form-hint", text: "Enter chromite under Spinel, with all iron as FeOt. Two kinds of thermometer: Fe–Mg exchange (Ballhaus et al., 1991; Wlotzka, 2005, for chondrites) works with ordinary analyses, but in slowly cooled rocks it gives the temperature at which the exchange stopped. Al in olivine (Wan et al., 2008; Coogan et al., 2014) keeps higher temperatures and needs Al₂O₃ in olivine measured to about 0.01 wt% or better. Olivine and chromite give no pressure: their Fe–Mg temperature changes by only about 2 °C per kbar." }));
+    if (state.system === "ol_sp") box.appendChild(el("p", { class: "form-hint", text: "Enter chromite under Spinel, with all iron as FeOt. Two kinds of thermometer: Fe–Mg exchange (Ballhaus et al., 1991; Li et al., 1995, for Al-rich spinel; Wlotzka, 2005, for chondrites) works with ordinary analyses, but in slowly cooled rocks it gives the temperature at which the exchange stopped. The experiments behind the first two disagree: Li et al. read about 110 °C higher than Ballhaus et al. in spinel lherzolites. Al in olivine (Wan et al., 2008; Coogan et al., 2014) keeps higher temperatures and needs Al₂O₃ in olivine measured to about 0.01 wt% or better. Olivine and chromite give no pressure: their Fe–Mg temperature changes by only about 2 °C per kbar." }));
     if (state.system === "trace") box.appendChild(el("p", { class: "form-hint", text: "Fill in only what you measured. Leave a(TiO₂) at 1 only if the rock has rutile, and a(SiO₂) at 1 only if it has quartz; with a(TiO₂) too high, temperatures from Ti come out too low. For Ti in quartz, the published equations differ by up to 100–190 °C at the same Ti and pressure. The Advisor puts those first that fit the experiments of other studies at your pressure." }));
     if (state.system === "gasp") {
       box.appendChild(el("p", { class: "form-hint", text: "GASP activities: a(Grs) = (γ·X_Grs)³, a(An) = γ·X_An. Leave γ An blank to calculate it with the feldspar model of Fuhrman & Lindsley (1988). γ An = 1 (ideal mixing) gives pressures about 1–2 kbar too high in natural metapelites." }));
@@ -1533,8 +1533,8 @@
     const ev = (e) => {
       const r = evidence[e.id]; if (!r) return el("span", { text: "–" });
       const [cls, text] = EVIDENCE_TEXT[r.level];
-      return el("div", {}, [el("span", { class: "badge " + cls, text }), r.level === "printed" ? null : el("div", { class: "form-hint", text: r.source.join("; ") })]);
-    };
+      return el("div", {}, [el("span", { class: "badge " + cls, text }), r.level === "printed" ? null : el("div", { class: "form-hint", text: r.source.join("; ") }), r.tests ? el("div", { class: "form-hint", text: "Compared with experiments or rocks: " + r.tests.join("; ") }) : null]);
+    }, checkedBy = (r, k) => r.level === k || (k === "experiments" && !!r.tests);
     const domain = (e) => { const d = Object.values(L.DOMAINS() || {}).find((x) => x.equations.includes(e.id)); return d ? `Distance to calibration data: ${d.label} (n = ${d.n})` : L.statedRange(e.id, NaN) ? "Compared with the stated T or P range" : e.prange || e.field ? "Pressure compared with the calibration" : e.trange ? "Temperature compared with the calibration" : e.limit ? "Composition compared with the stated limits" : "Range not checked by the app"; };
     const render = () => {
       body.textContent = "";
@@ -1542,7 +1542,7 @@
       let shown = 0;
       for (const e of L.EQUATIONS) {
         const r = evidence[e.id];
-        if (sel.value && (!r || r.level !== sel.value)) continue;
+        if (sel.value && (!r || !checkedBy(r, sel.value))) continue;
         const txt = plain([e.name, KIND_NAME[e.kind], L.SYSTEMS[e.system].name, ...[...new Set([...L.mineralsOf(e), ...(e.sat || [])])].flatMap((m) => L.MINERALS[m]), e.range, e.doi || "", e.ref || ""].join(" "));
         if (!words.every((w) => txt.includes(w))) continue;
         shown++;
@@ -1560,7 +1560,7 @@
     fetch("docs/evidence.json").then((r) => (r.ok ? r.json() : null)).then((j) => {
       if (!j) return;
       evidence = j.equations;
-      for (const [k, [, t]] of Object.entries(EVIDENCE_TEXT)) sel.appendChild(el("option", { value: k, text: `${t[0].toUpperCase()}${t.slice(1)} (${j.count[k]})` }));
+      for (const [k, [, t]] of Object.entries(EVIDENCE_TEXT)) sel.appendChild(el("option", { value: k, text: `${t[0].toUpperCase()}${t.slice(1)} (${Object.values(evidence).filter((r) => checkedBy(r, k)).length})` }));
       render(); compute();
     }).catch(() => {}); // without it the evidence is not shown
   }

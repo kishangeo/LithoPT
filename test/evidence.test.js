@@ -27,7 +27,7 @@ function fit(id, rows, bias, rmse, source) {
   const d = rows.map(([known, v]) => v - known), m = d.reduce((a, b) => a + b, 0) / d.length, r = Math.sqrt(d.reduce((a, b) => a + b * b, 0) / d.length);
   assert.ok(Math.abs(m) <= bias && r <= rmse, `${id}: mean ${m.toFixed(2)}, RMSE ${r.toFixed(2)} (${source})`);
   const u = { P: "kbar", fO2: "log units", H2O: "wt% H₂O" }[L.EQ[id].kind] || "°C", f = (x) => x.toFixed(u === "kbar" ? 1 : u === "°C" ? 0 : 2).replace(/^-(0(\.0+)?)$/, "$1").replace("-", "−");
-  if (rows.length >= 5) (experiments[id] = experiments[id] || new Set()).add(`${source} (n = ${rows.length}, mean difference ${f(m)}, RMSE ${f(r)} ${u})`); // fewer data: tested, but not counted as evidence
+  if (rows.length >= 5 && source) (experiments[id] = experiments[id] || new Set()).add(`${source} (n = ${rows.length}, mean difference ${f(m)}, RMSE ${f(r)} ${u})`); // fewer data: tested, but not counted as evidence
   n++;
 }
 /** Whitespace-separated numbers, one row per line. */
@@ -144,7 +144,7 @@ check(author, "P_Ridolfi2010", { Amp: { SiO2: 45.474, TiO2: 2.529, Al2O3: 9.07, 
 
 // ---- values calculated by the authors: Ballhaus et al. (1991), Gavrilenko et al. (2016), Hayden et al. (2008) ----
 { // Ballhaus et al. (1991), Table 4: T °C, P GPa, spinel Al Cr Fe3+ Fe2+ Mg, olivine X_Mg, their calculated ΔFMQ. Run 2923 is left out: its divalent cations sum to 0.969, not 1.
-  const dT = [];
+  const dT = [], li = [];
   for (const [t, p, al, cr, f3, f2, mg, fo, ref] of table(`
     1200 0.5 1.449 0.557 0.002 0.370 0.663 0.795 -7.34
     1250 0.4 0.500 1.468 0.020 0.537 0.400 0.765 -4.08
@@ -176,12 +176,33 @@ check(author, "P_Ridolfi2010", { Amp: { SiO2: 45.474, TiO2: 2.529, Al2O3: 9.07, 
     1150 2.5 1.137 0.570 0.289 0.097 0.905 0.971 3.62`)) {
     const r3 = al + cr + f3, v = L.EQ.fO2_Ballhaus1991.fn({ Ol: { Fo: fo }, Sp: { XFe2: f2 / (f2 + mg), XFe3: f3 / r3, XAl: al / r3 } }, t + K, p * 10);
     assert.ok(Math.abs(v - ref) <= 0.08, `Ballhaus ${t} °C: ${v.toFixed(2)} against ${ref}`); n++;
+    const q = { Ol: { Fo: fo }, Sp: { XFe2: f2 / (f2 + mg), XFe3: f3 / r3, cat: { Cr: cr, Al: al, Fe3: f3, Ti: 0 } } }; if (!L.EQ.T_Li1995.limit(q)) li.push([t, L.EQ.T_Li1995.fn(q) - K]);
     dT.push([t, L.EQ.T_Ballhaus1991.fn({ Ol: { Fo: fo }, Sp: { XFe2: f2 / (f2 + mg), XFe3: f3 / r3, cat: { Cr: cr, Al: al, Fe3: f3, Ti: 0 } } }, p * 10) - K]);
   }
   author.fO2_Ballhaus1991 = new Set(["Ballhaus et al. (1991), Table 4"]);
+  assert.equal(li.length, 11); fit("T_Li1995", li, 132, 138, "experiments of Ballhaus et al. (1991) within its composition limits");
   fit("T_Ballhaus1991", dT, 12, 66, "Ballhaus et al. (1991), Table 4, the experiments the equation was adjusted to"); // with the bracket as printed: mean -87, RMSE 133 °C
 }
-{ // Six spinel lherzolites of Witt-Eickschen & O'Neill (2005, Tables 2 and 3) with at least 0.05 wt% Al2O3 in olivine, at 15 kbar: Al in olivine against their two-pyroxene temperature (Brey & Köhler, 1990).
+{ // Li et al. (1995), Table 1, the 14 runs of Falloon & Green (1987), Takahashi and Lehmann (1983), none with Fe3+: T °C | cations: olivine Mg Fe, spinel Mg Fe2+ Al Cr | T calculated by the authors. Ballhaus et al. (1991) did not use these runs
+  const R = table(`
+    1310 1.753 0.251 6.368 1.632 13.648 2.280 1364
+    1400 1.760 0.220 6.232 1.800 9.584 6.048 1393
+    1375 1.778 0.207 6.536 1.464 12.136 3.632 1404
+    1300 1.782 0.215 6.600 1.504 13.200 2.416 1316
+    1350 1.771 0.205 6.304 1.760 11.072 4.184 1222
+    1350 1.805 0.188 6.600 1.432 11.080 4.624 1394
+    1200 1.672 0.335 6.000 2.192 13.760 1.784 1296
+    1325 1.793 0.200 6.776 1.456 13.288 2.256 1275
+    1100 1.855 0.119 5.592 2.376 3.216 11.936 1096
+    1100 1.879 0.103 5.328 2.616 3.184 12.000 986
+    1200 1.761 0.211 5.216 2.792 3.176 12.024 1277
+    1200 1.769 0.206 5.232 2.776 3.176 12.024 1267
+    1200 1.793 0.185 5.432 2.592 3.456 11.904 1248
+    1200 1.795 0.190 5.320 2.696 3.192 11.936 1241`).map(([T, mg, fe, smg, sfe, al, cr, ref]) => [T, { Ol: { Fo: mg / (mg + fe) }, Sp: { XFe2: sfe / (sfe + smg), XFe3: 0, cat: { Cr: cr / 8, Al: al / 8, Fe3: 0, Ti: 0 } } }, ref]);
+  for (const [T, s, ref] of R) direct("T_Li1995", s, 10, ref, 6, "Li et al. (1995), Table 1");
+  fit("T_Ballhaus1991", R.map(([T, s]) => [T, L.EQ.T_Ballhaus1991.fn(s, 10) - K]), 170, 185, "experiments of Falloon & Green (1987), Takahashi and Lehmann (1983), tabulated by Li et al. (1995)");
+}
+{ // The 16 spinel lherzolites of Witt-Eickschen & O'Neill (2005, Tables 2 and 3) at 15 kbar against their two-pyroxene temperature (Brey & Köhler, 1990); Al in olivine for the first six, with at least 0.05 wt% Al2O3 in olivine.
   // Columns: T (K) | olivine Al2O3 FeO MgO | spinel TiO2 Al2O3 Cr2O3 FeO MnO MgO. Fe–Mg exchange gives 190 °C less: it went on during cooling
   const R = table(`
     1508 0.05 8.04 51.20 0.36 29.71 37.58 14.16 0.17 17.65
@@ -189,9 +210,20 @@ check(author, "P_Ridolfi2010", { Amp: { SiO2: 45.474, TiO2: 2.529, Al2O3: 9.07, 
     1513 0.05 7.78 50.79 0.15 30.43 37.27 13.78 0.18 17.34
     1519 0.06 8.96 49.86 1.03 37.46 28.91 13.32 0.16 18.67
     1508 0.06 8.24 50.26 0.26 35.55 31.22 12.83 0.11 18.37
-    1473 0.05 8.61 50.77 0.19 54.51 12.61 11.16 0.10 21.07`).map(([T, al, fe, mg, TiO2, Al2O3, Cr2O3, FeOt, MnO, MgO]) => [T, L.prepare({ Ol: { SiO2: 41, Al2O3: al, FeOt: fe, MgO: mg }, Sp: { TiO2, Al2O3, Cr2O3, FeOt, MnO, MgO } })]);
-  for (const id of ["T_Wan2008", "T_Coogan2014"]) fit(id, R.map(([T, s]) => [T, L.EQ[id].fn(s, 15)]), 12, 32, "two-pyroxene temperatures of six spinel lherzolites, Witt-Eickschen & O'Neill (2005)");
-  const d = R.map(([T, s]) => L.EQ.T_Ballhaus1991.fn(s, 15) - T); assert.ok(Math.abs(d.reduce((a, b) => a + b) / 6 + 193) < 3, "Fe–Mg closure"); n++;
+    1473 0.05 8.61 50.77 0.19 54.51 12.61 11.16 0.10 21.07
+    1484 0 8.17 50.16 0.75 32.63 33.97 13.76 0.16 18.18
+    1442 0 8.09 50.41 0.52 45.42 21.33 12.31 0 20.45
+    1407 0 10.05 48.8 0.2 57.85 10.4 10.68 0 21.38
+    1289 0.01 8.26 49.53 0.09 31.05 35.79 15.22 0.21 16.14
+    1301 0.01 8.08 50.04 0.05 42.69 24.47 13.07 0.19 18.8
+    1179 0.01 8.35 50.66 0.02 48.89 17.76 12.98 0.12 19.74
+    1223 0.01 7.87 51.08 0.03 42.52 24.9 13.48 0.15 18.87
+    1243 0.01 8.56 50.9 0.03 48.75 17.86 13.26 0.12 19.53
+    1183 0.01 8.17 50.68 0.03 47.48 18.17 13.06 0.11 19.66
+    1230 0.01 8.19 50.1 0.08 28.42 38.09 17.21 0.18 15.91`).map(([T, al, fe, mg, TiO2, Al2O3, Cr2O3, FeOt, MnO, MgO]) => [T, L.prepare({ Ol: { SiO2: 41, Al2O3: al, FeOt: fe, MgO: mg }, Sp: { TiO2, Al2O3, Cr2O3, FeOt, MnO, MgO } })]);
+  for (const id of ["T_Wan2008", "T_Coogan2014"]) fit(id, R.slice(0, 6).map(([T, s]) => [T, L.EQ[id].fn(s, 15)]), 12, 32, "two-pyroxene temperatures of six spinel lherzolites, Witt-Eickschen & O'Neill (2005)");
+  for (const [id, m, r] of [["T_Li1995", 6, 76], ["T_Ballhaus1991", 119, 139]]) { assert.ok(R.every(([, s]) => !L.EQ[id].limit(s)), id); fit(id, R.map(([T, s]) => [T, L.EQ[id].fn(s, 15)]), m, r, "two-pyroxene temperatures of 16 spinel lherzolites, Witt-Eickschen & O'Neill (2005)"); }
+  const d = R.slice(0, 6).map(([T, s]) => L.EQ.T_Ballhaus1991.fn(s, 15) - T); assert.ok(Math.abs(d.reduce((a, b) => a + b) / 6 + 193) < 3, "Fe–Mg closure"); n++;
 }
 for (const [mgo, cao, ol, ref] of [[14.39, 8.82, 0.14, 3.9], [14.49, 7.7, 0.073, 6.4], [8.94, 8.97, 0.16, 3.0], [7.94, 9.2, 0.16, 3.8], [7.31, 8.85, 0.23, 2.7], [9.87, 11.62, 0.217, 2.0], [10.2, 8.73, 0.132, 3.5], [17.88, 7.84, 0.181, 1.6]])
   check(author, "H_Gavr2016", { Liq: { SiO2: 100 - mgo - cao, MgO: mgo, CaO: cao }, Ol: { SiO2: 41, FeOt: 9.8, MgO: 49, CaO: ol } }, { T_K: 1500, P_kbar: 5 }, ref, 0.1, "Gavrilenko et al. (2016), Table A3");
@@ -597,7 +629,7 @@ for (const [zr, p, ref] of [[112, 10, 750], [129, 10, 758], [59, 10, 718], [60, 
     direct("T_Pattison2003", { Opx: { cat: { Al: 2 * a, Mg: 1.23, Fe: 0.66 } }, Grt: { XCa_FMC: 0.11 / 2.8, XAlm: 1.55 / 3, XPrp: 1.14 / 3, cat: { Fe: 1.55, Mg: 1.14, Ca: 0.11, Mn: 0.2 } } }, P, t, 20, "Pattison et al. (2003), Tables 5 and 6");
   // experiments, as measured and after an artificial late exchange that lowers garnet Mg# by 0.04 (equal volumes): the correction must bring the temperature back
   for (const d of [0, 0.04]) fit("T_Pattison2003", X.map(({ P, T, s }) => { const f = 2 - s.Opx.cat.Al / 2, c = s.Grt.cat.Ca, n = 3 * (1 - c), g = s.Grt.cat.Mg / (s.Grt.cat.Mg + s.Grt.cat.Fe) - d, o = s.Opx.cat.Mg / (s.Opx.cat.Mg + s.Opx.cat.Fe) + d * n / f / 1.8;
-    return [T - K, L.EQ.T_Pattison2003.fn({ Opx: { cat: { Al: s.Opx.cat.Al, Mg: f * o, Fe: f * (1 - o) } }, Grt: { XCa_FMC: c, XAlm: 1 - g, XPrp: g, cat: { Ca: 3 * c, Mg: n * g, Fe: n * (1 - g) } } }, P) - K]; }), 36, 44, `Harley (1984), Table 2, up to 20 kbar${d ? ", after an artificial exchange of 0.04" : ""}`);
+    return [T - K, L.EQ.T_Pattison2003.fn({ Opx: { cat: { Al: s.Opx.cat.Al, Mg: f * o, Fe: f * (1 - o) } }, Grt: { XCa_FMC: c, XAlm: 1 - g, XPrp: g, cat: { Ca: 3 * c, Mg: n * g, Fe: n * (1 - g) } } }, P) - K]; }), 36, 44, d ? null : "Harley (1984), Table 2, up to 20 kbar");
   fit("P_HarleyGreen1982", X.map(({ P, T, s }) => [P, L.EQ.P_HarleyGreen1982.fn(s, T)]), 0.7, 1.2, "Harley (1984), Table 2, up to 20 kbar, calibration runs");
   fit("T_HarleyGreen1982", X.map(({ P, T, s }) => [T - K, L.EQ.T_HarleyGreen1982.fn(s, P) - K]), 20, 32, "Harley (1984), Table 2, up to 20 kbar, calibration runs");
 }
@@ -863,8 +895,9 @@ for (const l of fs.readFileSync(path.join(__dirname, "..", "validation", "CROSSC
   assert.ok(Math.abs(L.evaluate("fO2_Ballhaus1991", q, { T_K: T, P_kbar: 15 }) - (0.27 + 2505 / T - 400 * 1.5 / T - 6 * lg(x) - 3200 * (1 - x) ** 2 / T + 2 * lg(q.Sp.XFe2) + 4 * lg(q.Sp.XFe3) + 2630 * q.Sp.XAl ** 2 / T)) < 1e-9); n++;
 }
 
-// ---- the register: one entry per equation, strongest evidence first ----
+// ---- the register: one entry per equation, strongest evidence first; tests: the comparison with experiments or rocks, where the strongest evidence is another ----
 const reg = Object.fromEntries(L.EQUATIONS.map((e) => [e.id, author[e.id] ? { level: "author", source: [...author[e.id]] } : independent[e.id] ? { level: "independent", source: [...independent[e.id]] } : experiments[e.id] ? { level: "experiments", source: [...experiments[e.id]] } : { level: "printed", source: ["printed equation"] }]));
+for (const i in experiments) if (reg[i].level !== "experiments") reg[i].tests = [...experiments[i]];
 const count = Object.values(reg).reduce((m, r) => { m[r.level] = (m[r.level] || 0) + 1; return m; }, {});
 const file = path.join(__dirname, "..", "docs", "evidence.json"), text = JSON.stringify({ count, equations: reg }, null, 1) + "\n";
 if (process.argv.includes("--write")) fs.writeFileSync(file, text);

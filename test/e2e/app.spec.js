@@ -180,8 +180,8 @@ test("evidence: result badge opens the equation, filter and word search work", a
   await badge.click();
   await expect(page.locator("#catalogBody tr")).toHaveCount(1);
   await page.fill("#catalogSearch", "");
-  const { count } = require("../../docs/evidence.json");
-  for (const k of Object.keys(count)) { await page.selectOption("#catalogEvidence", k); await expect(page.locator("#catalogBody tr")).toHaveCount(count[k]); }
+  const { count, equations } = require("../../docs/evidence.json"), rows = (k) => Object.values(equations).filter((r) => r.level === k || (k === "experiments" && r.tests)).length; expect(rows("experiments")).toBeGreaterThan(count.experiments);
+  for (const k of Object.keys(count)) { await page.selectOption("#catalogEvidence", k); await expect(page.locator("#catalogBody tr")).toHaveCount(rows(k)); if (k === "experiments") await expect(page.locator("#catalogBody")).toContainText("Compared with experiments or rocks: "); }
   await page.selectOption("#catalogEvidence", "");
   await page.fill("#catalogSearch", "spear and ferry");
   await expect(page.locator("#catalogBody tr")).toHaveCount(3); // the equation itself and the two that were tested on its experiments
@@ -801,11 +801,11 @@ test("the app opens offline after the first visit", async ({ page, context, brow
 test("Advisor: every mineral with equations can be ticked, also those without an oxide analysis", async ({ page }) => {
   await page.goto("/"); await page.click("#advisor > summary"); const chip = (c) => page.locator(`#advChips [data-ph="${c}"]`), box = page.locator("#advSystems");
   await expect(page.locator("#advChips .chip")).toHaveCount(21); await page.$$eval('#advChips [aria-checked="true"]', (bs) => bs.forEach((b) => b.click()));
-  await chip("Sp").click(); await expect(box).toContainText("Chromite and spinel: no result yet. Add olivine."); await chip("Ol").click(); await expect(box).toContainText("4 thermometers · 1 oxybarometer"); await chip("Ol").click(); await chip("Sp").click();
+  await chip("Sp").click(); await expect(box).toContainText("Chromite and spinel: no result yet. Add olivine."); await chip("Ol").click(); await expect(box).toContainText("5 thermometers · 1 oxybarometer"); await chip("Ol").click(); await chip("Sp").click();
   await chip("Grt").click(); await chip("Pl").click(); await expect(box).toContainText("also needed in the rock, without an analysis: kyanite, sillimanite or andalusite; quartz"); await chip("Grt").click(); await chip("Pl").click();
   await chip("Rt").click(); await page.click("#advSystems .adv-system"); await expect(page.locator("#systemSelect")).toHaveValue("trace"); await expect(page.locator('#phaseInputs [aria-label$=" Zr_rt"]')).toBeFocused();
   await page.keyboard.type("500"); await page.click("#advSyncBtn"); await expect(chip("Rt")).toHaveAttribute("aria-checked", "true");
-  await page.click('[data-tab="tab-catalog"]'); await page.fill("#catalogSearch", "chromite"); await expect(page.locator("#catalogBody tr")).toHaveCount(5); expect(page.errors).toEqual([]);
+  await page.click('[data-tab="tab-catalog"]'); await page.fill("#catalogSearch", "chromite"); await expect(page.locator("#catalogBody tr")).toHaveCount(6); expect(page.errors).toEqual([]);
 });
 
 test("batch: trace elements are read from columns named by mineral, only with their unit", async ({ page }) => {

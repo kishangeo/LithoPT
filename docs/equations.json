@@ -1,5 +1,5 @@
 {
- "version": "4.14.0",
+ "version": "4.15.0",
  "systems": {
   "grt_bt": {
    "name": "Garnet–biotite (metapelite)",
@@ -2341,13 +2341,25 @@
    "code": "(s) => 1e4 / (0.575 + 0.884 * s.Sp.CrNo - 0.897 * ln(kdAl(s)))"
   },
   {
+   "id": "T_Li1995",
+   "name": "Li et al. (1995), olivine–spinel Fe–Mg",
+   "system": "ol_sp",
+   "kind": "T",
+   "src": "Published",
+   "see": "±60–140 °C",
+   "range": "Peridotites with Al-rich spinel, Cr/(Cr + Al + Fe3+) 0.05–0.45, and little Fe3+; experiments at 880–1450 °C, about 6–20 kbar; P-independent. ±60 °C is the fit to its 51 experiments, 140 °C the RMSE on 11 runs of Ballhaus et al. (1991), where it reads too high. Mean difference from two pyroxenes in 16 spinel lherzolites: 5 °C, RMSE 75 °C. Rocks that cooled slowly give the temperature at which Fe–Mg exchange stopped",
+   "doi": "10.1007/BF02840385",
+   "ref": null,
+   "code": "(s) => { const c = s.Sp.cat, x = s.Ol.Fo, y = c.Cr / (c.Cr + c.Al + c.Fe3), fe = s.Sp.XFe2; return (4299 * y + 1283) / pos(ln(x * fe / ((1 - x) * (1 - fe))) - 2 * s.Sp.XFe3 + 1.469 * y + 0.363); }"
+  },
+  {
    "id": "T_Ballhaus1991",
    "name": "Ballhaus et al. (1991), olivine–spinel (chromite) Fe–Mg",
    "system": "ol_sp",
    "kind": "T",
    "src": "Published",
-   "see": "±65 °C",
-   "range": "Peridotites, chromitites and primitive basalts; experiments at 1040–1300 °C, 3–27 kbar, spinel Cr# 0.25–0.95; Fe3+ from spinel stoichiometry. ±65 °C is the fit to these experiments. Rocks that cooled slowly give the temperature at which Fe–Mg exchange stopped",
+   "see": "±65–185 °C",
+   "range": "Peridotites, chromitites and primitive basalts; experiments at 1040–1300 °C, 3–27 kbar, spinel Cr# 0.25–0.95; Fe3+ from spinel stoichiometry. ±65 °C is the fit to these experiments, 184 °C the RMSE on 14 runs of three other studies, where it reads too low. Rocks that cooled slowly give the temperature at which Fe–Mg exchange stopped",
    "doi": "10.1007/BF00311183",
    "ref": null,
    "code": "(s, P) => { const c = s.Sp.cat, x = s.Ol.Fo, r3 = c.Cr + c.Al + c.Fe3, fe = s.Sp.XFe2; return (6530 + 28 * P + (7000 + 10.8 * P) * (2 * x - 1) - 1960 * (1 - 2 * fe) + 16150 * c.Cr / r3 + 25150 * (s.Sp.XFe3 + c.Ti)) / pos(R * ln(x * fe / ((1 - x) * (1 - fe))) + 4.705); }"
@@ -2598,7 +2610,7 @@
    "code": "Ol",
    "name": "Olivine",
    "note": "forsterite to fayalite",
-   "T": 22,
+   "T": 23,
    "P": 1,
    "other": 2
   },
@@ -2678,7 +2690,7 @@
    "code": "Sp",
    "name": "Chromite and spinel",
    "note": "Cr–Al spinel",
-   "T": 4,
+   "T": 5,
    "P": 0,
    "other": 1
   },

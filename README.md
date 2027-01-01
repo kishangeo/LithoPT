@@ -10,7 +10,7 @@ Browser-based thermobarometry with source-verified equations, calibration-domain
 
 LithoPT is an open-source thermobarometry program that runs entirely in the web browser. It takes oxide analyses (wt%) of coexisting phases and computes:
 
-- temperatures, pressures, melt water contents and oxygen fugacity from 191 published equations in 32 equilibrium systems: mineral–mineral exchange and net-transfer equilibria (garnet–biotite, garnet–pyroxene, garnet–pyroxene–plagioclase–quartz, garnet–hornblende–plagioclase–quartz, garnet–biotite–plagioclase–quartz, GASP, biotite–muscovite, chlorite–quartz, two-pyroxene, olivine–spinel (chromite), magnetite–ilmenite), mineral–melt and melt-only equations (clinopyroxene, orthopyroxene, olivine, amphibole, plagioclase, alkali feldspar), amphibole and amphibole–plagioclase thermobarometers, two-feldspar, Ti-in-mica, trace-element and Ni-in-garnet thermometers;
+- temperatures, pressures, melt water contents and oxygen fugacity from 192 published equations in 32 equilibrium systems: mineral–mineral exchange and net-transfer equilibria (garnet–biotite, garnet–pyroxene, garnet–pyroxene–plagioclase–quartz, garnet–hornblende–plagioclase–quartz, garnet–biotite–plagioclase–quartz, GASP, biotite–muscovite, chlorite–quartz, two-pyroxene, olivine–spinel (chromite), magnetite–ilmenite), mineral–melt and melt-only equations (clinopyroxene, orthopyroxene, olivine, amphibole, plagioclase, alkali feldspar), amphibole and amphibole–plagioclase thermobarometers, two-feldspar, Ti-in-mica, trace-element and Ni-in-garnet thermometers;
 - Fe–Mg equilibrium tests for mineral–melt pairs and a calibration-domain check that flags analyses unlike an equation's calibration data;
 - intersections of any compatible thermometer–barometer pair;
 - model-choice uncertainty from all compatible thermometer × barometer pairs;
@@ -53,6 +53,13 @@ The calibration-domain check (shrinkage Mahalanobis D² of an analysis from an e
 4. Open *P–T & Monte Carlo*, pick one thermometer and one barometer, and press *Solve P–T* for the intersection and its correlated uncertainty. *Run model ensemble* solves all compatible pairs.
 5. *Share* gives a link that reproduces the calculation exactly, and the list of papers to cite.
 6. *Interpretation report* (below the results in either tab) explains the result in words and downloads it as Markdown or prints it to PDF.
+
+### New in 4.15.0
+
+- **A second Fe–Mg thermometer for olivine with spinel, Li et al. ([1995](https://doi.org/10.1007/BF02840385)).** It was fitted to 51 experiments on natural peridotites at 880–1450 °C and is meant for Al-rich spinel, Cr/(Cr + Al + Fe³⁺) up to 0.45. In 16 spinel lherzolites it agrees with the two-pyroxene temperature on average (mean difference 5 °C, RMSE 75 °C), where Ballhaus et al. (1991) gives 118 °C less (RMSE 138 °C). Within its limits it now comes first.
+- **Larger stated error for Ballhaus et al. (1991).** On 14 experiments from three other studies it reads 165 °C too low on average (RMSE 184 °C), so the error is now given as ±65–185 °C. On the experiments of Ballhaus et al., the new equation reads 131 °C too high. The two experimental data sets disagree, and LithoPT says so.
+- **More careful wording about slow cooling.** When Fe–Mg temperatures are lower than the others, the report calls this a sign of exchange during cooling only if the difference is larger than the spread among the Fe–Mg equations themselves.
+- **More of the evidence is shown.** For 28 equations LithoPT had compared results with experiments or rocks but showed only that the equation reproduces its authors' numbers. *Equations & references* and the badge in the Calculator now give these comparisons too, with mean difference and RMSE.
 
 ### New in 4.14.0
 
@@ -354,7 +361,7 @@ Headers with other units (`P (GPa)`, `T_K`) are converted. Iron can be `FeOt`, `
 
 ## Citing
 
-> Tiwari, K. (2027). LithoPT: browser-based thermobarometry with calibration-domain diagnostics and model-choice uncertainty (Version v4.14.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24341232
+> Tiwari, K. (2027). LithoPT: browser-based thermobarometry with calibration-domain diagnostics and model-choice uncertainty (Version v4.15.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24341232
 
 Cite LithoPT **and** the original publication of every equation you use. The *Equations & references* tab lists each one with its DOI, and the Share dialog builds the citation list for your calculation.
 

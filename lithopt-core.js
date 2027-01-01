@@ -1,5 +1,5 @@
 /**
- * LithoPT core engine v4.14.0
+ * LithoPT core engine v4.15.0
  * Author: Kishan Tiwari <kishantiwari@iitkgp.ac.in>
  *
  * Pure, DOM-free calculation library: stoichiometry, mineral components, thermobarometric
@@ -19,7 +19,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const VERSION = "4.14.0";
+  const VERSION = "4.15.0";
   const R = 8.314462618; // J mol⁻¹ K⁻¹ (CODATA 2018)
   const ln = Math.log, log10 = Math.log10;
 
@@ -1434,9 +1434,16 @@
   add("T_Coogan2014", "ol_sp", "T", "Coogan et al. (2014) eq. 6, Al-in-olivine", "10.1016/j.chemgeo.2014.01.004", "±25 °C", "Spinel Cr# 0–0.69; needs precise Al2O3 in olivine; extrapolate Al to zero P if olivine is P-rich",
     (s) => 1e4 / (0.575 + 0.884 * s.Sp.CrNo - 0.897 * ln(kdAl(s))));
 
+  // First of the two Fe–Mg equations, so that it leads at equal scores: within its limits it agrees better with two pyroxenes (16 lherzolites: RMSE 75 against 138 °C) and with the runs of three other studies.
+  // Li et al. (1995), eqs 9 and 10. The factor of Fe3+ is 2 in the text and in eq. 9, but the temperatures of Table 1 were calculated with 4. The printed 2 is used: with 4 the 28 runs of Ballhaus et al. come out 306 °C too high on average, with 2, 106 °C
+  add("T_Li1995", "ol_sp", "T", "Li et al. (1995), olivine–spinel Fe–Mg", "10.1007/BF02840385", "±60–140 °C", "Peridotites with Al-rich spinel, Cr/(Cr + Al + Fe3+) 0.05–0.45, and little Fe3+; experiments at 880–1450 °C, about 6–20 kbar; P-independent. ±60 °C is the fit to its 51 experiments, 140 °C the RMSE on 11 runs of Ballhaus et al. (1991), where it reads too high. Mean difference from two pyroxenes in 16 spinel lherzolites: 5 °C, RMSE 75 °C. Rocks that cooled slowly give the temperature at which Fe–Mg exchange stopped",
+    (s) => { const c = s.Sp.cat, x = s.Ol.Fo, y = c.Cr / (c.Cr + c.Al + c.Fe3), fe = s.Sp.XFe2; return (4299 * y + 1283) / pos(ln(x * fe / ((1 - x) * (1 - fe))) - 2 * s.Sp.XFe3 + 1.469 * y + 0.363); });
+  last({ trange: [800, 1450], tnote: "its experiments (from 880 °C) and the peridotites the authors applied it to",
+    limit: (s) => outOf([["olivine Mg/(Mg + Fe)", s.Ol.Fo, 0.83, 0.98], ["spinel Cr/(Cr + Al + Fe3+)", s.Sp.cat.Cr / (s.Sp.cat.Cr + s.Sp.cat.Al + s.Sp.cat.Fe3), 0.05, 0.45], ["spinel Fe3+/(Fe3+ + Cr + Al)", s.Sp.XFe3, -Infinity, 0.07]]) });
+
   // Ballhaus et al. (1991): O'Neill & Wall (1987, eq. 20, which has the bracket as used here) with W(Mg–Fe) of olivine raised to 7000 J/mol, P in GPa. As printed, (1 − 2X_Fe) multiplies "6530 + 280P + 7000 + 108P"; in a regular solution it belongs only to
   // the olivine term, 7000 + 108P. Read this way the equation fits their 28 runs with an RMSE of 65 °C, as printed with 133 °C (test/evidence.test.js). X_Cr, X_Fe3+: per Cr + Al + Fe3+ (erratum, 1994); Ti per 4 O
-  add("T_Ballhaus1991", "ol_sp", "T", "Ballhaus et al. (1991), olivine–spinel (chromite) Fe–Mg", "10.1007/BF00311183", "±65 °C", "Peridotites, chromitites and primitive basalts; experiments at 1040–1300 °C, 3–27 kbar, spinel Cr# 0.25–0.95; Fe3+ from spinel stoichiometry. ±65 °C is the fit to these experiments. Rocks that cooled slowly give the temperature at which Fe–Mg exchange stopped",
+  add("T_Ballhaus1991", "ol_sp", "T", "Ballhaus et al. (1991), olivine–spinel (chromite) Fe–Mg", "10.1007/BF00311183", "±65–185 °C", "Peridotites, chromitites and primitive basalts; experiments at 1040–1300 °C, 3–27 kbar, spinel Cr# 0.25–0.95; Fe3+ from spinel stoichiometry. ±65 °C is the fit to these experiments, 184 °C the RMSE on 14 runs of three other studies, where it reads too low. Rocks that cooled slowly give the temperature at which Fe–Mg exchange stopped",
     (s, P) => { const c = s.Sp.cat, x = s.Ol.Fo, r3 = c.Cr + c.Al + c.Fe3, fe = s.Sp.XFe2; return (6530 + 28 * P + (7000 + 10.8 * P) * (2 * x - 1) - 1960 * (1 - 2 * fe) + 16150 * c.Cr / r3 + 25150 * (s.Sp.XFe3 + c.Ti)) / pos(R * ln(x * fe / ((1 - x) * (1 - fe))) + 4.705); });
   last({ trange: [800, 1300], tnote: "its experiments (from 1040 °C) and the peridotites the authors applied it to",
     limit: (s) => outOf([["olivine Mg/(Mg + Fe)", s.Ol.Fo, 0.76, 0.98], ["spinel Cr/(Cr + Al + Fe3+)", s.Sp.cat.Cr / (s.Sp.cat.Cr + s.Sp.cat.Al + s.Sp.cat.Fe3), 0.07, 0.92], ["spinel Fe3+/(Fe3+ + Cr + Al)", s.Sp.XFe3, -Infinity, 0.42]]) });

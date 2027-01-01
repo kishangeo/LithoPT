@@ -1,7 +1,7 @@
 {
  "count": {
   "experiments": 37,
-  "author": 96,
+  "author": 97,
   "independent": 41,
   "printed": 17
  },
@@ -28,6 +28,9 @@
    "level": "author",
    "source": [
     "Wu (2019), Table S1"
+   ],
+   "tests": [
+    "Ferry & Spear (1978), experiments at 2.07 kbar, part of the calibration data (n = 12, mean difference −4, RMSE 20 °C)"
    ]
   },
   "T_EllisGreen1979": {
@@ -35,36 +38,57 @@
    "source": [
     "Ravna (2000), Table 5",
     "Pickles et al. (2016), Table 5"
+   ],
+   "tests": [
+    "Beyer et al. (2015), independent eclogite experiments (n = 9, mean difference −6, RMSE 30 °C)"
    ]
   },
   "T_Powell1985": {
    "level": "author",
    "source": [
     "Powell (1985), Table 4"
+   ],
+   "tests": [
+    "Beyer et al. (2015), independent eclogite experiments (n = 9, mean difference 2, RMSE 30 °C)"
    ]
   },
   "T_Krogh1988": {
    "level": "author",
    "source": [
     "Krogh (1988), Table 1"
+   ],
+   "tests": [
+    "Beyer et al. (2015), independent eclogite experiments (n = 9, mean difference 98, RMSE 104 °C)"
    ]
   },
   "T_Ravna2000": {
    "level": "author",
    "source": [
     "Ravna (2000), Table 5"
+   ],
+   "tests": [
+    "Beyer et al. (2015), independent eclogite experiments (n = 9, mean difference 96, RMSE 112 °C)"
    ]
   },
   "T_Sudholz2022_GrtCpx": {
    "level": "author",
    "source": [
     "Sudholz et al. (2022), Supplementary file 1: temperatures the authors calculate for experiments of Green et al. (2014)"
+   ],
+   "tests": [
+    "Brey et al. (1990), experiments on natural lherzolites (n = 11, mean difference 2, RMSE 29 °C)",
+    "Beyer et al. (2015), independent eclogite experiments (n = 9, mean difference −31, RMSE 55 °C)"
    ]
   },
   "T_Ganguly1996": {
    "level": "author",
    "source": [
     "Ganguly et al. (1996), Fig. 10a"
+   ],
+   "tests": [
+    "Brey et al. (1990), experiments on natural lherzolites (n = 11, mean difference 78, RMSE 93 °C)",
+    "Beyer et al. (2015), independent eclogite experiments (n = 9, mean difference −143, RMSE 144 °C)",
+    "Shatskiy et al. (2023), independent eclogite experiments at 60 kbar (n = 10, mean difference −40, RMSE 97 °C)"
    ]
   },
   "T_Nakamura2009": {
@@ -79,12 +103,18 @@
    "level": "author",
    "source": [
     "Sudholz et al. (2022), Supplementary file 1: temperatures the authors calculate for experiments of Green et al. (2014)"
+   ],
+   "tests": [
+    "Brey et al. (1990), experiments on natural lherzolites (n = 11, mean difference 15, RMSE 58 °C)"
    ]
   },
   "T_Harley1984": {
    "level": "author",
    "source": [
     "Harley (1984), Table 2"
+   ],
+   "tests": [
+    "Green et al. (2014), independent peridotite experiments (Sudholz et al., 2022, Supplementary file 1) (n = 10, mean difference −20, RMSE 37 °C)"
    ]
   },
   "T_Nimis2010_GrtOpx": {
@@ -97,12 +127,19 @@
    "level": "author",
    "source": [
     "Pattison et al. (2003), Table 6"
+   ],
+   "tests": [
+    "Harley (1984), Table 2, up to 20 kbar (n = 21, mean difference 21, RMSE 29 °C)",
+    "Aranovich & Berman (1997), Table 2, reversed calibration runs (n = 18, mean difference −16, RMSE 28 °C)"
    ]
   },
   "T_Pattison2003": {
    "level": "author",
    "source": [
     "Pattison et al. (2003), Tables 5 and 6"
+   ],
+   "tests": [
+    "Harley (1984), Table 2, up to 20 kbar (n = 21, mean difference 35, RMSE 43 °C)"
    ]
   },
   "T_HarleyGreen1982": {
@@ -122,6 +159,9 @@
    "source": [
     "Taylor (1998), Tables 3 and 4",
     "Thermobar 1.0.73"
+   ],
+   "tests": [
+    "Green et al. (2014), independent peridotite experiments (Sudholz et al., 2022, Supplementary file 1) (n = 10, mean difference 0.7, RMSE 2.0 kbar)"
    ]
   },
   "P_Koziol1988_GASP": {
@@ -246,6 +286,9 @@
    "level": "independent",
    "source": [
     "Witt-Eickschen & O'Neill (2005), Table 2"
+   ],
+   "tests": [
+    "Brey et al. (1990), experiments on natural lherzolites (n = 11, mean difference 6, RMSE 22 °C)"
    ]
   },
   "T_Nimis2010_CaOpx": {
@@ -387,18 +430,27 @@
    "level": "author",
    "source": [
     "Crisp & Berry (2022, correction 2024), revised table ST3: calculated temperatures of 14 experiments"
+   ],
+   "tests": [
+    "Watson & Harrison (1983), calibration experiments 1–14 (n = 14, mean difference 21, RMSE 25 °C)"
    ]
   },
   "T_Boehnke2013_Zrc": {
    "level": "author",
    "source": [
     "Crisp & Berry (2022, correction 2024), revised table ST3: calculated temperatures of 14 experiments"
+   ],
+   "tests": [
+    "Boehnke et al. (2013), calibration experiments (n = 41, mean difference 3, RMSE 34 °C)"
    ]
   },
   "T_Crisp2022_Zrc": {
    "level": "author",
    "source": [
     "Crisp & Berry (2022, correction 2024), revised table ST3: calculated temperatures of 14 experiments"
+   ],
+   "tests": [
+    "Boehnke et al. (2013), 31 experiments up to 10 kbar, part of the calibration data (n = 31, mean difference −2, RMSE 47 °C)"
    ]
   },
   "T_Harrison1984_Ap": {
@@ -502,6 +554,9 @@
    "level": "author",
    "source": [
     "Putirka (2008), Table 7 (Toba)"
+   ],
+   "tests": [
+    "20 experiments of 20 studies (Wieser et al., 2023) (n = 20, mean difference 0.70, RMSE 1.14 wt% H₂O)"
    ]
   },
   "T_Put2008_eq24b": {
@@ -760,6 +815,9 @@
    "source": [
     "Putirka (2016), Table 4",
     "Thermobar 1.0.73"
+   ],
+   "tests": [
+    "Hollister et al. (1987), plutons of known pressure, not used for the calibration (n = 10, mean difference −1.0, RMSE 1.2 kbar)"
    ]
   },
   "P_Schmidt1992": {
@@ -767,6 +825,9 @@
    "source": [
     "Putirka (2016), Table 4",
     "Thermobar 1.0.73"
+   ],
+   "tests": [
+    "Hollister et al. (1987), plutons of known pressure, not used for the calibration (n = 10, mean difference 0.4, RMSE 0.8 kbar)"
    ]
   },
   "P_Anderson1995": {
@@ -901,6 +962,9 @@
    "level": "author",
    "source": [
     "Taylor (1998), Tables 3 and 4"
+   ],
+   "tests": [
+    "Green et al. (2014), independent peridotite experiments (Sudholz et al., 2022, Supplementary file 1) (n = 10, mean difference 39, RMSE 40 °C)"
    ]
   },
   "T_Liang2013": {
@@ -913,12 +977,18 @@
    "level": "author",
    "source": [
     "Sun & Liang (2015), Fig. 3b and d (elements read from the figure)"
+   ],
+   "tests": [
+    "Pickles et al. (2016), independent experiments (n = 12, mean difference 185, RMSE 257 °C)"
    ]
   },
   "P_SunLiang2015": {
    "level": "author",
    "source": [
     "Sun & Liang (2015), Fig. 3b and d (elements read from the figure)"
+   ],
+   "tests": [
+    "Pickles et al. (2016), independent experiments (n = 12, mean difference −2.4, RMSE 28.6 kbar)"
    ]
   },
   "T_Pickles2016": {
@@ -1010,24 +1080,38 @@
    "level": "independent",
    "source": [
     "Sudholz et al. (2021), supplement"
+   ],
+   "tests": [
+    "Green et al. (2014), independent peridotite experiments (Sudholz et al., 2022, Supplementary file 1) (n = 10, mean difference 42, RMSE 44 °C)"
    ]
   },
   "P_NickelGreen1985": {
    "level": "independent",
    "source": [
     "Taylor (1998), Tables 3 and 4"
+   ],
+   "tests": [
+    "Brey et al. (1990), experiments on natural lherzolites (n = 11, mean difference −0.5, RMSE 2.3 kbar)",
+    "Green et al. (2014), independent peridotite experiments (Sudholz et al., 2022, Supplementary file 1) (n = 10, mean difference 0.2, RMSE 4.0 kbar)"
    ]
   },
   "P_Taylor1998": {
    "level": "author",
    "source": [
     "Taylor (1998), Tables 3 and 4"
+   ],
+   "tests": [
+    "Brey et al. (1990), experiments on natural lherzolites (n = 11, mean difference −1.1, RMSE 3.0 kbar)",
+    "Green et al. (2014), independent peridotite experiments (Sudholz et al., 2022, Supplementary file 1) (n = 10, mean difference −0.5, RMSE 3.8 kbar)"
    ]
   },
   "H_Waters2015": {
    "level": "author",
    "source": [
     "Waters & Lange (2015), calibration run 41"
+   ],
+   "tests": [
+    "20 experiments of 20 studies (Wieser et al., 2023), not used in the calibration (n = 20, mean difference 0.11, RMSE 0.82 wt% H₂O)"
    ]
   },
   "H_Masotta2019": {
@@ -1040,18 +1124,36 @@
    "level": "independent",
    "source": [
     "Thermobar 1.0.73"
+   ],
+   "tests": [
+    "two-pyroxene temperatures of six spinel lherzolites, Witt-Eickschen & O'Neill (2005) (n = 6, mean difference −11, RMSE 31 °C)"
    ]
   },
   "T_Coogan2014": {
    "level": "independent",
    "source": [
     "Thermobar 1.0.73"
+   ],
+   "tests": [
+    "two-pyroxene temperatures of six spinel lherzolites, Witt-Eickschen & O'Neill (2005) (n = 6, mean difference −8, RMSE 30 °C)"
+   ]
+  },
+  "T_Li1995": {
+   "level": "author",
+   "source": [
+    "Li et al. (1995), Table 1"
+   ],
+   "tests": [
+    "experiments of Ballhaus et al. (1991) within its composition limits (n = 11, mean difference 131, RMSE 137 °C)",
+    "two-pyroxene temperatures of 16 spinel lherzolites, Witt-Eickschen & O'Neill (2005) (n = 16, mean difference 5, RMSE 75 °C)"
    ]
   },
   "T_Ballhaus1991": {
    "level": "experiments",
    "source": [
-    "Ballhaus et al. (1991), Table 4, the experiments the equation was adjusted to (n = 28, mean difference −11, RMSE 65 °C)"
+    "Ballhaus et al. (1991), Table 4, the experiments the equation was adjusted to (n = 28, mean difference −11, RMSE 65 °C)",
+    "experiments of Falloon & Green (1987), Takahashi and Lehmann (1983), tabulated by Li et al. (1995) (n = 14, mean difference −165, RMSE 184 °C)",
+    "two-pyroxene temperatures of 16 spinel lherzolites, Witt-Eickschen & O'Neill (2005) (n = 16, mean difference −118, RMSE 138 °C)"
    ]
   },
   "T_Wlotzka2005": {

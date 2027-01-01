@@ -859,12 +859,12 @@ near(L.evaluate("T_Montierth1995", L.prepare({ Liq: { SiO2: 51, TiO2: 2.2, Al2O3
 }
 { // olivine + chromite: the chondrite equation only for chondrites, Fe–Mg for other rocks, Al in olivine first when it was measured; no pressure, with the reason
   const Ol = { SiO2: 41.17, FeOt: 8.17, MgO: 50.65 }, Sp = { Al2O3: 6.85, Cr2O3: 61.89, FeOt: 17.19, MgO: 13.07 }, ids = (s) => L.recommendModels(s, { P_kbar: 25 }).thermometers.map((x) => x.id);
-  assert.deepEqual(ids({ Ol, Sp }), ["T_Ballhaus1991"]); assert.ok(Math.abs(L.evaluate("T_Ballhaus1991", L.prepare({ Ol, Sp }), { P_kbar: 25 }) - 273.15 - 1106) < 1);
+  assert.deepEqual(ids({ Ol, Sp }), ["T_Ballhaus1991", "T_Li1995"]); /* too Cr-rich for Li et al. */ assert.equal(ids({ Ol: { SiO2: 41.8, FeOt: 8.04, MgO: 51.2 }, Sp: { TiO2: 0.36, Al2O3: 29.71, Cr2O3: 37.58, FeOt: 14.16, MgO: 17.65 } })[0], "T_Li1995"); assert.ok(Math.abs(L.evaluate("T_Ballhaus1991", L.prepare({ Ol, Sp }), { P_kbar: 25 }) - 273.15 - 1106) < 1);
   assert.ok(/^T_(Wan2008|Coogan2014)$/.test(ids({ Ol: { ...Ol, Al2O3: 0.05 }, Sp: { Al2O3: 29.7, Cr2O3: 37.6, FeOt: 14.2, MgO: 17.7 } })[0]));
   assert.equal(ids({ Ol: { SiO2: 39.3, FeOt: 17.4, MnO: 0.45, MgO: 43 }, Sp: { TiO2: 2.19, Al2O3: 6.86, Cr2O3: 57, FeOt: 28.7, MnO: 0.81, MgO: 3.44 } })[0], "T_Wlotzka2005");
   assert.match(JSON.stringify(L.recommendModels({ Ol, Sp }).missing), /chromite hardly record pressure/); passed++;
   const md = require("../lithopt-report.js").build({ L, sample: { Ol: { SiO2: 41.8, Al2O3: 0.05, FeOt: 8.04, MnO: 0.12, MgO: 51.2 }, Sp: { TiO2: 0.36, Al2O3: 29.71, Cr2O3: 37.58, FeOt: 14.16, MnO: 0.17, MgO: 17.65 } }, system: "ol_sp", cond: { P_kbar: 15, T_C: 1235 } }).markdown;
-  assert.match(md, /Al in olivine with spinel/); assert.match(md, /exchange temperatures are 147 °C lower/); passed++;
+  assert.match(md, /Al in olivine with spinel/); assert.match(md, /exchange temperatures are 90 °C lower, but the exchange thermometers differ by up to 114 °C/); passed++;
 }
 { // Ti-in-quartz: by pressure, the equations that the runs of other studies support; Ti-in-zircon: T rises with P, and the equation with the opposite sign is never recommended
   const first = (t, P) => L.recommendModels({ Trace: { aTiO2: 1, aSiO2: 1, ...t } }, { P_kbar: P }).thermometers.map((x) => x.id);
@@ -880,7 +880,7 @@ near(L.evaluate("T_Montierth1995", L.prepare({ Liq: { SiO2: 51, TiO2: 2.2, Al2O3
   for (const e of L.EQUATIONS) for (const m of [...L.mineralsOf(e), ...(e.sat || [])]) assert.ok(L.MINERALS[m], `${e.id}: ${m}`);
   for (const m of M) { const u = L.unlocks(new Set([m])); assert.ok(u.open.length || (u.idle[0].mineral === m && u.idle[0].add.length), m); }
   const all = L.unlocks(new Set(M)); assert.equal(new Set(all.open.flatMap((g) => g.eqs)).size, L.EQUATIONS.length); assert.ok(all.open.every((g) => !g.absent.length) && !all.idle.length); passed++;
-  assert.deepEqual(names("Ol", "Sp"), ["ol_sp 5"]); assert.deepEqual(names("Ol", "Mt"), []); assert.deepEqual(names("Mt", "Ilm"), ["fe_ti 2"]); assert.deepEqual(names("Ap", "Liq"), ["liq_only 3"]);
+  assert.deepEqual(names("Ol", "Sp"), ["ol_sp 6"]); assert.deepEqual(names("Ol", "Mt"), []); assert.deepEqual(names("Mt", "Ilm"), ["fe_ti 2"]); assert.deepEqual(names("Ap", "Liq"), ["liq_only 3"]);
   assert.deepEqual(L.unlocks(new Set(["Grt", "Pl"])).open.find((g) => g.system === "gasp").absent, ["Als", "Qz"]); passed++;
   assert.deepEqual([...L.mineralsIn({ Sp: { FeOt: 80, TiO2: 10 }, Trace: { Zr_rt: 100, aTiO2: 1 }, Al2SiO5: "ky", MeltWith: "Zrc", Ol: {} })], ["Mt", "Rt", "Als", "Zrc"]);
   assert.deepEqual([...L.mineralsIn({ Sp: { Cr2O3: 55, Al2O3: 12, FeOt: 20, MgO: 12 }, Al2SiO5: "none" })], ["Sp"]); passed++;
