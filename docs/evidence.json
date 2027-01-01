@@ -1,7 +1,7 @@
 {
  "count": {
-  "experiments": 38,
-  "author": 94,
+  "experiments": 37,
+  "author": 96,
   "independent": 41,
   "printed": 17
  },
@@ -56,9 +56,9 @@
    ]
   },
   "T_Sudholz2022_GrtCpx": {
-   "level": "experiments",
+   "level": "author",
    "source": [
-    "Brey et al. (1990), experiments on natural lherzolites (n = 11, mean difference −15, RMSE 35 °C)"
+    "Sudholz et al. (2022), Supplementary file 1: temperatures the authors calculate for experiments of Green et al. (2014)"
    ]
   },
   "T_Ganguly1996": {
@@ -71,13 +71,14 @@
    "level": "experiments",
    "source": [
     "Brey et al. (1990), experiments on natural lherzolites (n = 11, mean difference 20, RMSE 41 °C)",
+    "Beyer et al. (2015), independent eclogite experiments (n = 9, mean difference 12, RMSE 31 °C)",
     "Shatskiy et al. (2023), independent eclogite experiments at 60 kbar (n = 10, mean difference 17, RMSE 94 °C)"
    ]
   },
   "T_Sudholz2022_GrtOpx": {
-   "level": "experiments",
+   "level": "author",
    "source": [
-    "Brey et al. (1990), experiments on natural lherzolites (n = 11, mean difference 8, RMSE 57 °C)"
+    "Sudholz et al. (2022), Supplementary file 1: temperatures the authors calculate for experiments of Green et al. (2014)"
    ]
   },
   "T_Harley1984": {
@@ -360,7 +361,8 @@
   "T_Huang2012_TiQz": {
    "level": "experiments",
    "source": [
-    "Huang & Audétat (2012), calibration experiments (n = 8, mean difference 0, RMSE 5 °C)"
+    "Huang & Audétat (2012), calibration experiments (n = 8, mean difference 0, RMSE 5 °C)",
+    "experiments of Thomas et al. (2010) at 10–20 kbar, outside the pressures LithoPT uses it for (n = 16, mean difference 56, RMSE 70 °C)"
    ]
   },
   "T_Beyssac2002_Raman": {
@@ -733,6 +735,12 @@
     "printed equation"
    ]
   },
+  "P_Mutch2016": {
+   "level": "author",
+   "source": [
+    "Mutch et al. (2016), Table 5 (calibration runs)"
+   ]
+  },
   "P_Hammarstrom1986_eq1": {
    "level": "independent",
    "source": [
@@ -765,12 +773,6 @@
    "level": "independent",
    "source": [
     "Thermobar 1.0.73"
-   ]
-  },
-  "P_Mutch2016": {
-   "level": "author",
-   "source": [
-    "Mutch et al. (2016), Table 5 (calibration runs)"
    ]
   },
   "P_Ridolfi2010": {
@@ -1000,7 +1002,8 @@
   "P_NimisTaylor2000": {
    "level": "experiments",
    "source": [
-    "Brey et al. (1990), experiments on natural lherzolites (n = 11, mean difference −0.8, RMSE 3.5 kbar)"
+    "Brey et al. (1990), experiments on natural lherzolites (n = 11, mean difference −0.8, RMSE 3.5 kbar)",
+    "Green et al. (2014), independent peridotite experiments (Sudholz et al., 2022, Supplementary file 1) (n = 10, mean difference −0.3, RMSE 2.1 kbar)"
    ]
   },
   "T_NimisTaylor2000": {
@@ -1043,6 +1046,12 @@
    "level": "independent",
    "source": [
     "Thermobar 1.0.73"
+   ]
+  },
+  "T_Ballhaus1991": {
+   "level": "experiments",
+   "source": [
+    "Ballhaus et al. (1991), Table 4, the experiments the equation was adjusted to (n = 28, mean difference −11, RMSE 65 °C)"
    ]
   },
   "T_Wlotzka2005": {

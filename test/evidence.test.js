@@ -109,6 +109,11 @@ for (const [P, xo, xg, ca, ref] of [[25, 0.608, 0.484, 0.068, 1491.3], [17.5, 0.
   const aad = runs.reduce((p, [P, al]) => p + Math.abs(L.EQ.P_Mutch2016.fn({ Amp: { c13: { Al: al } } }) - P), 0) / runs.length;
   assert.ok(aad < 0.6, "Mutch aad " + aad); author.P_Mutch2016 = new Set(["Mutch et al. (2016), Table 5 (calibration runs)"]); n++;
 }
+// ---- Hollister et al. (1987), Tables 1, 3 and 4 and text: P (kbar) of plutons from garnet-bearing assemblages in their wall rocks, total Al of hornblende ----
+{
+  const plutons = [[4.85, 1.61], [5.5, 1.74], [5, 1.79], [6, 1.8], [7, 2.17], [8, 2.25], [4.7, 1.96], [3.2, 1.54], [2.5, 1.25], [2.3, 1.33]], src = "Hollister et al. (1987), plutons of known pressure, not used for the calibration";
+  for (const [id, bias, rmse] of [["P_Schmidt1992", 0.6, 1], ["P_Johnson1989", 1.1, 1.4]]) fit(id, plutons.map(([P, Al]) => [P, L.EQ[id].fn({ Amp: { c23: { Al } } })]), bias, rmse, src);
+}
 // ---- Putirka (2016), Table 4 (Merapi amphibole) ----
 {
   const src = "Putirka (2016), Table 4", a = (...x) => check(author, ...x, src);
@@ -139,6 +144,7 @@ check(author, "P_Ridolfi2010", { Amp: { SiO2: 45.474, TiO2: 2.529, Al2O3: 9.07, 
 
 // ---- values calculated by the authors: Ballhaus et al. (1991), Gavrilenko et al. (2016), Hayden et al. (2008) ----
 { // Ballhaus et al. (1991), Table 4: T °C, P GPa, spinel Al Cr Fe3+ Fe2+ Mg, olivine X_Mg, their calculated ΔFMQ. Run 2923 is left out: its divalent cations sum to 0.969, not 1.
+  const dT = [];
   for (const [t, p, al, cr, f3, f2, mg, fo, ref] of table(`
     1200 0.5 1.449 0.557 0.002 0.370 0.663 0.795 -7.34
     1250 0.4 0.500 1.468 0.020 0.537 0.400 0.765 -4.08
@@ -170,8 +176,22 @@ check(author, "P_Ridolfi2010", { Amp: { SiO2: 45.474, TiO2: 2.529, Al2O3: 9.07, 
     1150 2.5 1.137 0.570 0.289 0.097 0.905 0.971 3.62`)) {
     const r3 = al + cr + f3, v = L.EQ.fO2_Ballhaus1991.fn({ Ol: { Fo: fo }, Sp: { XFe2: f2 / (f2 + mg), XFe3: f3 / r3, XAl: al / r3 } }, t + K, p * 10);
     assert.ok(Math.abs(v - ref) <= 0.08, `Ballhaus ${t} °C: ${v.toFixed(2)} against ${ref}`); n++;
+    dT.push([t, L.EQ.T_Ballhaus1991.fn({ Ol: { Fo: fo }, Sp: { XFe2: f2 / (f2 + mg), XFe3: f3 / r3, cat: { Cr: cr, Al: al, Fe3: f3, Ti: 0 } } }, p * 10) - K]);
   }
   author.fO2_Ballhaus1991 = new Set(["Ballhaus et al. (1991), Table 4"]);
+  fit("T_Ballhaus1991", dT, 12, 66, "Ballhaus et al. (1991), Table 4, the experiments the equation was adjusted to"); // with the bracket as printed: mean -87, RMSE 133 °C
+}
+{ // Six spinel lherzolites of Witt-Eickschen & O'Neill (2005, Tables 2 and 3) with at least 0.05 wt% Al2O3 in olivine, at 15 kbar: Al in olivine against their two-pyroxene temperature (Brey & Köhler, 1990).
+  // Columns: T (K) | olivine Al2O3 FeO MgO | spinel TiO2 Al2O3 Cr2O3 FeO MnO MgO. Fe–Mg exchange gives 190 °C less: it went on during cooling
+  const R = table(`
+    1508 0.05 8.04 51.20 0.36 29.71 37.58 14.16 0.17 17.65
+    1500 0.07 8.11 50.51 0.26 32.35 34.59 14.23 0.13 17.97
+    1513 0.05 7.78 50.79 0.15 30.43 37.27 13.78 0.18 17.34
+    1519 0.06 8.96 49.86 1.03 37.46 28.91 13.32 0.16 18.67
+    1508 0.06 8.24 50.26 0.26 35.55 31.22 12.83 0.11 18.37
+    1473 0.05 8.61 50.77 0.19 54.51 12.61 11.16 0.10 21.07`).map(([T, al, fe, mg, TiO2, Al2O3, Cr2O3, FeOt, MnO, MgO]) => [T, L.prepare({ Ol: { SiO2: 41, Al2O3: al, FeOt: fe, MgO: mg }, Sp: { TiO2, Al2O3, Cr2O3, FeOt, MnO, MgO } })]);
+  for (const id of ["T_Wan2008", "T_Coogan2014"]) fit(id, R.map(([T, s]) => [T, L.EQ[id].fn(s, 15)]), 12, 32, "two-pyroxene temperatures of six spinel lherzolites, Witt-Eickschen & O'Neill (2005)");
+  const d = R.map(([T, s]) => L.EQ.T_Ballhaus1991.fn(s, 15) - T); assert.ok(Math.abs(d.reduce((a, b) => a + b) / 6 + 193) < 3, "Fe–Mg closure"); n++;
 }
 for (const [mgo, cao, ol, ref] of [[14.39, 8.82, 0.14, 3.9], [14.49, 7.7, 0.073, 6.4], [8.94, 8.97, 0.16, 3.0], [7.94, 9.2, 0.16, 3.8], [7.31, 8.85, 0.23, 2.7], [9.87, 11.62, 0.217, 2.0], [10.2, 8.73, 0.132, 3.5], [17.88, 7.84, 0.181, 1.6]])
   check(author, "H_Gavr2016", { Liq: { SiO2: 100 - mgo - cao, MgO: mgo, CaO: cao }, Ol: { SiO2: 41, FeOt: 9.8, MgO: 49, CaO: ol } }, { T_K: 1500, P_kbar: 5 }, ref, 0.1, "Gavrilenko et al. (2016), Table A3");
@@ -184,6 +204,7 @@ for (const [zr, p, ref] of [[112, 10, 750], [129, 10, 758], [59, 10, 718], [60, 
   fit("T_Thomas2010_TiQz", table("800 5 380\n900 5 813\n725 5 274\n900 10 307\n800 15 38\n900 15 103\n700 15 18\n940 15 167\n875 15 96\n775 15 40\n750 15 28\n825 15 56\n900 20 63\n875 20 46\n940 20 100\n800 20 16\n775 20 21\n850 20 49\n825 20 24")
     .map(([t, p, x]) => [t, tr("T_Thomas2010_TiQz", { Ti_qz: x }, p)]), 1, 25, "Thomas et al. (2010), " + cal);
   fit("T_Huang2012_TiQz", table("700 1 118\n600 1 52\n800 2 188\n800 10 49\n700 2 78\n800 1 266\n850 1 366\n700 10 17").map(([t, p, x]) => [t, tr("T_Huang2012_TiQz", { Ti_qz: x }, p)]), 1, 7, "Huang & Audétat (2012), " + cal);
+  fit("T_Huang2012_TiQz", table("900 10 307\n800 15 38\n900 15 103\n700 15 18\n940 15 167\n875 15 96\n775 15 40\n750 15 28\n825 15 56\n900 20 63\n875 20 46\n940 20 100\n800 20 16\n775 20 21\n850 20 49\n825 20 24").map(([t, p, x]) => [t, tr("T_Huang2012_TiQz", { Ti_qz: x }, p)]), 60, 75, "experiments of Thomas et al. (2010) at 10–20 kbar, outside the pressures LithoPT uses it for");
   fit("T_Osborne2022_TiQz", table("800 5 380\n900 5 813\n725 5 274\n900 10 307\n800 15 38\n900 15 103\n700 15 18\n940 15 167\n875 15 96\n775 15 40\n750 15 28\n825 15 56\n900 20 63\n875 20 46\n940 20 100\n800 20 16\n775 20 21\n850 20 49\n825 20 24").map(([t, p, x]) => [t, tr("T_Osborne2022_TiQz", { Ti_qz: x }, p)]), 12, 25, "experiments of Thomas et al. (2010)");
   { // full papers: Table 1 of Osborne et al. (2022), 67 runs with rutile (their abstract and eq. 7 print the pressure term with the wrong sign), and Table 1 of Zhang et al. (2020)
     const osb = table("850 30 16\n900 30 33\n950 30 57\n1000 30 85\n1050 30 105\n700 25 8\n750 25 12\n800 25 22\n850 25 30\n900 25 45\n950 25 70\n1000 25 112\n700 20 11\n750 20 17\n800 20 30\n850 20 37\n900 20 62\n940 20 100\n700 15 21\n700 15 23\n700 15 18\n700 15 24\n750 15 28\n775 15 40\n800 15 38\n800 15 49\n800 15 49\n820 15 58\n825 15 56\n850 15 79\n875 15 96\n900 15 103\n900 15 114\n900 15 137\n940 15 167\n960 15 252\n700 12 33\n700 12 37\n800 12 72\n800 12 87\n800 12 90\n850 12 95\n900 12 184\n900 12 223\n925 12 209\n600 10 24\n625 10 25\n700 10 51\n700 10 53\n700 10 60\n720 10 89\n800 10 118\n850 10 255\n900 10 307\n900 10 330\n925 10 345\n925 10 411\n925 10 355\n650 8 61\n725 8 114\n800 8 208\n800 8 212\n850 8 317\n900 8 445\n725 5 274\n800 5 380\n900 5 813"), zha = table("800 .5 534 1\n800 1 391 1\n800 2 293 1\n800 3 242 1\n800 4 218 1\n700 .5 287 1\n700 1 208 1\n900 1 694 1\n900 4 347 1\n800 .5 428 .79\n800 1 282 .76\n800 2 269 1\n800 3 217 1\n800 4 175 .87\n700 .5 258 1\n700 2 142 1\n900 1 378 .52\n900 4 215 .66\n700 3 116 1\n700 3 113 1\n700 4 105 1\n700 4 97 1");
@@ -446,7 +467,7 @@ for (const [zr, p, ref] of [[112, 10, 750], [129, 10, 758], [59, 10, 718], [60, 
 { // Beyer et al. (2015), Table 3, runs in graphite and Au80Pd20 capsules: P (kbar), T (°C); garnet SiO2 Al2O3 FeO MgO CaO; Cpx SiO2 TiO2 Al2O3 FeO MgO CaO Na2O. Rows 1–9 are calibration runs.
   // Shatskiy et al. (2023), Minerals 13, 82 (CC BY), Table 3, bulk N2 at 60 kbar: runs not used by Beyer et al., within the limits of the barometer
   const run = ([P, T, gS, gA, gF, gM, gC, S, Ti, A, F, M, C, N]) => [P, L.evaluate("P_Beyer2015", L.prepare({ Grt: { SiO2: gS, Al2O3: gA, FeOt: gF, MgO: gM, CaO: gC }, Cpx: { SiO2: S, TiO2: Ti, Al2O3: A, FeOt: F, MgO: M, CaO: C, Na2O: N } }), { T_K: T + K })];
-  fit("P_Beyer2015", table(`
+  const own = table(`
     30 1430 40.0 22.3 11.3 12.8 11.0 49.0 .37 13 5.3 10.8 17.3 2.45
     40 1485 40.1 22.2 13.3 11.3 10.9 51.3 .32 13.7 5.5 9.1 14.6 3.9
     40 1460 39.9 21.8 14.2 10.7 10.8 51.8 .36 13.5 5.9 8.8 14.4 3.9
@@ -455,7 +476,10 @@ for (const [zr, p, ref] of [[112, 10, 750], [129, 10, 758], [59, 10, 718], [60, 
     60 1549 40.6 22.1 11.6 11.7 12.1 53.4 .19 13.8 4.4 8.7 12.8 5.4
     60 1518 40.5 21.5 13.4 10.4 11.8 53.7 .5 12.7 5.1 8.2 13.2 4.9
     60 1430 39.7 21.0 14.3 9.6 12.3 54.5 .35 12.9 5.0 8.2 12.9 5.2
-    70 1480 40.1 21.6 14.1 9.9 12.0 54.9 .30 12.8 5.0 8.2 12.8 5.0`).map(run), 1.6, 2.2, "Beyer et al. (2015), Table 3, calibration experiments");
+    70 1480 40.1 21.6 14.1 9.9 12.0 54.9 .30 12.8 5.0 8.2 12.8 5.0`);
+  fit("P_Beyer2015", own.map(run), 1.6, 2.2, "Beyer et al. (2015), Table 3, calibration experiments");
+  for (const [id, bias, rmse] of [["T_EllisGreen1979", 10, 35], ["T_Powell1985", 10, 35], ["T_Krogh1988", 102, 108], ["T_Ravna2000", 100, 116], ["T_Sudholz2022_GrtCpx", 35, 58], ["T_Ganguly1996", 147, 148], ["T_Nakamura2009", 15, 35]])
+    fit(id, own.map(([P, T, gS, gA, gF, gM, gC, S, Ti, A, F, M, C, N]) => [T, L.evaluate(id, L.prepare({ Grt: { SiO2: gS, Al2O3: gA, FeOt: gF, MgO: gM, CaO: gC }, Cpx: { SiO2: S, TiO2: Ti, Al2O3: A, FeOt: F, MgO: M, CaO: C, Na2O: N } }), { P_kbar: P }) - K]), bias, rmse, "Beyer et al. (2015), independent eclogite experiments");
   fit("P_Beyer2015", table(`
     60 900 38.9 19.2 12 4.33 24 54.6 0 5.08 4.42 13 18.5 4.26
     60 950 39.9 19.4 10.3 7.48 21.2 54.8 .05 4.82 3.89 13.8 18.9 3.43
@@ -485,6 +509,42 @@ for (const [zr, p, ref] of [[112, 10, 750], [129, 10, 758], [59, 10, 718], [60, 
   for (const [id, bias, rmse] of [["T_Pickles2016", 90, 133], ["T_SunLiang2015", 190, 260], ["P_SunLiang2015", 3, 29], ["P_Beyer2015", 2, 9]])
     fit(id, X.map(({ P, T, s }) => { const v = L.evaluate(id, L.prepare(s), { P_kbar: P, T_K: T + K }); return L.EQ[id].kind === "T" ? [T, v - K] : [P, v]; }).filter((q) => Number.isFinite(q[1])), bias, rmse, src);
   for (const { P, eg, f3, s } of X) if (eg) check(independent, "T_EllisGreen1979", { ...s, feMode: { Cpx: { mode: "fixed", ratio: f3 / L.prepare(s).Cpx.cat.Fe } } }, { P_kbar: P }, eg, 15, "Pickles et al. (2016), Table 5");
+}
+{ // Sudholz et al. (2022), Supplementary file 1 (CC BY), sheet "Green et al. (2014)": P; cations of garnet (Ca Fe Mg per 12 O), Cpx (Fe Mg Na Cr Ti) and Opx (Fe Mg per 6 O); the authors' T of Grt–Cpx and Grt–Opx. The coefficients printed in the paper are
+  // cut off and give up to 35 °C less; with the full ones all 88 temperatures of the sheet are met within 0.1 °C
+  const src = "Sudholz et al. (2022), Supplementary file 1: temperatures the authors calculate for experiments of Green et al. (2014)";
+  for (const [P, Ca, Fe, Mg, cF, cM, Na, Cr, Ti, oF, oM, tc, to] of table(`
+    20 .48319 .47764 2.1909 .05243 .97081 .03138 .0078746 .0068909 .11882 1.7746 788.5 733.2
+    28 .64404 .38338 2.0271 .055219 1.0543 .027238 .016661 .0057375 .062494 1.7809 857.4 576.3
+    25 .44068 .49583 2.0978 .092821 .92426 .078254 .017321 .009821 .18062 1.7564 1033.7 986.3
+    40 .37909 .39855 2.2525 .10085 .99785 .10481 .021056 .0047188 .15967 1.7432 1266.8 1239.5
+    30 .44816 .48208 2.1126 .10547 .92983 .10988 .028711 .010099 .16573 1.7526 1144.1 979.1
+    40 .41965 .40539 2.2021 .090005 1.0035 .07132 .019326 .004642 .15683 1.7597 1165.7 1189.0
+    60 .34274 .45548 2.2847 .14176 1.1196 .096905 .012302 .0065525 .16755 1.7114 1497.8 1327.5
+    60 .37463 .41557 2.2619 .088447 1.0321 .070351 .018594 0 .14688 1.7817 1245.6 1237.3`)) {
+    const Grt = { XCa_FMC: Ca / (Ca + Fe + Mg), cat: { Ca, Fe, Mg } };
+    direct("T_Sudholz2022_GrtCpx", { Grt, Cpx: { cat: { Fe: cF, Mg: cM, Na, Cr, Ti } } }, P, tc, 0.2, src);
+    direct("T_Sudholz2022_GrtOpx", { Grt, Opx: { cat: { Fe: oF, Mg: oM } } }, P, to, 0.2, src);
+  }
+}
+{ // The same sheet: ten runs of Green et al. (2014) with all three minerals, P T, oxides of garnet (SiO2 TiO2 Al2O3 Cr2O3 FeO MgO CaO), orthopyroxene and clinopyroxene (the same and Na2O) recalculated from the cations
+  const o = ["SiO2", "TiO2", "Al2O3", "Cr2O3", "FeOt", "MgO", "CaO", "Na2O"], an = (v) => Object.fromEntries(v.map((x, i) => [o[i], x])), X = table(`
+    25 1000 42.06 0.21 21.93 2.29 7.39 19.95 6.17 56.73 0 2.4 0.55 5.47 34.09 0.75 0 53.38 0.25 3.41 1.08 2.73 17.31 20.73 1.11
+    25 1025 42.17 0.29 22.07 1.79 7.9 19.62 6.17 56.35 0.17 2.28 0.52 6.01 33.93 0.74 0 53.59 0.38 3.26 0.98 2.87 17.29 20.71 0.9
+    25 1050 42.23 0.3 22.31 1.47 7.81 20.33 5.37 55.75 0 3.1 0.37 5.86 33.69 0.96 0.28 53.7 0.41 4.65 0.93 2.94 17.22 18.32 1.82
+    25 1050 42.2 0.22 22.59 1.42 7.79 19.84 5.93 56.15 0.17 2.78 0.46 5.88 33.71 0.85 0 53.25 0.3 3.78 0.95 2.94 17.59 20.35 0.82
+    30 1000 42.78 0.69 22.7 0.9 5.27 21.73 5.94 57.43 0.21 1.78 0.36 3.65 35.63 0.67 0.27 54.48 0.48 4.03 1 2.08 16.96 19.06 1.91
+    40 1100 42.39 0.34 22.08 1.57 7.44 20.69 5.49 57.46 0 1.26 0.35 5.67 34.41 0.85 0 54.87 0.23 2.14 0.74 2.91 18.14 19.97 1.02
+    40 1150 42.36 0.3 22.78 1.26 6.75 21.03 5.52 57.38 0 1.4 0.28 5.5 34.39 1.06 0 54.8 0.12 1.85 0.56 3.02 19.17 19.8 0.69
+    40 1150 42.47 0.29 21.99 2.11 6.59 20.85 5.69 57.43 0 1.48 0.3 5.1 34.69 1 0 54.78 0.23 2.2 0.71 2.95 18.63 19.58 0.91
+    40 1175 42.28 0.28 22.32 2.01 6.74 21.36 5 57.36 0 1.67 0.25 5.56 34.05 1.11 0 54.92 0.17 3.04 0.74 3.36 18.66 17.6 1.51
+    60 1350 42.59 0.49 20.87 1.84 7.89 21.11 5.21 57.17 0 1.31 0.25 6.09 33.4 1.56 0.22 55.4 0 1.85 0.56 4.54 20.35 16.21 1.1`).map((r) => ({ P: r[0], T: r[1], s: { Grt: an(r.slice(2, 9)), Opx: an(r.slice(9, 17)), Cpx: an(r.slice(17)) } }));
+  const src = "Green et al. (2014), independent peridotite experiments (Sudholz et al., 2022, Supplementary file 1)";
+  for (const [id, bias, rmse] of [["T_Harley1984", 40, 60], ["T_NimisTaylor2000", 60, 65], ["T_Taylor1998", 60, 65], ["P_Brey1990", 2, 4], ["P_Taylor1998", 3, 6], ["P_NickelGreen1985", 3, 6], ["P_NimisTaylor2000", 2, 4]])
+    fit(id, X.map(({ P, T, s }) => { const v = L.evaluate(id, L.prepare(s), { P_kbar: P, T_K: T + K }); return L.EQ[id].kind === "T" ? [T, v - K] : [P, v]; }), bias, rmse, src);
+  // garnet + orthopyroxene only: the automatic pair
+  const d = X.map(({ P, T, s: { Grt, Opx } }) => { const q = L.recommendModels({ Grt, Opx }, { Pmin: 0, Pmax: 100, topOnly: true }).pairs[0]; assert.match(q.T, /Harley1984/); return [q.T_C - T, q.P_kbar - P]; }), rms = (i) => Math.sqrt(d.reduce((a, x) => a + x[i] ** 2, 0) / d.length);
+  assert.ok(rms(0) < 80 && rms(1) < 7, `Grt + Opx pair: ${rms(0)}, ${rms(1)}`); n++;
 }
 { // Shatskiy et al. (2023), Minerals 13, 82 (CC BY), Table 3: P (kbar), T (°C); garnet SiO2 TiO2 Al2O3 FeO MnO MgO CaO; Cpx the same and Na2O. Ten runs, published after Nakamura (2009)
   const ox = ["SiO2", "TiO2", "Al2O3", "FeOt", "MnO", "MgO", "CaO", "Na2O"], an = (v) => Object.fromEntries(v.map((x, i) => [ox[i], x]));

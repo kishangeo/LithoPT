@@ -52,6 +52,10 @@
 "text": "Condition that positive and negative charges in a mineral formula are equal; used to estimate Fe³⁺."
 },
 {
+"term": "Chromite",
+"text": "Cr-rich spinel, ideally FeCr₂O₄; entered under Spinel. Natural chromite also holds Mg, Al and Fe³⁺."
+},
+{
 "term": "Correlation coefficient (ρ)",
 "text": "cov(T, P)/(σ_T σ_P); ±1 perfect correlation, 0 none."
 },
@@ -77,7 +81,7 @@
 },
 {
 "term": "Ensemble (model ensemble)",
-"text": "Set of solutions from all compatible thermometer–barometer pairs; its spread measures model-choice uncertainty."
+"text": "Set of solutions from all compatible thermometer–barometer pairs, weighted by the errors of the equations; its spread measures model-choice uncertainty."
 },
 {
 "term": "Equilibrium constant (K)",

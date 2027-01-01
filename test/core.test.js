@@ -166,7 +166,7 @@ const pelite = {
     const isP = e.kind === "P", w = L.limitWarning(e.id, s, isP ? v : P, isP ? t + 273.15 : v), st = L.limitStatus(e.id, s, v, P, t + 273.15);
     if (w) assert.ok(st && !st.ok && st.why === w, `${e.id}: warning without matching status`); else if (e.limit) assert.ok(st, `${e.id}: limit checked but no status`);
   }
-  assert.equal(L.limitStatus("P_Mutch2016", s, 5, NaN, 1223).text, "T outside calibration"); assert.equal(L.limitStatus("P_Medard2022", s, 5, NaN, 950 + 273.15).ok, true); assert.equal(L.limitStatus("P_Ridolfi2012_1a", s, 5, NaN, NaN).text, "inside limits"); passed += 3;
+  assert.equal(L.limitStatus("P_Mutch2016", s, 5, NaN, 1223).text, "T outside calibration"); assert.equal(L.limitStatus("P_Medard2022", s, 5, NaN, 950 + 273.15).ok, true); assert.equal(L.limitStatus("P_Ridolfi2012_1a", s, 5, NaN, NaN).text, "P inside calibration"); passed += 3;
 }
 
 // ---- two pyroxenes: Mg# limit of Putirka (2008) eqs 37–39, pressure range of Brey & Köhler (1990) ----
@@ -366,9 +366,12 @@ near(L.evaluate("T_Montierth1995", L.prepare({ Liq: { SiO2: 51, TiO2: 2.2, Al2O3
 {
   const ids = new Set();
   // RMSE from the mean and SD of Sudholz et al. (2022): eclogites for grt-cpx, peridotites for Harley (1984)
-  for (const [id, m, sd] of [["T_EllisGreen1979", 18.59, 97.44], ["T_Powell1985", 13.74, 100.54], ["T_Krogh1988", 41.81, 113.21], ["T_Ravna2000", 40.12, 131.8], ["T_Harley1984", 32.96, 87.3]]) assert.strictEqual(L.seeOf(L.EQ[id]).abs, Math.round(Math.hypot(m, sd)), id);
+  for (const [id, m, sd] of [["T_EllisGreen1979", 18.59, 97.44], ["T_Powell1985", 13.74, 100.54], ["T_Krogh1988", 41.81, 113.21], ["T_Ravna2000", 40.12, 131.8], ["T_Harley1984", 32.96, 87.3], ["T_Nimis2010_GrtOpx", 7.37, 104.71]]) assert.strictEqual(L.seeOf(L.EQ[id]).abs, Math.round(Math.hypot(m, sd)), id);
   // Sudholz et al. (2022): calibration limits
   { const g = (Ca, Mg, Fe) => ({ XCa_FMC: Ca / (Ca + Mg + Fe), cat: { Ca, Mg, Fe } }), w = (Grt) => L.limitWarning("T_Sudholz2022_GrtCpx", { Grt, Cpx: { cat: { Fe: 0.1, Mg: 0.5 } } });
+    // run V772-3 of Beyer et al. (2015), 1200 °C, 40 kbar: clinopyroxene Ca + Na 0.47
+    { const s = L.prepare({ Grt: { SiO2: 38.8, Al2O3: 21.3, FeOt: 30.2, MgO: 6, CaO: 4.2 }, Cpx: { SiO2: 51.9, Al2O3: 4.5, FeOt: 24.3, MgO: 9.6, CaO: 7.3, Na2O: 2.3 } });
+      for (const id of ["T_EllisGreen1979", "T_Nakamura2009", "P_Beyer2015"]) assert.match(L.limitWarning(id, s), /Ca \+ Na 0\.47/); assert.ok(!/Ca \+ Na/.test(L.limitWarning("T_Pickles2016", s))); }
     assert.strictEqual(w(g(0.6, 1.3, 1.1)), null); assert.ok(/X\(Ca\) 0\.50/.test(w(g(1.5, 0.8, 0.7)))); assert.ok(/X\(Mg\)/.test(w(g(0.6, 0.5, 1.9)))); }
   for (const e of L.EQUATIONS) { assert.ok(!ids.has(e.id), "duplicate " + e.id); ids.add(e.id); assert.ok(L.SYSTEMS[e.system], e.id + " system"); assert.ok(L.seeOf(e) || e.see === "not stated", e.id + " SEE: " + e.see); }
   passed++;
@@ -412,6 +415,13 @@ near(L.evaluate("T_Montierth1995", L.prepare({ Liq: { SiO2: 51, TiO2: 2.2, Al2O3
   const a1 = Math.atan2(1 / g.scaleP, g.dTdP / g.scaleT), a2 = Math.atan2(g.dPdT / g.scaleP, 1 / g.scaleT);
   close(g.angle, Math.abs(a1 - a2) * 180 / Math.PI, 1e-9, "intersection angle");
   assert.strictEqual(g.condition, "well-conditioned"); passed++;
+  // error of the solved pair: the same as the spread of a Monte Carlo run with perfect analyses, for a good crossing and for a poor one (garnet–orthopyroxene, where it is twice the error of the equations)
+  const lherz = { Grt: { SiO2: 42, Al2O3: 21, Cr2O3: 2, FeOt: 8, MgO: 21, CaO: 5, MnO: 0.3 }, Opx: { SiO2: 55.5, Al2O3: 2.5, Cr2O3: 0.5, FeOt: 6, MgO: 33, CaO: 1.5, Na2O: 0.15 } };
+  for (const [t, p, smp, grows] of [["T_FerrySpear1978", "P_Koziol1988_GASP", pelite, false], ["T_Nimis2010_GrtOpx", "P_Taylor1998", lherz, true]]) {
+    const o = { ...opt, Pmin: -40, Pmax: 150 }, d = L.solvePT(t, p, L.prepare(smp), o), h = L.intersectionGeometry(t, p, L.prepare(smp), d, o), mc = L.monteCarloPT(t, p, smp, { ...o, N: 1500, rel: 0, floor: 0, calibration: true });
+    assert.ok(Math.abs(Math.log(h.sdT / mc.T_C.sd)) < 0.2 && Math.abs(Math.log(h.sdP / mc.P_kbar.sd)) < 0.2, `${t}: ${h.sdT} ${h.sdP} against ${mc.T_C.sd} ${mc.P_kbar.sd}`); assert.strictEqual(h.grows, grows, t); passed += 2;
+  }
+  assert.strictEqual(L.pairErrorText({ sdT: 99.4, sdP: 3.12 }), "±99 °C and ±3.1 kbar"); assert.strictEqual(L.pairErrorText({ sdT: NaN, sdP: 3 }), ""); passed += 2;
 
   // zero perturbation: no spread, so the correlation is undefined rather than a division by zero
   { // anorthite activity, Fuhrman & Lindsley (1988): eq. 13 must be the partial molar quantity of the free energy in their eq. 6 (with W_H of An–Or as in lithopt-core.js)
@@ -503,6 +513,26 @@ near(L.evaluate("T_Montierth1995", L.prepare({ Liq: { SiO2: 51, TiO2: 2.2, Al2O3
       const b = L.recommendModels({ ...G, Bt: { SiO2: 37, TiO2: 4.28, Al2O3: 14.79, FeOt: 12.5, MnO: 0.16, MgO: 16.01, Na2O: 0.07, K2O: 10.19 } }, { P_kbar: 7, T_K: 1080, Pmin: 0, Pmax: 70 }); // biotite must not bring back the reset Fe–Mg temperature
       assert.strictEqual(b.pairs[0].T, "T_AranovichBerman1997"); assert.ok(/slow cooling/.test(b.thermometers.find((x) => x.id === "T_Holdaway2000").why.join(" ")));
       for (const id of ["P_Brey1990", "P_Taylor1998", "P_NickelGreen1985", "T_Nimis2010_GrtOpx"]) assert.ok(/mantle rocks/.test(L.limitWarning(id, s))); }
+    { // Peridotite runs of Green et al. (2014) with less than 0.5 wt% Cr2O3 in clinopyroxene: 60 kbar, 1350 °C and 24 kbar, 1100 °C
+      const X = [[60, 1350, { SiO2: 56.73, TiO2: 0.2, Al2O3: 1.46, Cr2O3: 0.24, FeOt: 5.79, MgO: 33.19, CaO: 1.96, Na2O: 0.43 }, { SiO2: 55.22, TiO2: 0.24, Al2O3: 2.42, Cr2O3: 0.44, FeOt: 4.74, MgO: 21.01, CaO: 14.54, Na2O: 1.4 }],
+        [24, 1100, { SiO2: 56.89, TiO2: 0.22, Al2O3: 3.04, Cr2O3: 0.28, FeOt: 3.73, MgO: 34.87, CaO: 0.97 }, { SiO2: 54.1, TiO2: 0.51, Al2O3: 6.32, Cr2O3: 0.48, FeOt: 2.05, MgO: 16.87, CaO: 17.48, Na2O: 2.19 }]], o = { Pmin: 0, Pmax: 100 };
+      for (const [P, T, Opx, Cpx] of X) { const q = L.recommendModels({ Opx, Cpx }, o).pairs[0], s = L.prepare({ Opx, Cpx }); assert.strictEqual(q.P, "P_NimisTaylor2000"); assert.ok(Math.abs(q.T_C - T) < 40 && Math.abs(q.P_kbar - P) < 7, `${q.T_C}, ${q.P_kbar}`); assert.match(L.limitWarning("P_Put2008_eq39", s), /peridotite/); }
+      // without garnet the Cr-in-clinopyroxene pressure is only an upper limit
+      { const [, , Opx, Cpx] = X[0], w = (x) => /only an upper limit/.test(L.limitWarning("P_NimisTaylor2000", L.prepare(x)) || ""); assert.ok(w({ Opx, Cpx })); assert.ok(w({ Cpx })); assert.ok(!w({ Opx, Cpx, Grt: { SiO2: 42.6, Al2O3: 20.9, Cr2O3: 1.8, FeOt: 7.9, MgO: 21.1, CaO: 5.2 } })); }
+      // no Cr2O3 analysis: no barometer is left, and the reason is given; with garnet there is one
+      { const [, , Opx, Cpx] = X[0], c = { ...Cpx, Cr2O3: undefined }, r = L.recommendModels({ Opx, Cpx: c }, o); assert.strictEqual(r.pairs.length, 0); assert.ok(r.thermometers.length > 3); assert.match(r.missing, /^no barometer can be recommended.*Nimis & Taylor \(2000\) Cr-in-Cpx: clinopyroxene Cr₂O₃ not entered/); assert.match(r.missing, /eq\. 39.*peridotite.*not entered/);
+        assert.strictEqual(L.recommendModels({ Opx, Cpx }, o).missing, null); assert.strictEqual(L.recommendModels({ Opx: { SiO2: 55, Al2O3: 3, FeOt: 8, MgO: 31, CaO: 1 }, Ol: { SiO2: 40, FeOt: 11, MgO: 48 } }, o).missing.slice(0, 2), "no"); }
+      // Cr-diopside alone (run P-8 of the same study, 40 kbar, 1150 °C): no equation for magmas; with little Na, little Cr, a melt or plagioclase they stay
+      { const Cpx = { SiO2: 54.78, TiO2: 0.23, Al2O3: 2.2, Cr2O3: 0.71, FeOt: 2.95, MgO: 18.63, CaO: 19.58, Na2O: 0.91 }, r = L.recommendModels({ Cpx }, o), q = r.pairs[0]; assert.strictEqual(q.P, "P_NimisTaylor2000"); assert.ok(Math.abs(q.P_kbar - 40) < 2 && Math.abs(q.T_C - 1150) < 50); assert.strictEqual(r.disagree, null);
+        const m = (x) => /Cr-diopside like/.test(L.limitWarning("P_Put2008_eq32a", L.prepare(x)) || ""); assert.ok(m({ Cpx })); for (const y of [{ Na2O: 0.3 }, { Cr2O3: 0.2 }, { FeOt: 9 }]) assert.ok(!m({ Cpx: { ...Cpx, ...y } })); assert.ok(!m({ Cpx, Pl: { SiO2: 50, Al2O3: 31, CaO: 14, Na2O: 3.5 } })); assert.ok(!m({ Cpx, Liq: { SiO2: 49, Al2O3: 15, FeOt: 9, MgO: 9, CaO: 11, Na2O: 2.5, K2O: 0.3 } })); }
+      // the best pairs differ by more than 1.5 times their combined error
+      { const Amp = { SiO2: 42.2, TiO2: 0.3, Al2O3: 17.61, FeOt: 17.37, MnO: 0.29, MgO: 7.01, CaO: 11.05, Na2O: 1.25, K2O: 0.29 }, Pl = { SiO2: 53.05, Al2O3: 29.95, CaO: 12.33, Na2O: 4.55, K2O: 0.05 }, r = L.recommendModels({ Amp, Pl }, o), [a, b] = r.pairs; assert.ok(Math.abs(a.T_C - b.T_C) > 1.5 * Math.hypot(a.sdT, b.sdT)); assert.match(r.disagree, /^the best pairs do not agree: 645 °C.*but 837 °C/); assert.strictEqual(L.recommendModels({ Amp, Pl }, { ...o, topOnly: true }).disagree, r.disagree); }
+      // the same pyroxenes with a melt may be boninitic: then the magma equations stay
+      assert.ok(!/peridotite/.test(L.limitWarning("P_Put2008_eq39", L.prepare({ Opx: X[0][2], Cpx: X[0][3], Liq: { SiO2: 55, Al2O3: 12, FeOt: 8, MgO: 12, CaO: 9, Na2O: 1.5, K2O: 0.5 } })) || ""));
+      // Al in orthopyroxene: the older barometers only up to 0.25 wt% TiO2
+      const w = (TiO2) => L.limitWarning("P_Brey1990", L.prepare({ Opx: { ...X[0][2], TiO2 }, Grt: { SiO2: 42.6, TiO2: 0.5, Al2O3: 20.9, Cr2O3: 1.8, FeOt: 7.9, MgO: 21.1, CaO: 5.2 } })); assert.match(w(0.3), /use Taylor \(1998\)/); assert.ok(!/Taylor/.test(w(0.2) || ""));
+      // Cr-diopside with Mg-rich garnet is peridotite: no eclogite barometer
+      const g = { SiO2: 42.6, Al2O3: 20.9, Cr2O3: 1.8, FeOt: 7.9, MgO: 21.1, CaO: 5.2 }, b = (Cpx, Grt) => /garnet peridotite/.test(L.limitWarning("P_Beyer2015", L.prepare({ Cpx, Grt })) || ""); assert.ok(b(X[0][3], g)); assert.ok(!b({ ...X[0][3], Cr2O3: 0.1 }, g)); assert.ok(!b(X[0][3], { ...g, FeOt: 16, MgO: 14 })); }
     { // Metapelite: with biotite the barometer that needs no Al2SiO5 mineral comes first; without biotite GASP stays, with its condition
       const M = { Grt: { SiO2: 37.5, Al2O3: 21.2, FeOt: 33, MnO: 1.5, MgO: 4, CaO: 2.5 }, Bt: { SiO2: 35.5, TiO2: 2.2, Al2O3: 19, FeOt: 19, MgO: 10, K2O: 9.2, Na2O: 0.2 }, Pl: { SiO2: 61, Al2O3: 24.3, CaO: 5.8, Na2O: 8.2, K2O: 0.1 } };
       const q = L.recommendModels(M, { P_kbar: 7, T_K: 930, Pmin: 0, Pmax: 70 }), g = q.barometers.find((x) => x.id === "P_Koziol1988_GASP"); assert.ok(/^P_Wu2004/.test(q.pairs[0].P), q.pairs[0].P); assert.ok(/upper limit/.test(g.why.join(" "))); }
@@ -745,5 +775,114 @@ near(L.evaluate("T_Montierth1995", L.prepare({ Liq: { SiO2: 51, TiO2: 2.2, Al2O3
     const all = L.recommendModels(smp, o), top = L.recommendModels(smp, { ...o, topOnly: true });
     assert.ok(all.pairs.length > top.pairs.length); assert.deepStrictEqual(top.pairs[0], all.pairs[0]); passed += 2;
   }
+}
+{ // ensemble: pairs count with 1/(σT·σP)²; uncertain melt H2O widens the Monte Carlo result
+  const Cpx = { SiO2: 51.5, TiO2: 0.7, Al2O3: 3.5, FeOt: 7.5, MnO: 0.2, MgO: 16, CaO: 20, Na2O: 0.35 }, Liq = { SiO2: 50, TiO2: 1.5, Al2O3: 15, FeOt: 10, MnO: 0.2, MgO: 7, CaO: 11, Na2O: 2.6, K2O: 0.3, H2O: 3 }, o = { Pmin: 0, Pmax: 30 };
+  const e = L.ensemblePT({ Cpx, Liq }, o), good = e.pairs.filter((q) => q.plausible), w = (T, P) => good.find((q) => q.T === T && q.P === P).weight, se = (id) => L.seeOf(L.EQ[id]).abs;
+  assert.ok(Math.abs(good.reduce((a, q) => a + q.weight, 0) - 1) < 1e-9 && Math.abs(e.thermometers.reduce((a, x) => a + x.weight, 0) - 1) < 1e-9);
+  const P = "P_Put2008_eq31", a = "T_Put2008_eq33", b = "T_Put1996_eqT1"; assert.ok(Math.abs(w(a, P) / w(b, P) - (se(b) / se(a)) ** 2) < 1e-6 && se(b) > se(a));
+  const s = [...good].sort((x, y) => x.T_C - y.T_C); let c = 0; const below = s.find((q) => (c += q.weight) >= 0.35).T_C; c = 0; const above = s.find((q) => (c += q.weight) >= 0.65).T_C;
+  assert.ok(e.summary.T_C.p16 <= e.summary.T_C.median && e.summary.T_C.median <= e.summary.T_C.p84 && e.summary.T_C.median >= below && e.summary.T_C.median <= above);
+  const one = L.ensemblePT({ Cpx, Liq }, { ...o, exclude: L.EQUATIONS.map((x) => x.id).filter((id) => ![a, P, "P_Neave2017"].includes(id)) }); assert.ok(one.summary.n === 2 && Number.isFinite(one.summary.T_C.sd));
+  const sd = (h2o, smp = { Cpx, Liq }, eqOpt) => L.monteCarloPT(a, P, smp, { N: 300, h2o, eqOpt, ...o }).T_C.sd; assert.ok(sd(1) > 1.5 * sd(0)); assert.strictEqual(sd(0), sd(undefined)); assert.strictEqual(sd(1, { Cpx, Liq: { ...Liq, H2O: undefined } }), sd(0, { Cpx, Liq: { ...Liq, H2O: undefined } }));
+  const far = (T_C, P_kbar, t = a, p = P) => L.farFromEnsemble(t, p, T_C, P_kbar, e), T0 = e.summaryInDomain.T_C.median, P0 = e.summaryInDomain.P_kbar.median;
+  assert.strictEqual(far(T0, P0), null); assert.match(far(T0 + 2.1 * se(a), P0), /; T differs/); assert.strictEqual(far(T0 + 1.9 * se(a), P0), null); assert.match(far(T0, P0 + 2.1 * se(P)), /; P differs/); assert.match(far(T0 - 2.1 * se(a), P0 + 2.1 * se(P)), /T and P differ/);
+  assert.strictEqual(far(T0 + 900, P0, "T_Mas2013_Talk2012"), null); assert.strictEqual(L.farFromEnsemble(a, P, 0, 0, null), null); passed += 7;
+  const moon = L.ensemblePT({ Cpx, Liq: { SiO2: 44, TiO2: 9, Al2O3: 9, FeOt: 19, MgO: 9, CaO: 10, Na2O: 0.4, K2O: 0.05 } }, o); assert.ok(!e.unlike && moon.unlike && moon.summary && L.farFromEnsemble(a, P, 3000, 50, moon) === null); passed++; // no judgement by the ensemble on melts unlike the tested ones
+  // the tested error is given only for the ensemble that was tested: magma minerals with a usual melt, H2O entered, nothing added or left out by the user
+  const err = (smp, opt) => L.ensemblePT(smp, { ...o, ...opt }).error, S = { Cpx, Liq }, dry = { Cpx, Liq: { ...Liq, H2O: undefined } }, sys = Object.keys(L.SYSTEMS);
+  assert.ok(e.error && e.error.below === (e.summaryInDomain.P_kbar.median < 5 ? 5 : Infinity) && /68 % of \d+ experiments/.test(L.ensembleErrorText(e))); assert.strictEqual(L.ensembleErrorText(moon), ""); assert.strictEqual(moon.error, null);
+  for (const [smp, opt, yes] of [[S, { systems: sys.filter((k) => k !== "liq_only") }, 1], [S, { exclude: ["P_Beyer2015"] }, 1], [dry, { eqOpt: { meltH2O: 3 } }, 1], [{ Cpx, Liq: { ...Liq, H2O: 0 } }, {}, 1], [dry, {}, 0], [{ Cpx }, {}, 0], [{ ...S, Grt: { SiO2: 41, Al2O3: 22, FeOt: 9, MgO: 20, CaO: 5 } }, {}, 0], [S, { exclude: [a] }, 0], [S, { systems: ["cpx_liq"] }, 0], [S, { systems: sys }, 0], [S, { restricted: true }, 0]]) { assert.strictEqual(!!err(smp, opt), !!yes, JSON.stringify(opt)); passed++; }
+  passed += 3;
+  const wang = (h2o) => L.monteCarloPT("T_Wang2021_eq2", "P_Wang2021_eq1", { Cpx }, { N: 300, h2o, eqOpt: { meltH2O: 3 }, ...o }).T_C.sd; assert.ok(wang(1) > 1.5 * wang(0)); passed += 8;
+}
+{ // melt H2O from plagioclase and melt, solved together with P and T
+  const Cpx = { SiO2: 51.5, TiO2: 0.7, Al2O3: 3.5, FeOt: 7.5, MnO: 0.2, MgO: 16, CaO: 20, Na2O: 0.35 }, Liq = { SiO2: 56, TiO2: 0.9, Al2O3: 18, FeOt: 7, MnO: 0.2, MgO: 3.5, CaO: 7.5, Na2O: 3.8, K2O: 1.4 }, Pl = { SiO2: 52, Al2O3: 30, FeOt: 0.6, CaO: 12.5, Na2O: 4.2, K2O: 0.2 };
+  const o = { Pmin: 0, Pmax: 30 }, t = "T_Put2008_eq33", p = "P_Neave2017", s = { Cpx, Liq, Pl }, w = L.waterFromPlagioclase(t, p, s, o), wet = (h) => ({ ...s, Liq: { ...Liq, H2O: h } });
+  assert.ok(w && w.h2o > 0.5 && w.h2o < 8); // the three results agree with each other: the pair solved with this H2O gives this P and T, and the hygrometers at this P and T give this H2O
+  const r = L.solvePT(t, p, L.prepare(wet(w.h2o)), o), h = ["H_Waters2015", "H_Put2008_eq25b"].map((id) => L.evaluate(id, L.prepare(wet(w.h2o)), { P_kbar: w.P_kbar, T_K: w.T_K })); assert.ok(Math.abs(r.T_K - w.T_K) < 0.01 && Math.abs(r.P_kbar - w.P_kbar) < 0.01); assert.ok(Math.abs((h[0] + h[1]) / 2 - w.h2o) < 0.011);
+  assert.strictEqual(L.waterFromPlagioclase(t, p, wet(0), o), null); assert.strictEqual(L.waterFromPlagioclase(t, p, { Cpx, Liq }, o), null); assert.strictEqual(L.waterFromPlagioclase(t, p, { ...s, Pl: { SiO2: 43.5, Al2O3: 36, CaO: 19.8, Na2O: 0.1 } }, o), null); // An 99, outside the limits of the hygrometers
+  const e = L.waterEffect(t, p, s, L.solvePT(t, p, L.prepare(s), o), o); assert.strictEqual(e.h2o, +w.h2o.toFixed(1)); assert.match(e.text, /plagioclase and melt give [\d.]+ ± 1\.3 wt% H₂O/); assert.ok(e.dT < -10); passed += 9;
+}
+{ // without melt H2O, equations are ranked and weighted by their error with the H2O left out; with H2O entered (also 0) by the usual one
+  const Cpx = { SiO2: 51.5, TiO2: 0.7, Al2O3: 3.5, FeOt: 7.5, MnO: 0.2, MgO: 16, CaO: 20, Na2O: 0.35 }, Liq = { SiO2: 56, TiO2: 0.9, Al2O3: 18, FeOt: 7, MnO: 0.2, MgO: 3.5, CaO: 7.5, Na2O: 3.8, K2O: 1.4 }, Pl = { SiO2: 52, Al2O3: 30, FeOt: 0.6, CaO: 12.5, Na2O: 4.2, K2O: 0.2 };
+  const at = (H2O) => ({ Cpx, Pl, Liq: H2O == null ? Liq : { ...Liq, H2O } }), o = { Pmin: 0, Pmax: 70 }, prec = (h, id, eqOpt) => L.recommendModels(at(h), { ...o, eqOpt }).thermometers.find((x) => x.id === id), w = (h, id) => L.ensemblePT(at(h), o).thermometers.find((x) => x.id === id).weight;
+  assert.ok(prec(null, "T_Put2008_eq33").parts.precision > prec(null, "T_Put2008_eq23").parts.precision + 5); assert.ok(prec(0, "T_Put2008_eq23").parts.precision > prec(0, "T_Put2008_eq33").parts.precision);
+  assert.match(prec(null, "T_Put2008_eq23").why.join("; "), /no melt H₂O entered: read as a dry melt, its error is ±193 °C instead of ±32/); assert.doesNotMatch(prec(0, "T_Put2008_eq23").why.join("; "), /read as a dry melt/); assert.doesNotMatch(prec(null, "T_Put2008_eq23", { meltH2O: 3 }).why.join("; "), /read as a dry melt/);
+  assert.notStrictEqual(L.recommendModels(at(null), { ...o, topOnly: true }).pairs[0].T, "T_Put2008_eq23"); assert.ok(w(null, "T_Put2008_eq23") / w(null, "T_Put2008_eq33") < 0.5 * (w(0, "T_Put2008_eq23") / w(0, "T_Put2008_eq33"))); passed += 7;
+  // the Monte Carlo and the text of the error follow the same rule
+  const E = L.EQ.T_Put2008_eq33, sd = (h) => L.monteCarloPT(E.id, "P_Neave2017", at(h), { ...o, N: 200, calibration: true }).T_C.sd; assert.ok(sd(null) > 1.7 * sd(0) && sd(null) > 80);
+  assert.strictEqual(L.errText(E, L.prepare(at(null))), "±94 °C without the melt H₂O, ±40 with it"); assert.strictEqual(L.errText(E, L.prepare(at(3))), L.errText(E)); assert.match(L.errText(E), /^±40 °C measured; published/);
+  assert.match(L.errText(L.EQ.T_Wang2021_eq2, L.prepare({ Cpx })), /^±143 °C without the melt H₂O, ±52 with it$/); assert.match(L.errText(L.EQ.T_Put2008_eq14, L.prepare({ Liq: { ...Liq, H2O: 2 } })), /^±49 °C as long as the minerals it needs are not confirmed, ±41 when they are$/); passed += 6;
+}
+{ // clinopyroxene without a melt analysis: Wang et al. (2021), which can be corrected for H2O, goes before eq. 32d, and its pair reports the effect of the missing H2O; with garnet nothing changes
+  const s = { Cpx: { SiO2: 51.5, TiO2: 0.7, Al2O3: 3.5, FeOt: 7.5, MnO: 0.2, MgO: 16, CaO: 20, Na2O: 0.35 } }, o = { Pmin: 0, Pmax: 70 }, r = L.recommendModels(s, o), p = r.pairs[0], rank = (id) => r.pairs.findIndex((x) => x.T === id);
+  assert.strictEqual(p.T, "T_Wang2021_eq2"); assert.ok(rank("T_Put2008_eq32d") > 0); assert.match(p.seeT, /^±143 °C without the melt H₂O, ±52 with it$/); assert.match(p.why.join("; "), /106 °C too high on 785 experiments/);
+  const e = L.waterEffect(p.T, p.P, s, L.solvePT(p.T, p.P, L.prepare(s), o), o); assert.ok(e && e.dT < -40 && e.h2o === null); passed += 5;
+  // an iron-rich clinopyroxene without a melt analysis most likely grew from a silicic melt: three of the four equations say so, and only without a melt
+  const low = { Cpx: { ...s.Cpx, MgO: 11, FeOt: 13 } }, lw = (x, id) => L.limitWarning(id, L.prepare(x), 5, 1300); for (const id of ["T_Wang2021_eq2", "T_Put2008_eq32d", "P_Put2008_eq32a"]) { assert.match(lw(low, id), /Mg number 0\.60: below 0\.70/); assert.doesNotMatch(lw(s, id) || "", /Mg number/); assert.doesNotMatch(lw({ ...low, Liq: { SiO2: 52, Al2O3: 17, FeOt: 8, MgO: 5, CaO: 9, Na2O: 3, H2O: 2 } }, id) || "", /Mg number/); }
+  assert.strictEqual(lw(low, "P_Wang2021_eq1"), null); passed += 10;
+  // with orthopyroxene a two-pyroxene thermometer (44 °C) goes before clinopyroxene alone read without H2O (143 °C)
+  const two = L.recommendModels({ ...s, Opx: { SiO2: 54, TiO2: 0.3, Al2O3: 2.2, FeOt: 14, MnO: 0.3, MgO: 27.3, CaO: 1.9, Na2O: 0.05 } }, o); assert.strictEqual(L.EQ[two.pairs[0].T].system, "two_px"); assert.strictEqual(two.thermometers.find((x) => x.id === "T_Wang2021_eq2").parts.precision, -15); passed += 2;
+  // a melt unlike the tested magmas (here lunar) is not charged with the error of a missing H2O, a basalt is
+  const err = (l) => L.errText(L.EQ.T_Put2008_eq33, L.prepare({ ...s, Liq: l })); assert.doesNotMatch(err({ SiO2: 44, TiO2: 9, Al2O3: 8, FeOt: 20, MgO: 9, CaO: 10, Na2O: 0.3, K2O: 0.05 }), /without the melt/); assert.match(err({ SiO2: 50, TiO2: 1, Al2O3: 17, FeOt: 9, MgO: 7, CaO: 11, Na2O: 3, K2O: 0.5 }), /without the melt H₂O/); passed += 2;
+  // dacitic melt: eqs 32a and 32d are marked; eq. 25 (plagioclase-melt) comes last once clinopyroxene is there, but is used without it
+  const dac = { Liq: { SiO2: 65, TiO2: 0.5, Al2O3: 16, FeOt: 4, MgO: 1.5, CaO: 4.5, Na2O: 4, K2O: 2, H2O: 4 }, Pl: { SiO2: 56, Al2O3: 27.5, CaO: 9.8, Na2O: 5.7, K2O: 0.3 } };
+  for (const id of ["P_Put2008_eq32a", "T_Put2008_eq32d"]) assert.match(lw({ ...s, ...dac }, id), /≥ 60 wt% SiO₂ this equation/); assert.strictEqual(lw({ ...s, Liq: { SiO2: 50, TiO2: 1, Al2O3: 17, FeOt: 9, MgO: 7, CaO: 11, Na2O: 3, K2O: 0.5 } }, "P_Put2008_eq32a"), null);
+  const rk = (x) => L.recommendModels(x, { ...o, P_kbar: 3, T_K: 1240 }), a = rk(dac), b = rk({ ...s, ...dac }), p25 = (r) => r.barometers.find((x) => x.id === "P_Put2008_eq25"); assert.strictEqual(a.pairs[0].P, "P_Put2008_eq25"); assert.ok(p25(a).parts.domain > 0); assert.notStrictEqual(b.pairs[0].P, "P_Put2008_eq25"); assert.strictEqual(p25(b).parts.domain + p25(b).parts.precision, 0); assert.match(p25(b).why.join(";"), /Putirka \(2008\) recommends the plagioclase/); passed += 8;
+}
+// ---- granitoids near their solidus: sample.Granite sets the errors and the choice; results outside the calibrated pressures are flagged ----
+{
+  const A = (al, si, fe, mg) => ({ SiO2: si, TiO2: 1.2, Al2O3: al, FeOt: fe, MnO: 0.4, MgO: mg, CaO: 11.8, Na2O: 1.2, K2O: 0.9 }), o = { Pmin: 0, Pmax: 70 }; // rounded analyses of shallow (1–2 kbar) and deeper (5–6 kbar) plutons
+  const shallow = { Amp: { SiO2: 49.17, TiO2: 0.57, Al2O3: 4.99, FeOt: 13.27, MnO: 0.45, MgO: 14, CaO: 12.25, Na2O: 0.73, K2O: 0.45 } }, deep = { Amp: A(9.9, 44.3, 17, 10.9) };
+  const w = (id, v) => L.limitStatus(id, L.prepare(shallow), v, NaN, 980);
+  assert.equal(w("P_Johnson1989", 0.24).text, "P outside calibration"); assert.match(w("P_Johnson1989", 0.24).why, /outside 2–8 kbar, the pressures of its calibration data/); assert.equal(w("P_Mutch2016", 1.5).ok, true); passed += 3;
+  assert.equal(L.recommendModels(shallow, o).pairs[0].P, "P_Mutch2016", "in range at 1.5 kbar"); passed++;
+  const g = { ...deep, Granite: true }, r = L.recommendModels(g, o), r0 = L.recommendModels(deep, o), b = (q, id) => q.barometers.find((x) => x.id === id);
+  assert.ok(/^P_(Hammarstrom1986_eq1|Schmidt1992|Anderson1995|Hollister1987)$/.test(r.pairs[0].P) && Math.abs(r.pairs[0].P_kbar - 5) < 1, r.pairs[0].P + " " + r.pairs[0].P_kbar); passed++;
+  assert.match(b(r, "P_Schmidt1992").see, /^±1.2 kbar measured on granitoids near their solidus, ±2.2 on hotter magmas/); assert.match(b(r0, "P_Schmidt1992").see, /^±2.2 kbar measured/); passed += 2;
+  assert.ok(b(r0, "P_Schmidt1992").why.some((x) => /tick it in the Calculator/.test(x)) && !b(r, "P_Schmidt1992").why.some((x) => /tick it/.test(x))); passed++;
+  const melt = { SiO2: 65, TiO2: 0.5, Al2O3: 16, FeOt: 4, MgO: 1.5, CaO: 4.5, Na2O: 4, K2O: 2, H2O: 4 }; assert.equal(b(L.recommendModels({ ...g, Liq: melt }, o), "P_Schmidt1992").see, b(r0, "P_Schmidt1992").see, "no effect with a melt"); passed++;
+}
+{ // minerals matched with melts: three clinopyroxenes, an anorthite and five glasses of Sisson & Grove (1993, https://doi.org/10.1007/bf00283225), 2 kbar, 1000–1050 °C
+  const o = ["SiO2", "TiO2", "Al2O3", "FeOt", "MnO", "MgO", "CaO", "Na2O", "K2O", "H2O"], a = (v) => Object.fromEntries(v.map((x, i) => [o[i], x]));
+  const cpx = [[50.9, 0.38, 4.37, 4.56, 0, 15.4, 23.1, 0.2], [51, 0.47, 4.4, 4.7, 0.07, 15.7, 22.3, 0.21], [50.3, 0.73, 4.12, 5.83, 0, 15, 22.7, 0.24]].map(a), Pl = a([44.6, 0, 35.3, 0.57, 0, 0.12, 18.9, 0.75]);
+  const melts = [[49.4, 0.72, 19.2, 8.28, 0.15, 6.58, 12.6, 2.77, 0.12, 6], [49, 0.72, 19.7, 8.69, 0.16, 6.37, 12.1, 3.08, 0.11, 6], [49.1, 0.73, 19.5, 8.77, 0.17, 6.37, 12.2, 2.99, 0.11, 6], [52.5, 0.98, 19.2, 8.04, 0.2, 4.99, 9.64, 4.15, 0.21, 6], [51.5, 1.19, 19.2, 8.7, 0.19, 4.98, 10, 3.72, 0.42, 6]].map(a), rhyolite = a([76, 0.1, 13, 0.8, 0, 0.1, 0.8, 4, 4.6, 5]);
+  for (const Cpx of cpx) { const m = L.matchMelts({ Cpx }, [rhyolite, ...melts]); assert.ok(m.n === 6 && m.matched.length >= 3 && m.matched.every((x) => x.i > 0) && m.T_C.median > 1000 && m.T_C.median < 1060 && Math.abs(m.P_kbar.median - 2) < 1 && m.pId && m.error[0] === 70, JSON.stringify(m.T_C)); passed++; }
+  const p = L.matchMelts({ Pl }, melts, { P_kbar: 2 }); assert.ok(p.pId === null && p.matched.length >= 3 && Math.abs(p.T_C.median - 1030) < 30 && p.P_kbar.median === 2); passed++;
+  assert.equal(L.matchMelts({ Pl }, melts).matched.length, 0, "plagioclase needs a pressure"); assert.deepEqual(L.matchMelts({ Cpx: cpx[0] }, []), { n: 0, matched: [], closest: null }); passed += 2;
+  for (const s of [{ Cpx: cpx[0] }, { Pl }]) { const q = L.matchMelts(s, [rhyolite], { P_kbar: 2 }); assert.ok(!q.matched.length && q.closest.i === 0 && q.closest.tests.some((t) => !t.pass)); passed++; }
+  const ab = (Liq, T) => L.equilibriumTests(L.prepare({ Pl, Liq }), { T_K: T + 273.15, P_kbar: 2 }).find((t) => /An–Ab/.test(t.name)), dry = { ...melts[0], H2O: 0 };
+  assert.deepEqual([ab(dry, 1000), ab(dry, 1100), ab(melts[0], 1100)].map((t) => [t.lo, t.hi]), [[0.05, 0.15], [0.16, 0.38], [0.05, 0.38]]); assert.ok(!L.equilibriumTests(L.prepare({ Pl, Liq: melts[0] })).length, "needs T"); passed += 2;
+  const ol = (f) => L.equilibriumTests(L.prepare({ Ol: a([39.9, 0, 0.04, 14.6, 0.26, 45.5, 0.41]), Liq: { ...melts[0], ...f } }))[0]; // this true pair has K_D 0.25 with total iron
+  assert.ok(ol({}).pass && ol({}).lo === 0.189 && /not entered/.test(ol({}).name) && !ol({ Fe3Fet: 0 }).pass && ol({ Fe3Fet: 0.15 }).pass && ol({ Fe3Fet: 0.15 }).lo === 0.27); passed++;
+}
+{ // olivine + chromite: the chondrite equation only for chondrites, Fe–Mg for other rocks, Al in olivine first when it was measured; no pressure, with the reason
+  const Ol = { SiO2: 41.17, FeOt: 8.17, MgO: 50.65 }, Sp = { Al2O3: 6.85, Cr2O3: 61.89, FeOt: 17.19, MgO: 13.07 }, ids = (s) => L.recommendModels(s, { P_kbar: 25 }).thermometers.map((x) => x.id);
+  assert.deepEqual(ids({ Ol, Sp }), ["T_Ballhaus1991"]); assert.ok(Math.abs(L.evaluate("T_Ballhaus1991", L.prepare({ Ol, Sp }), { P_kbar: 25 }) - 273.15 - 1106) < 1);
+  assert.ok(/^T_(Wan2008|Coogan2014)$/.test(ids({ Ol: { ...Ol, Al2O3: 0.05 }, Sp: { Al2O3: 29.7, Cr2O3: 37.6, FeOt: 14.2, MgO: 17.7 } })[0]));
+  assert.equal(ids({ Ol: { SiO2: 39.3, FeOt: 17.4, MnO: 0.45, MgO: 43 }, Sp: { TiO2: 2.19, Al2O3: 6.86, Cr2O3: 57, FeOt: 28.7, MnO: 0.81, MgO: 3.44 } })[0], "T_Wlotzka2005");
+  assert.match(JSON.stringify(L.recommendModels({ Ol, Sp }).missing), /chromite hardly record pressure/); passed++;
+  const md = require("../lithopt-report.js").build({ L, sample: { Ol: { SiO2: 41.8, Al2O3: 0.05, FeOt: 8.04, MnO: 0.12, MgO: 51.2 }, Sp: { TiO2: 0.36, Al2O3: 29.71, Cr2O3: 37.58, FeOt: 14.16, MnO: 0.17, MgO: 17.65 } }, system: "ol_sp", cond: { P_kbar: 15, T_C: 1235 } }).markdown;
+  assert.match(md, /Al in olivine with spinel/); assert.match(md, /exchange temperatures are 147 °C lower/); passed++;
+}
+{ // Ti-in-quartz: by pressure, the equations that the runs of other studies support; Ti-in-zircon: T rises with P, and the equation with the opposite sign is never recommended
+  const first = (t, P) => L.recommendModels({ Trace: { aTiO2: 1, aSiO2: 1, ...t } }, { P_kbar: P }).thermometers.map((x) => x.id);
+  for (const P of [1, 3]) assert.match(first({ Ti_qz: 60 }, P)[0], /Huang|Zhang/); for (const P of [8, 15]) assert.match(first({ Ti_qz: 60 }, P)[0], /Thomas|Osborne/); for (const aTiO2 of [1, 0.5]) assert.match(first({ Ti_qz: 60, aTiO2 }, 28)[0], /Osborne/); passed++;
+  assert.match(L.recommendModels({ Trace: { Ti_qz: 60, aTiO2: 0.5, aSiO2: 1 } }, { P_kbar: 2 }).thermometers[0].id, /Zhang/); // rutile-free rhyolite
+  for (const P of [1, 10, 30]) assert.equal(first({ Ti_zrc: 10 }, P)[0], "T_Crisp2023_TiZrc"); assert.ok(!first({ Ti_zrc: 10 }, 10).slice(0, 3).includes("T_Loucks2020_TiZrc"));
+  // Crisp et al. (2023), Table 1: runs at 1400 °C; only the relative Ti contents are used (flux, not melt), scaled to Ferry & Watson at 10 kbar
+  const s = (ti) => L.prepare({ Trace: { Ti_zrc: ti / 1445 * 10 ** (5.711 - 4800 / 1673.15), aTiO2: 1, aSiO2: 1 } }), t = (id) => [[0.001, 3385], [5, 2440], [20, 1120], [30, 802]].map(([P, ti]) => L.evaluate(id, s(ti), { P_kbar: P }) - 1673.15);
+  assert.ok(t("T_Crisp2023_TiZrc").slice(1).every((d) => Math.abs(d) < 110)); assert.ok(t("T_Loucks2020_TiZrc")[0] > 400 && t("T_Loucks2020_TiZrc")[3] < -400); passed++;
+}
+{ // the Advisor knows every mineral that an equation uses, and a ticked mineral always gives equations or what to add
+  const names = (...p) => L.unlocks(new Set(p)).open.map((g) => `${g.system} ${g.eqs.length}`), M = Object.keys(L.MINERALS);
+  for (const e of L.EQUATIONS) for (const m of [...L.mineralsOf(e), ...(e.sat || [])]) assert.ok(L.MINERALS[m], `${e.id}: ${m}`);
+  for (const m of M) { const u = L.unlocks(new Set([m])); assert.ok(u.open.length || (u.idle[0].mineral === m && u.idle[0].add.length), m); }
+  const all = L.unlocks(new Set(M)); assert.equal(new Set(all.open.flatMap((g) => g.eqs)).size, L.EQUATIONS.length); assert.ok(all.open.every((g) => !g.absent.length) && !all.idle.length); passed++;
+  assert.deepEqual(names("Ol", "Sp"), ["ol_sp 5"]); assert.deepEqual(names("Ol", "Mt"), []); assert.deepEqual(names("Mt", "Ilm"), ["fe_ti 2"]); assert.deepEqual(names("Ap", "Liq"), ["liq_only 3"]);
+  assert.deepEqual(L.unlocks(new Set(["Grt", "Pl"])).open.find((g) => g.system === "gasp").absent, ["Als", "Qz"]); passed++;
+  assert.deepEqual([...L.mineralsIn({ Sp: { FeOt: 80, TiO2: 10 }, Trace: { Zr_rt: 100, aTiO2: 1 }, Al2SiO5: "ky", MeltWith: "Zrc", Ol: {} })], ["Mt", "Rt", "Als", "Zrc"]);
+  assert.deepEqual([...L.mineralsIn({ Sp: { Cr2O3: 55, Al2O3: 12, FeOt: 20, MgO: 12 }, Al2SiO5: "none" })], ["Sp"]); passed++;
 }
 console.log(`core.test.js: ${passed} assertions passed`);

@@ -13,6 +13,10 @@ const out = {
   atomic_weights: L.ATOMIC_WEIGHT,
   eqs: L.EQUATIONS.map((e) => ({ id: e.id, name: e.name, system: e.system, kind: e.kind, src: e.src, see: L.errText(e), range: e.range,
     doi: e.doi || null, ref: e.ref || null, code: e.fn.toString() })),
+  minerals: Object.entries(L.MINERALS).map(([code, [name, note]]) => { // every mineral with the equations that read it, or the melt-only ones made for it
+    const es = L.EQUATIONS.filter((e) => L.mineralsOf(e).includes(code) || (e.sat || []).includes(code)), n = (...k) => es.filter((e) => k.includes(e.kind)).length;
+    return { code, name, note, T: n("T"), P: n("P"), other: n("fO2", "H2O") };
+  }),
   domains: Object.fromEntries(Object.entries(domains).map(([k, d]) => [k, { label: d.label, n: d.n, features: d.features, p95: d.d2_p95, p99: d.d2_p99, equations: d.equations }])),
   depth: Object.fromEntries(Object.entries(L.DEPTH_MODELS).map(([k, m]) => [k, { name: m.name, code: m.fn.toString() }]))
 };

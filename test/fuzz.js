@@ -26,6 +26,7 @@ for (let k = 0; k < 3000; k++) {
     else if (Number.isFinite(v) && e.kind === "T" && (v < 0)) note("negative K " + e.id, v);
   }
   try { L.equilibriumTests(s); } catch (err) { note("eqtests throws: " + err.message, ""); }
+  if (smp.Liq) try { const { Liq, ...x } = smp; for (const c of [{}, { P_kbar: 5 }]) { const m = L.matchMelts(x, [Liq, Liq], c); if (m.matched.length && !(m.T_C.median > -273)) note("matchMelts without a result", JSON.stringify(m).slice(0, 80)); } } catch (err) { note("matchMelts throws: " + err.message, ""); }
   try { for (const e of L.EQUATIONS) L.applicability(e.id, smp); } catch (err) { note("applicability throws: " + err.message, ""); }
 }
 // degenerate cases

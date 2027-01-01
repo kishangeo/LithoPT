@@ -1,5 +1,5 @@
 {
- "version": "4.13.0",
+ "version": "4.14.0",
  "systems": {
   "grt_bt": {
    "name": "Garnet–biotite (metapelite)",
@@ -109,7 +109,7 @@
    ]
   },
   "ol_sp": {
-   "name": "Olivine–spinel",
+   "name": "Olivine–spinel (chromite)",
    "phases": [
     "Ol",
     "Sp"
@@ -130,7 +130,7 @@
    ]
   },
   "trace": {
-   "name": "Trace-element and Raman thermometry, zircon oxybarometry",
+   "name": "Zircon, rutile, titanite, quartz, graphite (trace elements, Raman)",
    "phases": [
     "Trace"
    ]
@@ -406,7 +406,7 @@
    "range": "Eclogite, pyroxenite and peridotite, 850–1750 °C, 15–70 kbar; all Fe as Fe2+. Error: the authors' value, then RMSE on their independent eclogite experiments (93 °C for peridotites)",
    "doi": "10.1007/s00410-022-01944-3",
    "ref": null,
-   "code": "(s, P) => {\n        const g = s.Grt.cat, c = s.Cpx.cat, m = g.Ca + g.Fe + g.Mg;\n        return 3356.34 / (-0.008 * P + 0.259 * g.Ca / m + 0.914 * g.Mg / m - 0.159 * (c.Na - c.Cr - 2 * c.Ti) + ln(g.Fe * c.Mg / (c.Fe * g.Mg)) + 1.265) + 0.15;\n      }"
+   "code": "(s, P) => {\n        const g = s.Grt.cat, c = s.Cpx.cat, m = g.Ca + g.Fe + g.Mg;\n        return 3356.3414 / (-0.008657 * P + 0.2598 * g.Ca / m + 0.914946 * g.Mg / m - 0.159633 * (c.Na - c.Cr - 2 * c.Ti) + ln(g.Fe * c.Mg / (c.Fe * g.Mg)) + 1.265291) + 0.15;\n      }"
   },
   {
    "id": "T_Ganguly1996",
@@ -414,8 +414,8 @@
    "system": "grt_cpx",
    "kind": "T",
    "src": "Published",
-   "see": "±97–109 °C",
-   "range": "Granulite, also with Mn-rich garnet; clinopyroxene Ca/(Ca + Mg + Fe) 0.40–0.45. The authors exclude eclogites formed below 1000 °C. No calibration error is given: the values are RMSE on ten independent eclogite experiments (Shatskiy et al., 2023) and on 37 lherzolite experiments (Brey et al., 1990), where it reads about 90 °C too high",
+   "see": "±109–131 °C",
+   "range": "Granulite, also with Mn-rich garnet; clinopyroxene Ca/(Ca + Mg + Fe) 0.40–0.45. The authors exclude eclogites formed below 1000 °C. No calibration error is given: the values are RMSE on 37 lherzolite experiments (Brey et al., 1990), where it reads about 90 °C too high, and on 20 eclogite experiments (Beyer et al., 2015; Shatskiy et al., 2023), where it reads about 70 °C too low",
    "doi": "10.1007/s004100050240",
    "ref": null,
    "code": "(s, P) => {\n        const g = s.Grt.cat, n = g.Fe + g.Mn + g.Mg + g.Ca, x = g.Ca / n, p = g.Mg / n, a = g.Fe / n, m = g.Mn / n, A = 0.5 * x * (p - a - m), B = 0.5 * x * (p - a + m);\n        const cm = A - 2 * x * p, mc = A - x * x, cf = B + 2 * x * a, fc = B + x * x; // factors of W(CaMg), W(MgCa), W(CaFe), W(FeCa)\n        return (4100 + 11.07 * P - (21627 * cm + 9834 * mc + 873 * cf + 6773 * fc - (12083 - 539) * m) / 8.314) / (ln(kdGrtCpx(s)) + 2.4 - (5.78 * (cm + mc) + 1.69 * (cf + fc) - 7.67 * m) / 8.314);\n      }"
@@ -426,8 +426,8 @@
    "system": "grt_cpx",
    "kind": "T",
    "src": "Published",
-   "see": "±74–94 °C",
-   "range": "Eclogite, pyroxenite and peridotite, 800–1820 °C, 15–75 kbar; made from 333 experiments in graphite capsules, so for iron that is mostly Fe2+. Error: the author's value, then RMSE on ten independent eclogite experiments of Shatskiy et al. (2023)",
+   "see": "±74–91 °C",
+   "range": "Eclogite, pyroxenite and peridotite, 800–1820 °C, 15–75 kbar; made from 333 experiments in graphite capsules, so for iron that is mostly Fe2+. Error: the author's value, then RMSE on 20 younger eclogite experiments (Beyer et al., 2015; Shatskiy et al., 2023)",
    "doi": "10.1111/j.1525-1314.2009.00828.x",
    "ref": null,
    "code": "(s, P) => {\n        const g = s.Grt.cat, c = s.Cpx.cat, n = g.Fe + g.Mn + g.Mg + g.Ca, x = g.Ca / n, p = g.Mg / n, a = g.Fe / n, m = g.Mn / n;\n        const A = 0.5 * x * (p - a - m), B = 0.5 * x * (p - a + m), C = 0.5 * (x + m) * (p - a), kd = kdGrtCpx(s), fe2 = (g.Fe / g.Mg) * c.Mg / kd;\n        return (2784 + 14.52 * P + (2601 + 1.44 * P) * (2 * x * p - A) + (1183 + 6.98 * P) * (x * x - A) - 105 * (2 * x * a + B) + (814.6 + 3.61 * P) * (x * x + B) - (254.6 + 8.42 * P) * (2 * p * a - a * a + C)\n          - 83.6 * (p * p - 2 * p * a + C) + 1388 * m - 462 * (c.Mg - fe2) / (c.Al + c.Fe + c.Mg)) / (ln(kd) + 1.431 + 0.695 * (2 * x * p + x * x - 2 * A) + 0.203 * (x * x - 2 * x * a) + 0.922 * m) + 0.15; // printed with − 273 for °C\n      }"
@@ -442,7 +442,7 @@
    "range": "Garnet peridotite and pyroxenite, 850–1525 °C, 16–70 kbar; all Fe as Fe2+",
    "doi": "10.1007/s00410-022-01944-3",
    "ref": null,
-   "code": "(s, P) => 1851.85 / (-0.007 * P - 1.83 * s.Grt.XCa_FMC + ln(s.Grt.cat.Fe * s.Opx.cat.Mg / (s.Grt.cat.Mg * s.Opx.cat.Fe)) + 1.08) + 0.15"
+   "code": "(s, P) => 1851.8584 / (-0.007281 * P - 1.834262 * s.Grt.XCa_FMC + ln(s.Grt.cat.Fe * s.Opx.cat.Mg / (s.Grt.cat.Mg * s.Opx.cat.Fe)) + 1.086683) + 0.15"
   },
   {
    "id": "T_Harley1984",
@@ -451,7 +451,7 @@
    "kind": "T",
    "src": "Published",
    "see": "±60–93 °C",
-   "range": "800–1200 °C, 5–30 kbar (FMAS–CFMAS). Error: the author's value, then RMSE on 137 peridotite experiments compiled by Sudholz et al. (2022)",
+   "range": "Tested at 800–1400 °C, 5–60 kbar: RMSE 62 °C on 105 mantle experiments (Brey et al., 1990; Taylor, 1998; Green et al., 2014); made from experiments at 800–1200 °C and 5–30 kbar (FMAS–CFMAS). Error: the author's value, then RMSE on 137 peridotite experiments compiled by Sudholz et al. (2022)",
    "doi": "10.1007/BF01187140",
    "ref": null,
    "code": "(s, P) => { const K = (s.Grt.XAlm / s.Grt.XPrp) / (s.Opx.cat.Fe / s.Opx.cat.Mg); return (3740 + 1400 * s.Grt.XCa_FMC + 22.86 * P) / (1.987 * ln(K) + 1.96) + 0.15; }"
@@ -462,8 +462,8 @@
    "system": "grt_opx",
    "kind": "T",
    "src": "Published",
-   "see": "±35–75 °C",
-   "range": "Garnet peridotites and pyroxenites, 700–1400 °C; fitted to natural xenoliths to agree with the two-pyroxene thermometer of Taylor (1998); total Fe",
+   "see": "±35–105 °C",
+   "range": "Garnet peridotites and pyroxenites, 700–1400 °C; fitted to natural xenoliths to agree with the two-pyroxene thermometer of Taylor (1998); total Fe. With the barometer of Nickel & Green (1985) it places natural samples along the mantle geotherm, which Harley (1984) does not (their Fig. 14); in experiments Harley (1984) is the better one. Error: the authors' value, then RMSE on 130 peridotite experiments compiled by Sudholz et al. (2022)",
    "doi": "10.1007/s00410-009-0455-9",
    "ref": null,
    "code": "(s, P) => { const g = s.Grt.cat, o = s.Opx.cat; return (1215 + 17.4 * P + 1495 * (g.Ca + g.Mn) / (g.Ca + g.Fe + g.Mg + g.Mn)) / (ln(g.Fe * o.Mg / (g.Mg * o.Fe)) + 0.732); }"
@@ -522,8 +522,8 @@
    "system": "grt_opx",
    "kind": "P",
    "src": "Published",
-   "see": "±2.2–6.5 kbar",
-   "range": "Garnet peridotites, 900–1400 °C, 10–60 kbar; Opx Fe3+ taken as 0; reads high for orthopyroxene rich in Ti (Taylor, 1998)",
+   "see": "±2.2–2.8 kbar",
+   "range": "Garnet peridotites, 900–1400 °C, 10–60 kbar; Opx Fe3+ taken as 0; reads high for orthopyroxene rich in Ti (Taylor, 1998). Error: the authors' value, then RMSE on 45 later experiments with at most 0.25 wt% TiO₂ in orthopyroxene (Green et al., 2014; Taylor, 1998)",
    "doi": "10.1093/petrology/31.6.1353",
    "ref": null,
    "code": "(s, T) => {\n        const b = breyOpxGrt(s.Opx.cat, s.Grt.cat);\n        const KD = ((1 - b.gCa) ** 3 * b.gAl ** 2) / (b.xMFM1 * b.xMFM2 ** 2 * b.xAlTS);\n        const C1 = -8.3143 * T * ln(KD) - 5510 + 88.91 * T - 19 * T ** 1.2 + 3 * b.gCa ** 2 * 82458\n          + b.xMgM1 * b.xFeM1 * (80942 - 46.7 * T) - 3 * b.gFe * b.gCa * 17793\n          - b.gCa * b.gCr * (1.164e6 - 420.4 * T) - b.gFe * b.gCr * (-1.25e6 + 565 * T);\n        const C2 = -0.832 - 8.78e-5 * (T - 298) + 3 * b.gCa ** 2 * 3.305 - b.gCa * b.gCr * 13.45 + b.gFe * b.gCr * 10.5;\n        const C3 = 16.6e-4;\n        return (-C2 - Math.sqrt(C2 * C2 + (4 * C3 * C1) / 1000)) / (2 * C3);\n      }"
@@ -750,7 +750,7 @@
    "system": "two_px",
    "kind": "T",
    "src": "Published",
-   "see": "±15–64 °C",
+   "see": "±15–89 °C",
    "range": "Four-phase lherzolites, 900–1400 °C, 10–60 kbar; reads high for clinopyroxene rich in Na (Taylor, 1998)",
    "doi": "10.1093/petrology/31.6.1353",
    "ref": null,
@@ -762,7 +762,7 @@
    "system": "two_px",
    "kind": "T",
    "src": "Published",
-   "see": "±19–79 °C",
+   "see": "±19–77 °C",
    "range": "Opx coexisting with Cpx; 900–1400 °C",
    "doi": "10.1093/petrology/31.6.1353",
    "ref": null,
@@ -954,7 +954,7 @@
    "system": "trace",
    "kind": "T",
    "src": "Published",
-   "see": "±20–140 °C",
+   "see": "±20–30 °C",
    "range": "5–20 kbar, 700–940 °C experiments",
    "doi": "10.1007/s00410-010-0505-3",
    "ref": null,
@@ -966,7 +966,7 @@
    "system": "trace",
    "kind": "T",
    "src": "Published",
-   "see": "±22–175 °C",
+   "see": "±22–40 °C",
    "range": "2–30 kbar, 550–1050 °C experiments",
    "doi": "10.1007/s00410-022-01896-8",
    "ref": null,
@@ -990,7 +990,7 @@
    "system": "trace",
    "kind": "T",
    "src": "Published",
-   "see": "±30–116 °C",
+   "see": "±30–68 °C",
    "range": "Rutile-saturated; 1–10 kbar, 600–850 °C experiments",
    "doi": "10.1016/j.gca.2012.01.009",
    "ref": null,
@@ -1434,7 +1434,7 @@
    "system": "cpx_only",
    "kind": "P",
    "src": "Published",
-   "see": "±3.9 kbar measured; published ±3.1 kbar",
+   "see": "±3.2 kbar measured; published ±3.1 kbar",
    "range": "Cpx-only, 0.001–80 kbar; systematic error for hydrous compositions",
    "doi": "10.2138/rmg.2008.69.3",
    "ref": null,
@@ -1446,7 +1446,7 @@
    "system": "cpx_only",
    "kind": "T",
    "src": "Published",
-   "see": "±173 °C measured; published ±58 °C",
+   "see": "±160 °C measured; published ±58 °C",
    "range": "Cpx-only (±58 °C anhydrous, ±87 °C hydrous); a_En after Nimis & Taylor (2000)",
    "doi": "10.2138/rmg.2008.69.3",
    "ref": null,
@@ -1729,6 +1729,18 @@
    "code": "(s, P) => rr([17098, -1322.3, -1035.1, -1208.2, -1230.4, -1152.9, -130.40, 200.54, 29.408], s.Amp.c13) + 24.410 * ln(P * 100) + K"
   },
   {
+   "id": "P_Mutch2016",
+   "name": "Mutch et al. (2016)",
+   "system": "amp_only",
+   "kind": "P",
+   "src": "Published",
+   "see": "±1.7 kbar measured; published ±16 % relative",
+   "range": "Granitoids with amp + pl (An15–80) + bt + qz + kfs + ilm/ttn + mag + ap; mean rim compositions next to plagioclase at 725 ± 75 °C; 0.8–10 kbar; Al_tot on 13 cations",
+   "doi": "10.1007/s00410-016-1298-9",
+   "ref": null,
+   "code": "(s) => { const a = s.Amp.c13.Al; return 0.5 + 0.331 * a + 0.995 * a * a; }"
+  },
+  {
    "id": "P_Hammarstrom1986_eq1",
    "name": "Hammarstrom & Zen (1986)",
    "system": "amp_only",
@@ -1787,18 +1799,6 @@
    "doi": "10.2138/am-1995-5-614",
    "ref": null,
    "code": "(s, T) => { const a = alT(s), dT = T - K - 675; return 4.76 * a - 3.01 - (dT / 85) * (0.530 * a + 0.005294 * dT); }"
-  },
-  {
-   "id": "P_Mutch2016",
-   "name": "Mutch et al. (2016)",
-   "system": "amp_only",
-   "kind": "P",
-   "src": "Published",
-   "see": "±1.7 kbar measured; published ±16 % relative",
-   "range": "Granitoids with amp + pl (An15–80) + bt + qz + kfs + ilm/ttn + mag + ap; mean rim compositions next to plagioclase at 725 ± 75 °C; 0.8–10 kbar; Al_tot on 13 cations",
-   "doi": "10.1007/s00410-016-1298-9",
-   "ref": null,
-   "code": "(s) => { const a = s.Amp.c13.Al; return 0.5 + 0.331 * a + 0.995 * a * a; }"
   },
   {
    "id": "P_Ridolfi2010",
@@ -2166,7 +2166,7 @@
    "system": "two_px",
    "kind": "T",
    "src": "Published",
-   "see": "±89 °C measured; published ±60 °C",
+   "see": "±89 °C measured; published ±60–87 °C",
    "range": "Cpx–Opx; Fe3+ from charge balance",
    "doi": "10.1007/BF00371501",
    "ref": null,
@@ -2250,7 +2250,7 @@
    "system": "cpx_only",
    "kind": "P",
    "src": "Published",
-   "see": "±2.3–4.8 kbar",
+   "see": "±2.3–4.1 kbar",
    "range": "Cr-diopside (> 0.5 wt% Cr2O3) coexisting with garnet in peridotite; 850–1500 °C, 0–60 kbar; underestimates P for Cr-poor or low-Ca-Na cpx",
    "doi": "10.1007/s004100000156",
    "ref": null,
@@ -2262,7 +2262,7 @@
    "system": "cpx_only",
    "kind": "T",
    "src": "Published",
-   "see": "±30–35 °C",
+   "see": "±30–41 °C",
    "range": "Cr-diopside (> 0.5 wt% Cr2O3) coexisting with garnet in peridotite; 850–1500 °C, 0–60 kbar",
    "doi": "10.1007/s004100000156",
    "ref": null,
@@ -2274,8 +2274,8 @@
    "system": "grt_opx",
    "kind": "P",
    "src": "Published",
-   "see": "±1.6–6.3 kbar",
-   "range": "Garnet lherzolite (Cr-bearing systems); calibrated 900–1500 °C, 16–75 kbar; reads high for orthopyroxene rich in Ti (Taylor, 1998)",
+   "see": "±1.6–3.4 kbar",
+   "range": "Garnet lherzolite (Cr-bearing systems); calibrated 900–1500 °C, 16–75 kbar; reads high for orthopyroxene rich in Ti (Taylor, 1998). Error: RMSE on 82 experiments with at most 0.25 wt% TiO₂ in orthopyroxene",
    "doi": "10.1016/0012-821X(85)90043-3",
    "ref": null,
    "code": "(s, T) => nickelGreen(s, T, -2)"
@@ -2286,7 +2286,7 @@
    "system": "grt_opx",
    "kind": "P",
    "src": "Published",
-   "see": "±2.3–3 kbar",
+   "see": "±2.3–3.8 kbar",
    "range": "Fertile lherzolite, websterite and garnet pyroxenite of the mantle (orthopyroxene with Ti); also normal garnet lherzolite",
    "doi": "10.1127/njma/172/1998/381",
    "ref": null,
@@ -2339,6 +2339,18 @@
    "doi": "10.1016/j.chemgeo.2014.01.004",
    "ref": null,
    "code": "(s) => 1e4 / (0.575 + 0.884 * s.Sp.CrNo - 0.897 * ln(kdAl(s)))"
+  },
+  {
+   "id": "T_Ballhaus1991",
+   "name": "Ballhaus et al. (1991), olivine–spinel (chromite) Fe–Mg",
+   "system": "ol_sp",
+   "kind": "T",
+   "src": "Published",
+   "see": "±65 °C",
+   "range": "Peridotites, chromitites and primitive basalts; experiments at 1040–1300 °C, 3–27 kbar, spinel Cr# 0.25–0.95; Fe3+ from spinel stoichiometry. ±65 °C is the fit to these experiments. Rocks that cooled slowly give the temperature at which Fe–Mg exchange stopped",
+   "doi": "10.1007/BF00311183",
+   "ref": null,
+   "code": "(s, P) => { const c = s.Sp.cat, x = s.Ol.Fo, r3 = c.Cr + c.Al + c.Fe3, fe = s.Sp.XFe2; return (6530 + 28 * P + (7000 + 10.8 * P) * (2 * x - 1) - 1960 * (1 - 2 * fe) + 16150 * c.Cr / r3 + 25150 * (s.Sp.XFe3 + c.Ti)) / pos(R * ln(x * fe / ((1 - x) * (1 - fe))) + 4.705); }"
   },
   {
    "id": "T_Wlotzka2005",
@@ -2539,7 +2551,7 @@
    "kind": "T",
    "src": "Published",
    "see": "not stated",
-   "range": "Ferry & Watson (2007) with a pressure correction; activity-corrected",
+   "range": "Only to repeat published values: the pressure term as printed lowers T with pressure, against the experiments of Crisp et al. (2023), which need about 50–100 °C more per 10 kbar. Equal to Ferry & Watson (2007) at 10 kbar",
    "doi": "10.1093/petrology/egaa034",
    "ref": null,
    "code": "(s, P) => { const t = s.Trace; return (-4800 + 0.4748 * (100 * P - 1000)) / (log10(pos(num(t.Ti_zrc))) - 5.711 - log10(t.aTiO2) + log10(t.aSiO2)); }"
@@ -2579,6 +2591,176 @@
    "doi": "10.1007/s00410-021-01791-8",
    "ref": null,
    "code": "(s, P, opt) => { const g = s.Grt; return -8254.568 / (g.XCa_FMC * 3.023 + g.XCr * 2.307 + ln(niGrt(s) / niOl(opt)) - 2.639) + 0.15; }"
+  }
+ ],
+ "minerals": [
+  {
+   "code": "Ol",
+   "name": "Olivine",
+   "note": "forsterite to fayalite",
+   "T": 22,
+   "P": 1,
+   "other": 2
+  },
+  {
+   "code": "Opx",
+   "name": "Orthopyroxene",
+   "note": "enstatite, hypersthene",
+   "T": 19,
+   "P": 11,
+   "other": 0
+  },
+  {
+   "code": "Cpx",
+   "name": "Clinopyroxene",
+   "note": "augite, diopside, omphacite",
+   "T": 36,
+   "P": 21,
+   "other": 0
+  },
+  {
+   "code": "Grt",
+   "name": "Garnet",
+   "note": "almandine, pyrope, grossular",
+   "T": 23,
+   "P": 17,
+   "other": 0
+  },
+  {
+   "code": "Pl",
+   "name": "Plagioclase",
+   "note": "albite to anorthite",
+   "T": 14,
+   "P": 13,
+   "other": 3
+  },
+  {
+   "code": "Kfs",
+   "name": "Alkali feldspar",
+   "note": "sanidine, orthoclase, microcline",
+   "T": 6,
+   "P": 0,
+   "other": 0
+  },
+  {
+   "code": "Amp",
+   "name": "Amphibole",
+   "note": "hornblende, pargasite, tschermakite",
+   "T": 12,
+   "P": 19,
+   "other": 0
+  },
+  {
+   "code": "Bt",
+   "name": "Biotite",
+   "note": "also Mg-rich, phlogopite",
+   "T": 6,
+   "P": 6,
+   "other": 0
+  },
+  {
+   "code": "Ms",
+   "name": "Muscovite",
+   "note": "phengite, white mica",
+   "T": 2,
+   "P": 5,
+   "other": 0
+  },
+  {
+   "code": "Chl",
+   "name": "Chlorite",
+   "note": "clinochlore, chamosite",
+   "T": 1,
+   "P": 0,
+   "other": 0
+  },
+  {
+   "code": "Sp",
+   "name": "Chromite and spinel",
+   "note": "Cr–Al spinel",
+   "T": 4,
+   "P": 0,
+   "other": 1
+  },
+  {
+   "code": "Mt",
+   "name": "Magnetite",
+   "note": "titanomagnetite, ulvöspinel",
+   "T": 1,
+   "P": 0,
+   "other": 2
+  },
+  {
+   "code": "Ilm",
+   "name": "Ilmenite",
+   "note": "ilmenite–hematite",
+   "T": 1,
+   "P": 0,
+   "other": 1
+  },
+  {
+   "code": "Zrc",
+   "name": "Zircon",
+   "note": "Ti, Ce, U in ppm; presence only, with a melt",
+   "T": 7,
+   "P": 0,
+   "other": 1
+  },
+  {
+   "code": "Rt",
+   "name": "Rutile",
+   "note": "Zr in ppm",
+   "T": 7,
+   "P": 0,
+   "other": 0
+  },
+  {
+   "code": "Ttn",
+   "name": "Titanite",
+   "note": "sphene; Zr in ppm",
+   "T": 1,
+   "P": 0,
+   "other": 0
+  },
+  {
+   "code": "Qz",
+   "name": "Quartz",
+   "note": "Ti in ppm, or presence only",
+   "T": 4,
+   "P": 0,
+   "other": 0
+  },
+  {
+   "code": "Gr",
+   "name": "Graphite",
+   "note": "Raman spectrum",
+   "T": 3,
+   "P": 0,
+   "other": 0
+  },
+  {
+   "code": "Ap",
+   "name": "Apatite",
+   "note": "presence only, with a melt analysis",
+   "T": 2,
+   "P": 0,
+   "other": 0
+  },
+  {
+   "code": "Als",
+   "name": "Kyanite, sillimanite or andalusite",
+   "note": "presence only",
+   "T": 0,
+   "P": 0,
+   "other": 0
+  },
+  {
+   "code": "Liq",
+   "name": "Melt",
+   "note": "glass, or whole rock taken as melt",
+   "T": 45,
+   "P": 19,
+   "other": 6
   }
  ],
  "domains": {

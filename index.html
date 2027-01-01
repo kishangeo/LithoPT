@@ -9,18 +9,18 @@
   <link rel="apple-touch-icon" href="LithoPT_Logo_HighRes.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>LithoPT | Browser-based thermobarometry</title>
-  <meta name="description" content="Free, open-source thermobarometry in the browser: 190 mineral and melt thermometers and barometers, coupled P–T solutions and Monte Carlo uncertainty.">
+  <meta name="description" content="Free, open-source thermobarometry in the browser: 191 mineral and melt thermometers and barometers, coupled P–T solutions and Monte Carlo uncertainty.">
   <link rel="canonical" href="https://lithopt.vercel.app/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://lithopt.vercel.app/">
   <meta property="og:title" content="LithoPT | Browser-based thermobarometry">
-  <meta property="og:description" content="Free, open-source thermobarometry in the browser: 190 mineral and melt thermometers and barometers, coupled P–T solutions and Monte Carlo uncertainty.">
+  <meta property="og:description" content="Free, open-source thermobarometry in the browser: 191 mineral and melt thermometers and barometers, coupled P–T solutions and Monte Carlo uncertainty.">
   <meta property="og:image" content="https://lithopt.vercel.app/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="LithoPT logo with the text: browser-based thermobarometry">
   <meta name="twitter:card" content="summary_large_image">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"LithoPT","applicationCategory":"ScientificApplication","operatingSystem":"Web browser","url":"https://lithopt.vercel.app/","description":"Free, open-source thermobarometry in the browser: 190 mineral and melt thermometers and barometers, coupled P–T solutions and Monte Carlo uncertainty.","softwareVersion":"4.13.0","license":"https://opensource.org/licenses/MIT","author":{"@type":"Person","name":"Kishan Tiwari"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"LithoPT","applicationCategory":"ScientificApplication","operatingSystem":"Web browser","url":"https://lithopt.vercel.app/","description":"Free, open-source thermobarometry in the browser: 191 mineral and melt thermometers and barometers, coupled P–T solutions and Monte Carlo uncertainty.","softwareVersion":"4.14.0","license":"https://opensource.org/licenses/MIT","author":{"@type":"Person","name":"Kishan Tiwari"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
   <meta name="color-scheme" content="light dark">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.googletagmanager.com; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; img-src 'self' data: https://*.google-analytics.com https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
@@ -230,10 +230,12 @@
                   <div class="form-group"><label for="mcN">Iterations N</label><input type="number" inputmode="decimal" id="mcN" class="text-input" value="1000" min="100" max="20000" step="100"></div>
                   <div class="form-group"><label for="mcRel">Relative 1σ per oxide</label><div class="input-unit"><input type="number" inputmode="decimal" id="mcRel" class="text-input" value="2" step="0.5" min="0"><span>%</span></div></div>
                   <div class="form-group"><label for="mcFloor">Absolute 1σ floor</label><div class="input-unit"><input type="number" inputmode="decimal" id="mcFloor" class="text-input" value="0.02" step="0.01" min="0"><span>wt%</span></div></div>
+                  <div class="form-group"><label for="mcH2O">Melt H₂O, 1σ</label><div class="input-unit"><input type="number" inputmode="decimal" id="mcH2O" class="text-input" value="0" step="0.1" min="0" aria-describedby="mcH2ONote"><span>wt%</span></div></div>
                   <div class="form-group"><label for="mcSeed">Random seed</label><input type="number" inputmode="decimal" id="mcSeed" class="text-input" value="42"></div>
                 </div>
                 <label class="switch"><input type="checkbox" id="mcCal" checked><span class="switch-track"></span>Also propagate calibration error (SEE of both equations) — the σ to report</label>
                 <p class="form-hint">Every oxide of every phase is perturbed independently (σ = max(rel·x, floor)); components are recomputed and the coupled system re-solved for each draw. Optionally, each draw also receives Gaussian offsets with the standard errors of the two equations: measured on independent experiments where available, else published.</p>
+                <p class="form-hint" id="mcH2ONote">Melt H₂O: enter the uncertainty of your water content if it is an estimate. With 0 it is treated like the other oxides. It has no effect when no melt H₂O is entered.</p>
               </details>
               <div class="grid-2col compact-grid cond-grid">
                 <div class="form-group" style="grid-column:1/-1"><label for="depthModel">Pressure → depth</label><select id="depthModel" class="select-input"></select></div>
@@ -323,11 +325,12 @@
               <div class="action-buttons-group">
                 <button id="batchPasteBtn" class="btn btn-sm btn-ghost" type="button"><span>Paste table</span></button>
                 <button id="batchTemplateBtn" class="btn btn-sm btn-ghost"><svg class="ico"><use href="#i-down"/></svg><span>Download template</span></button>
+                <button id="batchMatchBtn" class="btn btn-sm btn-ghost" type="button" title="Test every mineral without a melt against every melt of the table" hidden><span>Match minerals with melts</span></button>
                 <button id="batchPlotBtn" class="btn btn-sm btn-ghost" disabled><svg class="ico"><use href="#i-pt"/></svg><span>Plot on P–T diagram</span></button>
                 <button id="batchExportBtn" class="btn btn-sm btn-success" disabled><svg class="ico"><use href="#i-table"/></svg><span>Export results</span></button>
               </div>
             </div>
-            <p class="panel-desc">One row per sample. Columns are named <code>Phase_Oxide</code> (e.g. <code>Grt_FeOt</code>, <code>Liq_H2O</code>, <code>Trace_Ti_zrc</code>) or <code>SiO2_Cpx</code>, plus <code>Sample</code>, <code>P_kbar</code> and <code>T_C</code>. A blank P or T is calculated, not read as zero. Unrecognised columns are listed, not guessed. Every equation whose phases are present is evaluated.</p>
+            <p class="panel-desc">One row per sample. Columns are named <code>Phase_Oxide</code> (e.g. <code>Grt_FeOt</code>, <code>Liq_H2O</code>, <code>Trace_Ti_zrc</code>) or <code>SiO2_Cpx</code>, plus <code>Sample</code>, <code>P_kbar</code> and <code>T_C</code>. A blank P or T is calculated, not read as zero. Unrecognised columns are listed, not guessed. Every equation whose phases are present is evaluated. Crystals and melts in separate rows can be matched with each other.</p>
             <div class="dropzone" id="csvDropzone" tabindex="0" role="button" aria-label="Choose a CSV or Excel file">
               <svg class="dropzone-icon"><use href="#i-cloud"/></svg>
               <p class="dropzone-text">Drop a CSV or Excel (.xlsx) file here or <span class="browse-link">click to choose</span></p>

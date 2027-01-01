@@ -374,10 +374,11 @@ select[multiple] option { padding: 0.35rem 0.5rem; border-radius: 5px; }
 .domain-why { display: block; margin-top: 0.2rem; color: var(--muted); }
 .ml-why summary { cursor: pointer; font-size: 0.85rem; }
 .ml-value { font-family: var(--font-mono); font-size: 1.05rem; }
-.ens-detail { margin-top: 0.7rem; font-size: 0.82rem; }
+.ens-detail { margin-top: 0.7rem; font-size: 0.82rem; overflow-x: auto; }
+@media (max-width: 600px) { .ens-detail td, .ens-detail th { padding: 0.4rem 0.3rem; } .ens-detail th { letter-spacing: 0; white-space: normal; } }
 .ens-detail summary { cursor: pointer; font-weight: 600; padding: 0.3rem 0; }
 .conv-item:last-child { border-bottom: 0; }
-.conv-lbl { color: var(--text-2); }
+.conv-lbl { color: var(--text-2); min-width: 10rem; } /* long values must not squeeze the label */
 .conv-val { font-weight: 600; font-family: var(--font-mono); font-size: 0.79rem; text-align: right; font-variant-numeric: tabular-nums; }
 .kpi-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin: 0.6rem 0 0.5rem; }
 .kpi { position: relative; overflow: hidden; border-radius: 11px; padding: 0.85rem 1rem; color: #fff; }
@@ -939,6 +940,7 @@ th[title] { text-decoration: underline dotted var(--border-strong); text-underli
 .advisor[open] > summary::before { content: "▾"; }
 .advisor[open] > summary { margin-bottom: 0.9rem; }
 .advisor .chip[aria-checked="true"] .phase-abbr { color: inherit; }
+.advisor .chip small { display: block; font-weight: 400; font-size: 0.7rem; color: var(--text-2); }
 .adv-systems { display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 0.8rem 0; }
 .adv-systems p { flex-basis: 100%; margin: 0; }
 .adv-system { display: flex; flex-direction: column; gap: 0.1rem; text-align: left; padding: 0.45rem 0.7rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; font-size: 0.8rem; cursor: pointer; }
