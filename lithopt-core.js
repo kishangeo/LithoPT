@@ -1,5 +1,5 @@
 /**
- * LithoPT core engine v4.15.0
+ * LithoPT core engine v4.16.0
  * Author: Kishan Tiwari <kishantiwari@iitkgp.ac.in>
  *
  * Pure, DOM-free calculation library: stoichiometry, mineral components, thermobarometric
@@ -19,7 +19,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const VERSION = "4.15.0";
+  const VERSION = "4.16.0";
   const R = 8.314462618; // J mol⁻¹ K⁻¹ (CODATA 2018)
   const ln = Math.log, log10 = Math.log10;
 
@@ -87,6 +87,7 @@
     };
   }
   function muscovite(comp) { return { cat: cationsPerOxygen(comp, 11) }; }
+  function cordierite(comp) { const c = cationsPerOxygen(comp, 18); return { cat: c, XMg: c.Mg / (c.Mg + c.Fe) }; } // all Fe as Fe2+
   /** Chlorite, 14 O, all Fe as Fe2+, with the site scheme of Bourdelle et al. (2013, Table 4): tetrahedral T2 (2 sites), M2 + M3 (4), M1 + M4 (2). Vacancies: half of Al(VI) − Al(IV). */
   function chlorite(comp) {
     const c = cationsPerOxygen(comp, 14), Al_IV = 4 - c.Si, Al_VI = c.Al - Al_IV, vac = (Al_VI - Al_IV) / 2, XMg = c.Mg / (c.Mg + c.Fe), mg1 = (2 - Al_IV - vac) * XMg;
@@ -158,7 +159,7 @@
   const MINERAL_BASIS = {
     Garnet: { nOx: 12, nCat: 8 }, Clinopyroxene: { nOx: 6, nCat: 4 }, Orthopyroxene: { nOx: 6, nCat: 4 },
     Olivine: { nOx: 4, nCat: 3 }, Spinel: { nOx: 4, nCat: 3 }, Ilmenite: { nOx: 3, nCat: 2 }, Plagioclase: { nOx: 8, nCat: 5 },
-    "Alkali feldspar": { nOx: 8, nCat: 5 }, Biotite: { nOx: 22, nCat: null }, Muscovite: { nOx: 11, nCat: null }, Chlorite: { nOx: 14, nCat: null }, Amphibole: { nOx: 23, nCat: null }
+    "Alkali feldspar": { nOx: 8, nCat: 5 }, Biotite: { nOx: 22, nCat: null }, Muscovite: { nOx: 11, nCat: null }, Chlorite: { nOx: 14, nCat: null }, Cordierite: { nOx: 18, nCat: null }, Calcite: { nOx: 1, nCat: null }, Amphibole: { nOx: 23, nCat: null }
   };
   /** Structural formula; Droop Fe3+ only where the ideal cation total is fixed. */
   function structuralFormula(mineral, comp) {
@@ -176,6 +177,7 @@
   // ---------------------------------------------------------------------------
   const SYSTEMS = {
     grt_bt: { name: "Garnet–biotite (metapelite)", phases: ["Grt", "Bt"] },
+    grt_crd: { name: "Garnet–cordierite (metapelite, granulite)", phases: ["Grt", "Crd"] },
     grt_cpx: { name: "Garnet–clinopyroxene", phases: ["Grt", "Cpx"] },
     grt_opx: { name: "Garnet–orthopyroxene", phases: ["Grt", "Opx"] },
     gasp: { name: "GASP (garnet–Al2SiO5–plagioclase–quartz)", phases: ["Grt", "Pl"] },
@@ -186,6 +188,7 @@
     bt_only: { name: "Biotite-only (metapelite: Ti)", phases: ["Bt"] },
     ms_only: { name: "Muscovite-only (metapelite: Ti)", phases: ["Ms"] },
     chl_qz: { name: "Chlorite–quartz (diagenetic, hydrothermal and low-grade rocks)", phases: ["Chl"] },
+    cal_dol: { name: "Calcite with dolomite (marble, carbonatite)", phases: ["Cal"] },
     grt_opx_pl: { name: "Garnet–orthopyroxene–plagioclase–quartz (granulite)", phases: ["Grt", "Opx", "Pl"] },
     grt_cpx_pl: { name: "Garnet–clinopyroxene–plagioclase–quartz (granulite)", phases: ["Grt", "Cpx", "Pl"] },
     grt_amp_pl: { name: "Garnet–hornblende–plagioclase–quartz (garnet amphibolite)", phases: ["Grt", "Amp", "Pl"] },
@@ -218,8 +221,10 @@
     c13.sum = 13 + c13.Ca + c13.Na + c13.K;
     return { c13, c23: cationsPerOxygen(comp, 23), MgNo: cat.Mg / (cat.Mg + cat.Fe) };
   }
+  /** Calcite (Ca,Mg,Fe)CO3: mole fractions of the three carbonates; cations on 1 oxygen, CO2 left out. */
+  function calcite(comp) { const c = cationsPerOxygen(comp, 1), z = c.Ca + c.Mg + c.Fe; return { cat: c, XMg: c.Mg / z, XFe: c.Fe / z, XMn: c.Mn / c.sum }; }
   const PHASE_MODEL = {
-    Grt: garnet, Bt: biotite, Ms: muscovite, Chl: chlorite, Cpx: clinopyroxene, Opx: orthopyroxene, Pl: feldspar, Kfs: feldspar, Ol: olivine, Sp: spinel, Ilm: ilmenite, Liq: liquid, Amp: amphibole,
+    Grt: garnet, Bt: biotite, Ms: muscovite, Chl: chlorite, Crd: cordierite, Cal: calcite, Cpx: clinopyroxene, Opx: orthopyroxene, Pl: feldspar, Kfs: feldspar, Ol: olivine, Sp: spinel, Ilm: ilmenite, Liq: liquid, Amp: amphibole,
     Trace: (t) => Object.assign({}, t)
   };
 
@@ -726,6 +731,36 @@
       } },
 
     // Almandine + 3 Mg-celadonite = pyrope + 3 Fe-celadonite, fitted to garnet–biotite temperatures. Checked on Figs 3a and 4e of the paper
+    // Anovitz & Essene (1987), eqs 23 and 31 with Table 3 (T in K): the calcite side of the calcite–dolomite solvus and its shift with FeCO3
+    { id: "T_Anovitz1987", system: "cal_dol", kind: "T", src: PUB, name: "Anovitz & Essene (1987), calcite–dolomite", doi: "10.1093/petrology/28.2.389", see: "±10–43 °C", trange: [200, 900], tnote: "the temperatures of its fit", tmin: 273.15,
+      range: "Calcite that grew next to dolomite or ankerite; solvus from experiments corrected to 2 kbar, well known only at 500–800 °C. No pressure term. Error: the authors' value for 500–800 °C, then RMSE on five iron-bearing calcites whose temperatures (±50 °C) were estimated from metamorphic grade",
+      limit: (s) => outOf([["X(MgCO3) of calcite", s.Cal.XMg, 0.012, 0.2], ["X(FeCO3) of calcite", s.Cal.XFe, 0, 0.2], ["X(MnCO3) of calcite", s.Cal.XMn, 0, 0.06]]),
+      fn: (s) => { const x = s.Cal.XMg, f = s.Cal.XFe; return pos(-2360 * x - 0.01345 / x ** 2 + 2620 * x * x + 2608 * Math.sqrt(x) + 334 + 1718 * f - 10610 * f * f + 22.49 * f / x - 26260 * f * x + 1.333 * (f / x) ** 2 + 3283700 * (f * x) ** 2); } },
+    // Kaneko & Miyano (2004), eq. 13 with A5–A7: one Fe–Mg exchange, garnet after Berman (1990) with averaged parameters (those of Holdaway, 2000), J and bar. Fe2+ = 0.97 (garnet) and 0.985 (cordierite) of all Fe. Their erratum (2006) concerns garnet–biotite only
+    { id: "T_Kaneko2004", system: "grt_crd", kind: "T", src: PUB, name: "Kaneko & Miyano (2004), garnet–cordierite", doi: "10.1016/j.lithos.2003.12.009", see: "±45–70 °C", trange: [500, 1050], tnote: "its experiments (650–1050 °C) and the rocks it was applied to (500–750 °C)",
+      range: "Metapelites and granulites; experiments at 650–1050 °C and 4–12 kbar; with terms for Ca and Mn in garnet. Error: the authors' value, then RMSE on 61 rocks with assigned temperatures (Bhattacharya et al., 1988)",
+      limit: (s) => { const g = garnetSites(s); return outOf([["cordierite Mg/(Mg + Fe)", s.Crd.XMg, 0.4, 0.95], ["garnet X(Mg)", g[1], 0.09, 0.75], ["garnet X(Ca)", g[2], 0, 0.08], ["garnet X(Mn)", g[3], 0, 0.28]]); },
+      fn: (s, P) => {
+        const [f, m, c, n] = garnetSites(s), x = s.Crd.XMg, y = 0.985 * (1 - x), d = x - y;
+        const H = -1891 * m * m - 3874 * f * f - 1942 * c * c - 13211 * n * n + 11529 * m * f - 20278 * f * c - 24668 * m * c - 14202 * f * n - 12219 * m * n - 25418 * c * n;
+        const E = -2 * m * m - 1.83 * f * f - 1.07 * c * c - 7.67 * n * n + 7.66 * m * f - 7.01 * f * c - 5.87 * m * c - 7.59 * f * n - 7.75 * m * n - 11.42 * c * n;
+        const V = -0.009 * c * c - 0.005 * n * n - 0.009 * f * c + 0.067 * m * c - 0.005 * f * n - 0.005 * m * n + 0.005 * c * n;
+        return (26144.7 + (0.122 - V) * (1000 * P - 1) - H + 80.44 * d) / pos(12.7094 + R * ln(f / m * (x / y)) - E - 1.642 * d);
+      } },
+    // Dwivedi et al. (1998), eq. 8 (T1). Their eq. 9 (T2) counts the Fe–Mg–Ca term of garnet twice (Kaneko & Miyano, 2004) and is left out; it differs by less than 30 °C
+    { id: "T_Dwivedi1998", system: "grt_crd", kind: "T", src: PUB, name: "Dwivedi et al. (1998), garnet–cordierite T1", doi: "10.1127/ejm/10/2/0281", see: "±39–78 °C", trange: [650, 1000], tnote: "the temperatures of its experiments",
+      range: "Experiments at 650–1000 °C and 4–12 kbar; no term for Mn in garnet; all Fe as Fe2+. Error: RMSE on its 174 experiments (22 °C without three runs that had probably not reached equilibrium), then on 61 rocks with assigned temperatures (Bhattacharya et al., 1988)",
+      limit: (s) => outOf([["cordierite Mg/(Mg + Fe)", s.Crd.XMg, 0.37, 0.95], ["garnet Mg/(Mg + Fe)", s.Grt.MgNo, 0.1, 0.8], ["garnet X(Mn)", s.Grt.XSps, 0, 0.05]]),
+      fn: (s, P) => {
+        const { Fe, Mg, Ca } = s.Grt.cat, [f, m, c] = shares([Fe, Mg, Ca]), x = s.Crd.XMg;
+        const A = -8055 * m * m - 7422 * f * f + 30954 * f * m + 1073 * c * c - 12076 * c * f - 43454 * c * m + 10464 * c * (m - f), B = 7.36 * m * m + 4.13 * f * f - 22.98 * f * m - 4.01 * c * c + 10.34 * c * f + 13.88 * c * m - 2.11 * c * (m - f);
+        return (27018 + 0.13 * (1000 * P - 1) + 2024 * (2 * x - 1) - A) / pos(R * ln(f / m * (x / (1 - x))) + 12.8 + B);
+      } },
+    // Bhattacharya et al. (1988), eq. 6 (P in bar there). The factors are their 9.34 kJ (cordierite), 2500 and 3000 cal (garnet, Ganguly & Saxena, 1984) over R
+    { id: "T_Bhattacharya1988", system: "grt_crd", kind: "T", src: PUB, name: "Bhattacharya et al. (1988), garnet–cordierite", doi: null, ref: "Am. Mineral. 73, 338–344", see: "±65–88 °C", trange: [685, 875], tnote: "the temperatures of its calibration rocks",
+      range: "Granulites and contact aureoles; fitted to natural pairs assigned 685–875 °C and 3.5–7.7 kbar; all Fe as Fe2+. Error: the authors' value (60 °C in 61 of their rocks), then RMSE on 174 experiments: too low by 20 °C at 650–750 °C and by 160 °C at 1000 °C",
+      limit: (s) => outOf([["cordierite Mg/(Mg + Fe)", s.Crd.XMg, 0.38, 0.92], ["garnet X_Grs + X_Sps", s.Grt.XGrs + s.Grt.XSps, -Infinity, 0.24]]),
+      fn: (s, P) => { const g = s.Grt, x = s.Crd.XMg; return (1814 + 15.2 * P + 1122 * (2 * x - 1) - 1258 * (g.XPrp - g.XAlm) + 1510 * (g.XGrs + g.XSps)) / pos(1.028 - ln((1 - x) / x / (g.XAlm / g.XPrp))); } },
     { id: "T_WuZhao2006", system: "grt_ms", kind: "T", src: PUB, name: "Garnet–muscovite, Wu & Zhao (2006)", doi: "10.1093/petrology/egl047", see: "±70 °C", prange: [0.8, 11.1],
       range: "Metapelites, 452–758 °C, 0.8–11.1 kbar; for rocks without biotite. Error: the absolute error expected by the authors; the scatter against garnet–biotite temperatures of 209 rocks (58 °C) combined with the 25 °C of those temperatures gives 63 °C",
       limit: (s) => gmLimit(Object.assign({}, s, { Pl: null })),
@@ -835,6 +870,11 @@
     // Their Table 2: all samples metamorphosed at 410–655 °C have widths of 32–44 cm⁻¹, as the one at 380 °C (42.5)
     { id: "T_Kouketsu2014_Raman", system: "trace", kind: "T", src: PUB, name: "Raman of graphite (D1 width), Kouketsu et al. (2014)", doi: "10.1111/iar.12057", see: "±30 °C", trange: [150, 400], tnote: "the temperatures of its calibration samples", tmin: 273.15,
       range: "Low-grade metamorphism of sedimentary rocks, 150–400 °C; mean width of many spectra; not for meteorites", inputs: ["FWHM_D1"], fn: (s) => 478 - 2.15 * s.Trace.FWHM_D1 + 273.15 },
+
+    // ---- Monazite next to xenotime: Gratz & Heinrich (1997), eq. 1, X = (1.459 + 0.0852 P) exp(0.002274 t) / 100 with t in °C, solved for t ----
+    { id: "T_Gratz1997_Mnz", system: "trace", kind: "T", src: PUB, name: "Monazite–xenotime, Gratz & Heinrich (1997)", doi: "10.2138/am-1997-7-816", see: "±37–65 °C", trange: [300, 1000], tnote: "the temperatures of its experiments", tmin: 273.15, prange: [2, 15],
+      range: "Experiments with (Ce,Y)PO4, 300–1000 °C, 2–15 kbar; natural metapelites of 400–700 °C follow the same curve when Y + Gd to Lu are added up. Only for monazite that grew next to xenotime; without xenotime the result is a minimum. Error: RMSE on 20 experiments with compositions from X-ray diffraction, then on 7 with the microprobe",
+      inputs: ["XY_mnz"], limit: (s) => outOf([["X(Y + Gd to Lu) of monazite", s.Trace.XY_mnz, 0.03, 0.2]]), fn: (s, P) => ln(pos(100 * s.Trace.XY_mnz / (1.459 + 0.0852 * P))) / 0.002274 + 273.15 },
 
     // ---- Accessory-mineral saturation; D_Zr = 497,644 ppm (stoichiometric Zr in zircon) / Zr_melt; apatite 42 wt% P2O5 ----
     { id: "T_Watson1983_Zrc", system: "liq_only", kind: "T", src: PUB, name: "Zircon saturation, Watson & Harrison (1983)", doi: "10.1016/0012-821X(83)90211-X", see: "±30–70 °C",
@@ -1540,12 +1580,12 @@
   const MINERALS = {
     Ol: ["Olivine", "forsterite to fayalite"], Opx: ["Orthopyroxene", "enstatite, hypersthene"], Cpx: ["Clinopyroxene", "augite, diopside, omphacite"], Grt: ["Garnet", "almandine, pyrope, grossular"],
     Pl: ["Plagioclase", "albite to anorthite"], Kfs: ["Alkali feldspar", "sanidine, orthoclase, microcline"], Amp: ["Amphibole", "hornblende, pargasite, tschermakite"], Bt: ["Biotite", "also Mg-rich, phlogopite"],
-    Ms: ["Muscovite", "phengite, white mica"], Chl: ["Chlorite", "clinochlore, chamosite"], Sp: ["Chromite and spinel", "Cr–Al spinel"], Mt: ["Magnetite", "titanomagnetite, ulvöspinel"], Ilm: ["Ilmenite", "ilmenite–hematite"],
-    Zrc: ["Zircon", "Ti, Ce, U in ppm; presence only, with a melt"], Rt: ["Rutile", "Zr in ppm"], Ttn: ["Titanite", "sphene; Zr in ppm"], Qz: ["Quartz", "Ti in ppm, or presence only"], Gr: ["Graphite", "Raman spectrum"],
+    Ms: ["Muscovite", "phengite, white mica"], Chl: ["Chlorite", "clinochlore, chamosite"], Crd: ["Cordierite", "Mg–Fe cordierite, sekaninaite"], Cal: ["Calcite", "with Mg, next to dolomite"], Dol: ["Dolomite", "or ankerite; presence only"], Sp: ["Chromite and spinel", "Cr–Al spinel"], Mt: ["Magnetite", "titanomagnetite, ulvöspinel"], Ilm: ["Ilmenite", "ilmenite–hematite"],
+    Zrc: ["Zircon", "Ti, Ce, U in ppm; presence only, with a melt"], Rt: ["Rutile", "Zr in ppm"], Ttn: ["Titanite", "sphene; Zr in ppm"], Mnz: ["Monazite", "Y + Gd to Lu, next to xenotime"], Qz: ["Quartz", "Ti in ppm, or presence only"], Gr: ["Graphite", "Raman spectrum"],
     Ap: ["Apatite", "presence only, with a melt analysis"], Als: ["Kyanite, sillimanite or andalusite", "presence only"], Liq: ["Melt", "glass, or whole rock taken as melt"] };
-  const TRACE_MINERAL = { Ti_zrc: "Zrc", Ce_zrc: "Zrc", U_zrc: "Zrc", Zr_rt: "Rt", Zr_ttn: "Ttn", Ti_qz: "Qz", Ti_bt_apfu: "Bt", R2_Raman: "Gr", FWHM_D1: "Gr" };
+  const TRACE_MINERAL = { Ti_zrc: "Zrc", Ce_zrc: "Zrc", U_zrc: "Zrc", Zr_rt: "Rt", Zr_ttn: "Ttn", Ti_qz: "Qz", Ti_bt_apfu: "Bt", R2_Raman: "Gr", FWHM_D1: "Gr", XY_mnz: "Mnz" };
   /** Minerals that must be in the rock but are not analysed ("a/b": either of them). */
-  const PRESENT = { gasp: ["Als", "Qz"], bt_ms: ["Als", "Qz", "Ilm"], grt_bt_pl: ["Qz"], grt_ms_pl: ["Qz"], grt_opx_pl: ["Qz"], grt_cpx_pl: ["Qz"], grt_amp_pl: ["Qz"], chl_qz: ["Qz"], bt_only: ["Ilm/Rt"], ms_only: ["Ilm", "Als"] };
+  const PRESENT = { gasp: ["Als", "Qz"], bt_ms: ["Als", "Qz", "Ilm"], grt_bt_pl: ["Qz"], grt_ms_pl: ["Qz"], grt_opx_pl: ["Qz"], grt_cpx_pl: ["Qz"], grt_amp_pl: ["Qz"], chl_qz: ["Qz"], cal_dol: ["Dol"], bt_only: ["Ilm/Rt"], ms_only: ["Ilm", "Als"] };
   /** Codes of the minerals whose analysis an equation uses. */
   const mineralsOf = (e) => e.system === "trace" ? [TRACE_MINERAL[e.inputs[0]]] : SYSTEMS[e.system].phases.map((p) => p === "Sp" && e.system !== "ol_sp" ? "Mt" : p);
   /** Codes of the minerals a sample holds: analysed, measured or named by the user. */
@@ -1885,10 +1925,10 @@
   try { DOMAINS = typeof module === "object" && module.exports ? require("./lithopt-domains.js") : (typeof self !== "undefined" ? self.LithoPT_DOMAINS || null : null); } catch (e) { DOMAINS = null; }
   const DOMAIN_OF = {};
   if (DOMAINS) for (const [k, d] of Object.entries(DOMAINS)) for (const id of d.equations) DOMAIN_OF[id] = k;
-  // ponytail: equations without a calibration data set are checked against the T or P span stated in their range text only
+  // ponytail: equations without a calibration data set are checked against the T or P span stated in their range text only (T: trange, if given)
   function statedRange(eqId, v) {
     const e = EQ[eqId]; if (!e) return null;
-    const m = (e.range || "").match(e.kind === "T" ? /(\d+)\s*[–-]\s*(\d+)\s*°C/ : e.kind === "P" ? /(\d+(?:\.\d+)?)\s*[–-]\s*(\d+(?:\.\d+)?)\s*kbar/ : /^$x/);
+    const m = e.kind === "T" && e.trange ? ["", ...e.trange.map(String)] : (e.range || "").match(e.kind === "T" ? /(\d+)\s*[–-]\s*(\d+)\s*°C/ : e.kind === "P" ? /(\d+(?:\.\d+)?)\s*[–-]\s*(\d+(?:\.\d+)?)\s*kbar/ : /^$x/);
     if (!m) return null;
     if (!Number.isFinite(v)) return { lo: m[1], hi: m[2] };
     const x = e.kind === "T" ? v - 273.15 : v;
@@ -2122,11 +2162,13 @@
     Bt: [11, [[(c) => c.Si, 2.5, 3.1], [(c) => c.K + c.Na, 0.7, 1.1], [(c) => c.Fe + c.Mg, 1.2, 3], [(c) => c.Ca, 0, 0.1]], [92, 98]],
     Ms: [11, [[(c) => c.Si, 2.9, 3.6], [(c) => c.Al, 2.0, 3.1], [(c) => c.K + c.Na, 0.7, 1.1], [(c) => c.Fe + c.Mg, 0, 0.6]], [92, 97]],
     Chl: [14, [[(c) => c.Si, 2.3, 3.6], [(c) => c.Al, 1.4, 3.6], [(c) => c.Fe + c.Mg, 3, 5.6], [(c) => c.K + c.Na + c.Ca, 0, 0.15]], [84, 91]],
+    Crd: [18, [[(c) => c.Si, 4.85, 5.15], [(c) => c.Al, 3.8, 4.15], [(c) => c.Fe + c.Mg + c.Mn, 1.8, 2.15], [(c) => c.Ca + c.K, 0, 0.1]], [96, 101]], // H2O and CO2 in the channels lower the total
+    Cal: [1, [[(c) => c.Ca, 0.75, 1.01], [(c) => c.Mg + c.Fe + c.Mn, 0, 0.25], [(c) => c.Si + c.Al, 0, 0.01]], [50, 60]], // CO2 not analysed
     Amp: [23, [[(c) => c.Si, 5.5, 8.0], [(c) => c.sum, 15.0, 16.2], [(c) => c.Ca + c.Na + c.K, 1.5, 3.2], [(c) => c.Fe + c.Mg, 3, 5.5], [(c) => c.Ca, 0, 2.1], [(c) => c.K, 0, 0.6]], [95, 98.8]],
     Sp: [4, [[(c) => c.Si, 0, 0.15], [(c) => c.sum, 2.9, 4], [(c) => c.Ti, 0, 0.95]], [90, 102]], // sums above 3 (spinel) and 2 (ilmenite): Fe3+ counted as FeO
     Ilm: [3, [[(c) => c.Ti, 0.65, 1.1], [(c) => c.sum, 1.9, 2.33], [(c) => c.Si, 0, 0.05]], [92, 102]]
   };
-  const CLASS_NAME = { Grt: "garnet", Cpx: "clinopyroxene", Opx: "orthopyroxene", Ol: "olivine", Pl: "plagioclase", Kfs: "alkali feldspar", Bt: "biotite", Ms: "muscovite", Chl: "chlorite", Amp: "amphibole", Sp: "spinel", Ilm: "ilmenite", Liq: "glass / whole rock" };
+  const CLASS_NAME = { Grt: "garnet", Cpx: "clinopyroxene", Opx: "orthopyroxene", Ol: "olivine", Pl: "plagioclase", Kfs: "alkali feldspar", Bt: "biotite", Ms: "muscovite", Chl: "chlorite", Crd: "cordierite", Cal: "calcite", Amp: "amphibole", Sp: "spinel", Ilm: "ilmenite", Liq: "glass / whole rock" };
   /**
    * Guess the mineral from an oxide analysis. Each candidate is scored 0–1 by how well cations on its oxygen basis and the
    * analytical total fit the windows above (1 inside a window, falling linearly to 0 half a window-width outside it, or 1 wt% for the total).
@@ -2137,6 +2179,7 @@
     const fit = (v, lo, hi, w = Math.max((hi - lo) / 2, 0.05)) => { if (!Number.isFinite(v)) return 0; if (v >= lo && v <= hi) return 1; const d = v < lo ? lo - v : v - hi; return Math.max(0, 1 - d / w); };
     const cands = [];
     for (const [ph, [nOx, checks, tot]] of Object.entries(CLASS_RULES)) {
+      if (ph === "Cal" && num(comp.P2O5) > 2) continue; // apatite
       let c;
       try { c = cationsPerOxygen(comp, nOx); } catch (e) { continue; }
       const parts = checks.map(([f, lo, hi]) => fit(f(c), lo, hi)).concat(fit(total, tot[0], tot[1], 1));
@@ -2148,7 +2191,7 @@
       ambiguous: !!(best.phase !== "Liq" && cands[1] && cands[0].score - cands[1].score < 0.1), candidates: cands.slice(0, 3) };
   }
 
-  const TOTAL_OK = { Sp: [97, 102], Ilm: [97, 102], Bt: [92, 98], Ms: [92, 97], Chl: [84, 91], Amp: [95, 99.5], Liq: [0, 102] }; // others 98.5–101.5
+  const TOTAL_OK = { Sp: [97, 102], Ilm: [97, 102], Bt: [92, 98], Ms: [92, 97], Chl: [84, 91], Crd: [96, 101], Cal: [50, 60], Amp: [95, 99.5], Liq: [0, 102] }; // others 98.5–101.5
   const sampleTotal = (c) => MINERAL_OXIDES.concat(["P2O5", "H2O"]).reduce((a, o) => a + num(c[o]), 0);
   /** Pairs of phases with identical analyses, usually a row or column pasted twice. */
   function copiedPhases(sample) {
@@ -2223,6 +2266,7 @@
       if (AL_IN_HBL.test(e.id) && !gr && !s.Liq) why.push("⚠ made for granitoids near their solidus: if this rock is one, tick it in the Calculator, system Amphibole-only");
       if (reset) why.push("⚠ Fe–Mg exchange goes on during slow cooling: in 281 granulites it gave on average 84–121 °C less than Al in orthopyroxene (Pattison et al., 2003)");
       if (e.system === "bt_ms") why.push("⚠ the pressure follows mainly from the temperature and the Al₂SiO₅ mineral you chose; without rutile in the rock it is an upper limit");
+      if (e.system === "grt_crd") why.push("⚠ a rough estimate: in 61 granulites and contact rocks with assigned temperatures of 710–800 °C, no garnet–cordierite thermometer separates the cooler from the hotter ones. Fe–Mg exchange that went on during cooling may be the reason");
       if (["grt_ms", "ms_only"].includes(e.system)) why.push("⚠ a rough estimate: in natural metapelites its error is no smaller than that of assuming 600 °C for every rock");
       if (doubt) why.push("⚠ Putirka (2008) recommends the plagioclase–melt barometer only for compositions very similar to the experiments; the barometers with pyroxene or amphibole are preferred");
       if (gasp) why.push("⚠ needs kyanite or sillimanite in the rock; without one the pressure is only an upper limit");

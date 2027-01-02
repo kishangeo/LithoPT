@@ -10,7 +10,7 @@ Browser-based thermobarometry with source-verified equations, calibration-domain
 
 LithoPT is an open-source thermobarometry program that runs entirely in the web browser. It takes oxide analyses (wt%) of coexisting phases and computes:
 
-- temperatures, pressures, melt water contents and oxygen fugacity from 192 published equations in 32 equilibrium systems: mineral–mineral exchange and net-transfer equilibria (garnet–biotite, garnet–pyroxene, garnet–pyroxene–plagioclase–quartz, garnet–hornblende–plagioclase–quartz, garnet–biotite–plagioclase–quartz, GASP, biotite–muscovite, chlorite–quartz, two-pyroxene, olivine–spinel (chromite), magnetite–ilmenite), mineral–melt and melt-only equations (clinopyroxene, orthopyroxene, olivine, amphibole, plagioclase, alkali feldspar), amphibole and amphibole–plagioclase thermobarometers, two-feldspar, Ti-in-mica, trace-element and Ni-in-garnet thermometers;
+- temperatures, pressures, melt water contents and oxygen fugacity from 197 published equations in 34 equilibrium systems: mineral–mineral exchange and net-transfer equilibria (garnet–biotite, garnet–pyroxene, garnet–pyroxene–plagioclase–quartz, garnet–hornblende–plagioclase–quartz, garnet–biotite–plagioclase–quartz, GASP, biotite–muscovite, garnet–cordierite, calcite–dolomite, chlorite–quartz, two-pyroxene, olivine–spinel (chromite), magnetite–ilmenite), mineral–melt and melt-only equations (clinopyroxene, orthopyroxene, olivine, amphibole, plagioclase, alkali feldspar), amphibole and amphibole–plagioclase thermobarometers, two-feldspar, Ti-in-mica, trace-element and Ni-in-garnet thermometers;
 - Fe–Mg equilibrium tests for mineral–melt pairs and a calibration-domain check that flags analyses unlike an equation's calibration data;
 - intersections of any compatible thermometer–barometer pair;
 - model-choice uncertainty from all compatible thermometer × barometer pairs;
@@ -53,6 +53,14 @@ The calibration-domain check (shrinkage Mahalanobis D² of an analysis from an e
 4. Open *P–T & Monte Carlo*, pick one thermometer and one barometer, and press *Solve P–T* for the intersection and its correlated uncertainty. *Run model ensemble* solves all compatible pairs.
 5. *Share* gives a link that reproduces the calculation exactly, and the list of papers to cite.
 6. *Interpretation report* (below the results in either tab) explains the result in words and downloads it as Markdown or prints it to PDF.
+
+### New in 4.16.0
+
+- **Cordierite.** New mineral and new system garnet–cordierite, for metapelites, granulites and contact aureoles, with three Fe–Mg thermometers: Kaneko & Miyano ([2004](https://doi.org/10.1016/j.lithos.2003.12.009)), Dwivedi et al. ([1998](https://doi.org/10.1127/ejm/10/2/0281)) and Bhattacharya et al. (1988, American Mineralogist 73, 338–344). They were compared with 174 published experiments: Dwivedi et al., who fitted their equation to most of them, follow them best; Bhattacharya et al. are 60 °C too low on average and 160 °C too low at 1000 °C. In 61 natural rocks no one of the three separates the cooler from the hotter ones, so LithoPT calls the result a rough estimate.
+- **Calcite with dolomite.** New mineral and new system for marbles and carbonatites: the calcite–dolomite thermometer of Anovitz & Essene ([1987](https://doi.org/10.1093/petrology/28.2.389)), with its correction for iron.
+- **P–T tab.** It now says so when the minerals entered give only a temperature or only a pressure, and what to do then.
+- **Olivine–spinel.** The temperature range shown for Li et al. (1995) and Ballhaus et al. (1991) now includes the peridotites their authors applied them to, from 800 °C.
+- **Monazite next to xenotime.** The thermometer of Gratz & Heinrich ([1997](https://doi.org/10.2138/am-1997-7-816)) from the yttrium and heavy rare earth content of monazite, tested on 27 compositions from its experiments.
 
 ### New in 4.15.0
 
@@ -348,7 +356,7 @@ L.monteCarloPT("T_Brey1990", "P_Brey1990", sample, { N: 1000, rel: 0.02, seed: 1
 The CSV needs one row per sample. Columns:
 
 - `Sample`, `P_kbar` and `T_C`;
-- one column per oxide, named `Phase_Oxide` or `Oxide_Phase`. Phase codes are `Grt Bt Cpx Opx Liq Ol Pl Kfs Amp Sp`, and oxides are `SiO2 TiO2 Al2O3 Cr2O3 FeOt MnO MgO CaO Na2O K2O`. Melts can also have `P2O5`, `H2O`, `Fe3Fet` and `Zr_ppm`, and garnet `Ni_ppm`;
+- one column per oxide, named `Phase_Oxide` or `Oxide_Phase`. Phase codes are `Grt Bt Ms Chl Crd Cpx Opx Liq Ol Pl Kfs Amp Sp Ilm Cal`, and oxides are `SiO2 TiO2 Al2O3 Cr2O3 FeOt MnO MgO CaO Na2O K2O`. Melts can also have `P2O5`, `H2O`, `Fe3Fet` and `Zr_ppm`, and garnet `Ni_ppm`;
 - trace-element columns named `Trace_Ti_zrc`, `Trace_Zr_rt`, `Trace_Zr_ttn`, `Trace_Ti_qz`, `Trace_Ti_bt_apfu`, `Trace_XMg_bt`, `Trace_aTiO2` and `Trace_aSiO2`.
 
 Headers with other units (`P (GPa)`, `T_K`) are converted. Iron can be `FeOt`, `FeO`, `Fe2O3` or both; a stated total is used first. Columns LithoPT doesn't recognise are listed back to you rather than guessed. A row with a non-numeric value in a recognised column is skipped and reported. See `sample_data.csv` for an example.
@@ -361,7 +369,7 @@ Headers with other units (`P (GPa)`, `T_K`) are converted. Iron can be `FeOt`, `
 
 ## Citing
 
-> Tiwari, K. (2027). LithoPT: browser-based thermobarometry with calibration-domain diagnostics and model-choice uncertainty (Version v4.15.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24341232
+> Tiwari, K. (2027). LithoPT: browser-based thermobarometry with calibration-domain diagnostics and model-choice uncertainty (Version v4.16.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24341232
 
 Cite LithoPT **and** the original publication of every equation you use. The *Equations & references* tab lists each one with its DOI, and the Share dialog builds the citation list for your calculation.
 

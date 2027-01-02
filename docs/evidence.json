@@ -1,7 +1,7 @@
 {
  "count": {
-  "experiments": 37,
-  "author": 97,
+  "experiments": 39,
+  "author": 100,
   "independent": 41,
   "printed": 17
  },
@@ -231,6 +231,42 @@
     "Bourdelle et al. (2013), Table 2, chlorite from wells of known temperature, not used in the calibration (n = 38, mean difference −11, RMSE 30 °C)"
    ]
   },
+  "T_Anovitz1987": {
+   "level": "author",
+   "source": [
+    "Anovitz & Essene (1987), Table 4"
+   ],
+   "tests": [
+    "temperatures estimated from metamorphic grade, Anovitz & Essene (1987), Table 4 (n = 5, mean difference −41, RMSE 43 °C)"
+   ]
+  },
+  "T_Kaneko2004": {
+   "level": "author",
+   "source": [
+    "Kaneko & Miyano (2004), Fig. 4: 10–40 °C below Dwivedi et al. (1998)"
+   ],
+   "tests": [
+    "temperatures assigned to 61 rocks, Bhattacharya et al. (1988), Table 1 (n = 61, mean difference 5, RMSE 70 °C)",
+    "every third of the 174 experiments in Dwivedi et al. (1998), Table 1, without the Ca and Mn of the garnets, which the table does not give (n = 58, mean difference −28, RMSE 36 °C)"
+   ]
+  },
+  "T_Dwivedi1998": {
+   "level": "experiments",
+   "source": [
+    "temperatures assigned to 61 rocks, Bhattacharya et al. (1988), Table 1 (n = 61, mean difference 29, RMSE 78 °C)",
+    "every third of the 174 experiments in Dwivedi et al. (1998), Table 1, part of the calibration data (n = 58, mean difference 1, RMSE 24 °C)"
+   ]
+  },
+  "T_Bhattacharya1988": {
+   "level": "author",
+   "source": [
+    "Bhattacharya et al. (1988), Table 3, mean temperatures of four areas"
+   ],
+   "tests": [
+    "temperatures assigned to the 61 rocks of its calibration, Bhattacharya et al. (1988), Table 1 (n = 61, mean difference 1, RMSE 60 °C)",
+    "every third of the 174 experiments in Dwivedi et al. (1998), Table 1 (n = 58, mean difference −62, RMSE 84 °C)"
+   ]
+  },
   "T_WuZhao2006": {
    "level": "author",
    "source": [
@@ -424,6 +460,13 @@
    "level": "experiments",
    "source": [
     "Kouketsu et al. (2014), 13 samples, calibration data (n = 13, mean difference 0, RMSE 11 °C)"
+   ]
+  },
+  "T_Gratz1997_Mnz": {
+   "level": "experiments",
+   "source": [
+    "Gratz & Heinrich (1997), Table 1, X-ray diffraction, calibration data (n = 20, mean difference −9, RMSE 37 °C)",
+    "Gratz & Heinrich (1997), Table 1, seven of the runs analysed with the microprobe (n = 7, mean difference 5, RMSE 65 °C)"
    ]
   },
   "T_Watson1983_Zrc": {

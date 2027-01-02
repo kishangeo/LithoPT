@@ -1,11 +1,18 @@
 {
- "version": "4.15.0",
+ "version": "4.16.0",
  "systems": {
   "grt_bt": {
    "name": "Garnet–biotite (metapelite)",
    "phases": [
     "Grt",
     "Bt"
+   ]
+  },
+  "grt_crd": {
+   "name": "Garnet–cordierite (metapelite, granulite)",
+   "phases": [
+    "Grt",
+    "Crd"
    ]
   },
   "grt_cpx": {
@@ -75,6 +82,12 @@
    "name": "Chlorite–quartz (diagenetic, hydrothermal and low-grade rocks)",
    "phases": [
     "Chl"
+   ]
+  },
+  "cal_dol": {
+   "name": "Calcite with dolomite (marble, carbonatite)",
+   "phases": [
+    "Cal"
    ]
   },
   "grt_opx_pl": {
@@ -661,6 +674,54 @@
    "code": "(s) => {\n        const c = s.Chl, am = c.AlT2 ** 2 * c.Mg23 ** 4 * c.Al14 ** 2, af = c.SiT2 ** 2 * c.Mg23 ** 4 * c.Mg14 ** 2, su = 256 * c.SiT2 * c.AlT2 * c.Al14 * pos(c.V14) * c.Mg23 ** 2 * c.Al23 ** 2;\n        return 9400 / pos(23.40 - log10(am ** 3 / (af * su ** 3))) + 0.15; // no root when the vacancies are close to zero\n      }"
   },
   {
+   "id": "T_Anovitz1987",
+   "name": "Anovitz & Essene (1987), calcite–dolomite",
+   "system": "cal_dol",
+   "kind": "T",
+   "src": "Published",
+   "see": "±10–43 °C",
+   "range": "Calcite that grew next to dolomite or ankerite; solvus from experiments corrected to 2 kbar, well known only at 500–800 °C. No pressure term. Error: the authors' value for 500–800 °C, then RMSE on five iron-bearing calcites whose temperatures (±50 °C) were estimated from metamorphic grade",
+   "doi": "10.1093/petrology/28.2.389",
+   "ref": null,
+   "code": "(s) => { const x = s.Cal.XMg, f = s.Cal.XFe; return pos(-2360 * x - 0.01345 / x ** 2 + 2620 * x * x + 2608 * Math.sqrt(x) + 334 + 1718 * f - 10610 * f * f + 22.49 * f / x - 26260 * f * x + 1.333 * (f / x) ** 2 + 3283700 * (f * x) ** 2); }"
+  },
+  {
+   "id": "T_Kaneko2004",
+   "name": "Kaneko & Miyano (2004), garnet–cordierite",
+   "system": "grt_crd",
+   "kind": "T",
+   "src": "Published",
+   "see": "±45–70 °C",
+   "range": "Metapelites and granulites; experiments at 650–1050 °C and 4–12 kbar; with terms for Ca and Mn in garnet. Error: the authors' value, then RMSE on 61 rocks with assigned temperatures (Bhattacharya et al., 1988)",
+   "doi": "10.1016/j.lithos.2003.12.009",
+   "ref": null,
+   "code": "(s, P) => {\n        const [f, m, c, n] = garnetSites(s), x = s.Crd.XMg, y = 0.985 * (1 - x), d = x - y;\n        const H = -1891 * m * m - 3874 * f * f - 1942 * c * c - 13211 * n * n + 11529 * m * f - 20278 * f * c - 24668 * m * c - 14202 * f * n - 12219 * m * n - 25418 * c * n;\n        const E = -2 * m * m - 1.83 * f * f - 1.07 * c * c - 7.67 * n * n + 7.66 * m * f - 7.01 * f * c - 5.87 * m * c - 7.59 * f * n - 7.75 * m * n - 11.42 * c * n;\n        const V = -0.009 * c * c - 0.005 * n * n - 0.009 * f * c + 0.067 * m * c - 0.005 * f * n - 0.005 * m * n + 0.005 * c * n;\n        return (26144.7 + (0.122 - V) * (1000 * P - 1) - H + 80.44 * d) / pos(12.7094 + R * ln(f / m * (x / y)) - E - 1.642 * d);\n      }"
+  },
+  {
+   "id": "T_Dwivedi1998",
+   "name": "Dwivedi et al. (1998), garnet–cordierite T1",
+   "system": "grt_crd",
+   "kind": "T",
+   "src": "Published",
+   "see": "±39–78 °C",
+   "range": "Experiments at 650–1000 °C and 4–12 kbar; no term for Mn in garnet; all Fe as Fe2+. Error: RMSE on its 174 experiments (22 °C without three runs that had probably not reached equilibrium), then on 61 rocks with assigned temperatures (Bhattacharya et al., 1988)",
+   "doi": "10.1127/ejm/10/2/0281",
+   "ref": null,
+   "code": "(s, P) => {\n        const { Fe, Mg, Ca } = s.Grt.cat, [f, m, c] = shares([Fe, Mg, Ca]), x = s.Crd.XMg;\n        const A = -8055 * m * m - 7422 * f * f + 30954 * f * m + 1073 * c * c - 12076 * c * f - 43454 * c * m + 10464 * c * (m - f), B = 7.36 * m * m + 4.13 * f * f - 22.98 * f * m - 4.01 * c * c + 10.34 * c * f + 13.88 * c * m - 2.11 * c * (m - f);\n        return (27018 + 0.13 * (1000 * P - 1) + 2024 * (2 * x - 1) - A) / pos(R * ln(f / m * (x / (1 - x))) + 12.8 + B);\n      }"
+  },
+  {
+   "id": "T_Bhattacharya1988",
+   "name": "Bhattacharya et al. (1988), garnet–cordierite",
+   "system": "grt_crd",
+   "kind": "T",
+   "src": "Published",
+   "see": "±65–88 °C",
+   "range": "Granulites and contact aureoles; fitted to natural pairs assigned 685–875 °C and 3.5–7.7 kbar; all Fe as Fe2+. Error: the authors' value (60 °C in 61 of their rocks), then RMSE on 174 experiments: too low by 20 °C at 650–750 °C and by 160 °C at 1000 °C",
+   "doi": null,
+   "ref": "Am. Mineral. 73, 338–344",
+   "code": "(s, P) => { const g = s.Grt, x = s.Crd.XMg; return (1814 + 15.2 * P + 1122 * (2 * x - 1) - 1258 * (g.XPrp - g.XAlm) + 1510 * (g.XGrs + g.XSps)) / pos(1.028 - ln((1 - x) / x / (g.XAlm / g.XPrp))); }"
+  },
+  {
    "id": "T_WuZhao2006",
    "name": "Garnet–muscovite, Wu & Zhao (2006)",
    "system": "grt_ms",
@@ -1031,6 +1092,18 @@
    "doi": "10.1111/iar.12057",
    "ref": null,
    "code": "(s) => 478 - 2.15 * s.Trace.FWHM_D1 + 273.15"
+  },
+  {
+   "id": "T_Gratz1997_Mnz",
+   "name": "Monazite–xenotime, Gratz & Heinrich (1997)",
+   "system": "trace",
+   "kind": "T",
+   "src": "Published",
+   "see": "±37–65 °C",
+   "range": "Experiments with (Ce,Y)PO4, 300–1000 °C, 2–15 kbar; natural metapelites of 400–700 °C follow the same curve when Y + Gd to Lu are added up. Only for monazite that grew next to xenotime; without xenotime the result is a minimum. Error: RMSE on 20 experiments with compositions from X-ray diffraction, then on 7 with the microprobe",
+   "doi": "10.2138/am-1997-7-816",
+   "ref": null,
+   "code": "(s, P) => ln(pos(100 * s.Trace.XY_mnz / (1.459 + 0.0852 * P))) / 0.002274 + 273.15"
   },
   {
    "id": "T_Watson1983_Zrc",
@@ -2634,7 +2707,7 @@
    "code": "Grt",
    "name": "Garnet",
    "note": "almandine, pyrope, grossular",
-   "T": 23,
+   "T": 26,
    "P": 17,
    "other": 0
   },
@@ -2687,6 +2760,30 @@
    "other": 0
   },
   {
+   "code": "Crd",
+   "name": "Cordierite",
+   "note": "Mg–Fe cordierite, sekaninaite",
+   "T": 3,
+   "P": 0,
+   "other": 0
+  },
+  {
+   "code": "Cal",
+   "name": "Calcite",
+   "note": "with Mg, next to dolomite",
+   "T": 1,
+   "P": 0,
+   "other": 0
+  },
+  {
+   "code": "Dol",
+   "name": "Dolomite",
+   "note": "or ankerite; presence only",
+   "T": 0,
+   "P": 0,
+   "other": 0
+  },
+  {
    "code": "Sp",
    "name": "Chromite and spinel",
    "note": "Cr–Al spinel",
@@ -2730,6 +2827,14 @@
    "code": "Ttn",
    "name": "Titanite",
    "note": "sphene; Zr in ppm",
+   "T": 1,
+   "P": 0,
+   "other": 0
+  },
+  {
+   "code": "Mnz",
+   "name": "Monazite",
+   "note": "Y + Gd to Lu, next to xenotime",
    "T": 1,
    "P": 0,
    "other": 0

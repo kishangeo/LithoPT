@@ -800,12 +800,29 @@ test("the app opens offline after the first visit", async ({ page, context, brow
 
 test("Advisor: every mineral with equations can be ticked, also those without an oxide analysis", async ({ page }) => {
   await page.goto("/"); await page.click("#advisor > summary"); const chip = (c) => page.locator(`#advChips [data-ph="${c}"]`), box = page.locator("#advSystems");
-  await expect(page.locator("#advChips .chip")).toHaveCount(21); await page.$$eval('#advChips [aria-checked="true"]', (bs) => bs.forEach((b) => b.click()));
+  await expect(page.locator("#advChips .chip")).toHaveCount(25); await page.$$eval('#advChips [aria-checked="true"]', (bs) => bs.forEach((b) => b.click()));
   await chip("Sp").click(); await expect(box).toContainText("Chromite and spinel: no result yet. Add olivine."); await chip("Ol").click(); await expect(box).toContainText("5 thermometers · 1 oxybarometer"); await chip("Ol").click(); await chip("Sp").click();
   await chip("Grt").click(); await chip("Pl").click(); await expect(box).toContainText("also needed in the rock, without an analysis: kyanite, sillimanite or andalusite; quartz"); await chip("Grt").click(); await chip("Pl").click();
   await chip("Rt").click(); await page.click("#advSystems .adv-system"); await expect(page.locator("#systemSelect")).toHaveValue("trace"); await expect(page.locator('#phaseInputs [aria-label$=" Zr_rt"]')).toBeFocused();
   await page.keyboard.type("500"); await page.click("#advSyncBtn"); await expect(chip("Rt")).toHaveAttribute("aria-checked", "true");
   await page.click('[data-tab="tab-catalog"]'); await page.fill("#catalogSearch", "chromite"); await expect(page.locator("#catalogBody tr")).toHaveCount(6); expect(page.errors).toEqual([]);
+});
+
+test("batch: cordierite columns are read and give the garnet–cordierite temperature", async ({ page }) => {
+  const Grt = { SiO2: 38.15, Al2O3: 21.58, FeOt: 30.15, MnO: 0.9, MgO: 7.37, CaO: 1.1 }, Crd = { SiO2: 49.56, Al2O3: 33.64, FeOt: 6.26, MgO: 9.79 }, t = (L.evaluate("T_Kaneko2004", L.prepare({ Grt, Crd }), { P_kbar: 6 }) - 273.15).toFixed(1);
+  await page.goto("/"); await page.click('[data-tab="tab-batch"]');
+  const csv = [["Sample", "P_kbar", ...Object.keys(Grt).map((o) => "Grt_" + o), ...Object.keys(Crd).map((o) => "Cordierite " + o)], ["a", 6, ...Object.values(Grt), ...Object.values(Crd)]].map((r) => r.join(",")).join("\n");
+  await page.setInputFiles("#csvFileInput", { name: "crd.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await expect(page.locator("#batchTable tbody tr")).toHaveCount(1); await expect(page.locator("#batchTable tbody")).toContainText(t); await expect(page.locator("#batchTable tbody")).toContainText("Kaneko & Miyano (2004)");
+  await page.locator("#batchTable .link-btn").first().click(); await expect(page.locator("#systemSelect")).toHaveValue("grt_crd"); expect(page.errors).toEqual([]);
+});
+
+test("calcite with dolomite, and monazite next to xenotime", async ({ page }) => {
+  await page.goto("/"); await page.selectOption("#presetSelect", "marble");
+  await expect(page.locator("#systemSelect")).toHaveValue("cal_dol"); await expect(page.locator("#tab-calc")).toContainText("calcite–dolomite: 522.8 °C"); await expect(page.locator("#tab-calc")).not.toContainText("unreliable"); await page.click('[data-tab="tab-pt"]'); await expect(page.locator("#ptBaro")).toContainText("No barometer for the minerals entered"); await page.getByRole("button", { name: "Solve P–T" }).click(); await expect(page.locator("#ptSummary")).toContainText("a temperature but no pressure"); // 800 K in the paper, printed to 10 K
+  await page.click('[data-tab="tab-batch"]');
+  await page.setInputFiles("#csvFileInput", { name: "acc.csv", mimeType: "text/csv", buffer: Buffer.from("Sample,P_kbar,XY_mnz,Calcite MgO,Calcite CaO\nm,2,0.08,,\nc,2,,2.0,53.0\n") });
+  await expect(page.locator("#batchTable tbody tr")).toHaveCount(2); await expect(page.locator("#batchTable tbody")).toContainText("Gratz & Heinrich"); await expect(page.locator("#batchTable tbody")).toContainText("Anovitz & Essene"); await expect(page.locator("#batchTable tbody")).not.toContainText("unusual"); expect(page.errors).toEqual([]);
 });
 
 test("batch: trace elements are read from columns named by mineral, only with their unit", async ({ page }) => {

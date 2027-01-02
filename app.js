@@ -19,21 +19,21 @@
     return n;
   };
 
-  const PHASE_LABEL = { Grt: "Garnet", Bt: "Biotite", Ms: "Muscovite", Chl: "Chlorite", Cpx: "Clinopyroxene", Opx: "Orthopyroxene", Liq: "Melt (glass)",
+  const PHASE_LABEL = { Grt: "Garnet", Bt: "Biotite", Ms: "Muscovite", Chl: "Chlorite", Crd: "Cordierite", Cal: "Calcite", Cpx: "Clinopyroxene", Opx: "Orthopyroxene", Liq: "Melt (glass)",
     Ol: "Olivine", Pl: "Plagioclase", Kfs: "Alkali feldspar", Amp: "Amphibole", Sp: "Spinel", Ilm: "Ilmenite", Trace: "Trace-element and Raman data" };
   const phaseName = (ph) => ph === "Sp" ? "Spinel (chromite, magnetite)" : PHASE_LABEL[ph]; // PHASE_LABEL is also the key of L.MINERAL_BASIS
   const PHASE_FIELDS = (ph) => ph === "Trace"
-    ? ["Ti_zrc", "Ce_zrc", "U_zrc", "Zr_rt", "Zr_ttn", "Ti_qz", "Ti_bt_apfu", "XMg_bt", "aTiO2", "aSiO2", "R2_Raman", "FWHM_D1"]
+    ? ["Ti_zrc", "Ce_zrc", "U_zrc", "Zr_rt", "Zr_ttn", "Ti_qz", "Ti_bt_apfu", "XMg_bt", "XY_mnz", "aTiO2", "aSiO2", "R2_Raman", "FWHM_D1"]
     : ph === "Liq" ? L.LIQUID_OXIDES.concat(["H2O", "Fe3Fet", "Zr_ppm", "Ni_ppm"]) : ph === "Grt" ? L.MINERAL_OXIDES.concat(["Ni_ppm"], L.REE_FIELDS) : ph === "Ol" ? L.MINERAL_OXIDES.concat(["NiO"]) : ph === "Cpx" || ph === "Opx" ? L.MINERAL_OXIDES.concat(L.REE_FIELDS) : L.MINERAL_OXIDES;
   const isReject = (ph, f, x) => x < 0 || (ph !== "Trace" && !/_ppm$/.test(f) && x > 100); // oxides are 0–100 wt%; trace elements in ppm have no upper limit
   const FIELD_LABEL = { Ti_zrc: "Ti in zircon (ppm)", Ce_zrc: "Ce in zircon (ppm)", U_zrc: "U in zircon, initial (ppm)", Zr_rt: "Zr in rutile (ppm)", Zr_ttn: "Zr in titanite (ppm)", Ti_qz: "Ti in quartz (ppm)",
-    Ti_bt_apfu: "Ti in biotite (apfu, 22 O)", XMg_bt: "X_Mg biotite", R2_Raman: "Graphite, Raman R2 = D1/(G+D1+D2)", FWHM_D1: "Graphite, Raman D1 width (cm⁻¹)", aTiO2: "a(TiO2)", aSiO2: "a(SiO2)", Zr_ppm: "Zr (ppm)",
+    Ti_bt_apfu: "Ti in biotite (apfu, 22 O)", XMg_bt: "X_Mg biotite", XY_mnz: "Monazite, Y + Gd to Lu (mole fraction)", R2_Raman: "Graphite, Raman R2 = D1/(G+D1+D2)", FWHM_D1: "Graphite, Raman D1 width (cm⁻¹)", aTiO2: "a(TiO2)", aSiO2: "a(SiO2)", Zr_ppm: "Zr (ppm)",
     H2O: "H₂O (wt%)", Fe3Fet: "Fe³⁺/ΣFe", Ni_ppm: "Ni (ppm)", ...Object.fromEntries(L.REE_FIELDS.map((f) => [f, f.replace("_ppm", "")])) };
   // extra (non-oxide) fields are only shown where an equation of the selected system uses them
   const FIELD_SYSTEMS = { Zr_ppm: ["liq_only"], Fe3Fet: ["liq_only", "ol_liq", "cpx_liq", "opx_liq"], Ni_ppm: ["grt_only", "ol_liq"], NiO: ["ol_liq"], ...Object.fromEntries(L.REE_FIELDS.map((f) => [f, ["two_px", "grt_cpx"]])) };
   const TRACE_DEFAULTS = { aTiO2: 1, aSiO2: 1 };
   const SYSTEM_GROUPS = [
-    ["Metamorphic rocks", ["grt_bt", "gasp", "grt_bt_pl", "grt_ms", "grt_ms_pl", "bt_ms", "bt_only", "ms_only", "chl_qz", "grt_cpx", "grt_opx", "grt_cpx_pl", "grt_opx_pl", "grt_amp_pl", "amp_plag"]],
+    ["Metamorphic rocks", ["grt_bt", "gasp", "grt_bt_pl", "grt_ms", "grt_ms_pl", "bt_ms", "bt_only", "ms_only", "grt_crd", "cal_dol", "chl_qz", "grt_cpx", "grt_opx", "grt_cpx_pl", "grt_opx_pl", "grt_amp_pl", "amp_plag"]],
     ["Mantle rocks and meteorites", ["two_px", "ol_sp", "grt_only"]],
     ["Magmas: mineral + melt", ["mt_liq", "cpx_liq", "opx_liq", "ol_liq", "amp_liq", "plag_liq", "kfs_liq"]],
     ["Magmas: minerals only", ["cpx_only", "opx_only", "amp_only", "two_fsp", "fe_ti"]],
@@ -50,6 +50,11 @@
     twoMica: { label: "Sillimanite schist: Bt–Ms (Pigage, 1976, 7A; in Wu, 2020)", system: "bt_ms", P: 4.7, T: 596, pt: ["T_WuChen2015_Bt", "P_Wu2020_Sil"], sample: { Al2SiO5: "sil",
       Bt: { SiO2: 39.4, TiO2: 2.2, Al2O3: 18.9, FeOt: 17.5, MnO: 0.06, MgO: 10.0, Na2O: 0.26, K2O: 8.7 },
       Ms: { SiO2: 45.8, TiO2: 0.66, Al2O3: 36.5, FeOt: 1.0, MnO: 0.01, MgO: 0.19, CaO: 0.02, Na2O: 1.2, K2O: 9.4 } } },
+    cordierite: { label: "Granulite: garnet + cordierite, assigned 710 °C and 6 kbar (South India, 112e; Bhattacharya et al., 1988)", system: "grt_crd", P: 6, T: 710, sample: { // mole fractions of their Table 1 as oxides of ideal formulae
+      Grt: { SiO2: 38.15, Al2O3: 21.58, FeOt: 30.15, MnO: 0.9, MgO: 7.37, CaO: 1.1 },
+      Crd: { SiO2: 49.56, Al2O3: 33.64, FeOt: 6.26, MgO: 9.79 } } },
+    marble: { label: "Marble: iron-bearing calcite with dolomite, 527 °C in the paper (Sobol, 1973; in Anovitz & Essene, 1987)", system: "cal_dol", P: 5, T: 527, sample: { // mole fractions of their Table 4 as oxides
+      Cal: { FeOt: 2.09, MgO: 1.69, CaO: 52.16 } } },
     chlorite: { label: "Chlorite in sandstone, 204 °C in the well (Bourdelle et al., 2013, FR#1)", system: "chl_qz", P: 1.15, T: 204, sample: {
       Chl: { SiO2: 27.92, Al2O3: 21.72, FeOt: 23.3, MnO: 0.11, MgO: 14.57, K2O: 0.38 } } }, // chl26 of their Table 2, cations as oxides with a total of 88 wt%
     lherzolite: { label: "Garnet lherzolite: experiment at 40 kbar, 1150 °C (Green et al., 2014, run P-8)", system: "two_px", P: 40, T: 1150, sample: {
@@ -234,7 +239,7 @@
     box.textContent = "";
     const sys = L.SYSTEMS[state.system], kinds = [...new Set(L.EQUATIONS.filter((e) => e.system === state.system).map((e) => KIND_NAME[e.kind].toLowerCase() + "s"))];
     const needs = $("systemNeeds"); needs.textContent = "";
-    needs.append("You need: ", el("b", { text: state.system === "trace" ? "one of zircon (Ti), rutile (Zr), titanite (Zr), quartz (Ti), biotite (Ti) or graphite (Raman spectrum)" : sys.phases.map((ph) => (ph === "Sp" && ["fe_ti", "mt_liq"].includes(state.system) ? "magnetite (entered under Spinel)" : ph === "Sp" ? "spinel or chromite" : PHASE_LABEL[ph].toLowerCase())).join(" + ") }), `. Gives ${kinds.join(", ")}.`);
+    needs.append("You need: ", el("b", { text: state.system === "trace" ? "one of zircon (Ti), rutile (Zr), titanite (Zr), quartz (Ti), biotite (Ti), monazite (Y) or graphite (Raman spectrum)" : sys.phases.map((ph) => (ph === "Sp" && ["fe_ti", "mt_liq"].includes(state.system) ? "magnetite (entered under Spinel)" : ph === "Sp" ? "spinel or chromite" : ph === "Cal" ? "calcite that grew next to dolomite" : PHASE_LABEL[ph].toLowerCase())).join(" + ") }), `. Gives ${kinds.join(", ")}.`);
     if (state.system === "fe_ti") box.appendChild(el("p", { class: "form-hint", text: "Enter all iron as FeOt; Fe³⁺ is calculated from stoichiometry, so the analytical quality decides. For the oxygen fugacity, set T to the temperature given by the oxide pair. Not for exsolved or slowly cooled (plutonic, metamorphic) oxides." }));
     if (state.system === "ol_sp") box.appendChild(el("p", { class: "form-hint", text: "Enter chromite under Spinel, with all iron as FeOt. Two kinds of thermometer: Fe–Mg exchange (Ballhaus et al., 1991; Li et al., 1995, for Al-rich spinel; Wlotzka, 2005, for chondrites) works with ordinary analyses, but in slowly cooled rocks it gives the temperature at which the exchange stopped. The experiments behind the first two disagree: Li et al. read about 110 °C higher than Ballhaus et al. in spinel lherzolites. Al in olivine (Wan et al., 2008; Coogan et al., 2014) keeps higher temperatures and needs Al₂O₃ in olivine measured to about 0.01 wt% or better. Olivine and chromite give no pressure: their Fe–Mg temperature changes by only about 2 °C per kbar." }));
     if (state.system === "trace") box.appendChild(el("p", { class: "form-hint", text: "Fill in only what you measured. Leave a(TiO₂) at 1 only if the rock has rutile, and a(SiO₂) at 1 only if it has quartz; with a(TiO₂) too high, temperatures from Ti come out too low. For Ti in quartz, the published equations differ by up to 100–190 °C at the same Ti and pressure. The Advisor puts those first that fit the experiments of other studies at your pressure." }));
@@ -242,7 +247,7 @@
       box.appendChild(el("p", { class: "form-hint", text: "GASP activities: a(Grs) = (γ·X_Grs)³, a(An) = γ·X_An. Leave γ An blank to calculate it with the feldspar model of Fuhrman & Lindsley (1988). γ An = 1 (ideal mixing) gives pressures about 1–2 kbar too high in natural metapelites." }));
       box.append(optField("gammaGrs", "γ Grs (garnet)", "0.05"), optField("gammaAn", "γ An (plagioclase)", "0.05", "calculated"));
     }
-    if (["gasp", "bt_ms", "ms_only", "grt_bt", "grt_bt_pl", "grt_ms", "grt_ms_pl"].includes(state.system)) {
+    if (["gasp", "bt_ms", "ms_only", "grt_bt", "grt_bt_pl", "grt_ms", "grt_ms_pl", "grt_crd"].includes(state.system)) {
       const sel = el("select", { class: "select-input" }, [el("option", { value: "", text: "not entered" })].concat(Object.entries(L.AL2SIO5).map(([k, t]) => el("option", { value: k, text: t }))));
       sel.value = state.sample.Al2SiO5 || "";
       sel.addEventListener("change", () => { if (sel.value) state.sample.Al2SiO5 = sel.value; else delete state.sample.Al2SiO5; compute(); });
@@ -267,6 +272,7 @@
       box.appendChild(el("div", { class: "form-group", id: "graniteTick" }, [el("label", { class: "checkbox-inline" }, [c, "Granitoid near its solidus, with quartz, K-feldspar, plagioclase and biotite"])]));
       box.appendChild(el("p", { class: "form-hint", text: "Tick it for the rims of hornblende next to plagioclase in a granite, granodiorite or tonalite. The Al-in-hornblende barometers were made for these rocks; the analysis alone cannot show whether yours is one. The automatic choice, the ensemble and the errors then follow tests on 13 plutons of known pressure and 17 granite experiments instead of tests on hotter magmas. Leave it empty for volcanic rocks. It has no effect when a melt is entered." }));
     }
+    if (state.system === "cal_dol") box.appendChild(el("p", { class: "form-hint", text: "Enter the calcite (oxides without CO₂, total about 56 wt%). Dolomite is not entered. Calcite loses Mg to small dolomite lamellae on cooling: use a broad beam, or the highest Mg content." }));
     if (state.system === "chl_qz") box.appendChild(el("p", { class: "form-hint", text: "The rock must contain quartz, and the chlorite must have formed below about 350 °C and 4 kbar. Pressure hardly matters. Grains of different age can lie side by side: enter them one by one, not as an average." }));
     if (state.system === "grt_only") box.appendChild(optField("niOl", "Ni in coexisting olivine (ppm), for Canil (1999) and Sudholz et al. (2021)", "100"));
     if (state.system === "cpx_only") box.appendChild(optField("meltH2O", "H₂O in the coexisting melt (wt%), for Wang et al. (2021) eq. 2", "0.1", String((state.sample.Liq && state.sample.Liq.H2O) || 0))); // blank: H2O of the entered melt, else 0
@@ -412,7 +418,7 @@
     const eqs = L.EQUATIONS.filter((x) => x.system === state.system).sort((a, b) => last(a) - last(b)); // single-value equations whose value was entered and melt equations for the minerals named come first
     let nOk = 0, nIn = 0, nDom = 0;
     lastRows = [];
-    const lowTot = L.SYSTEMS[state.system].phases.filter((ph) => ph !== "Trace" && state.sample[ph]).map((ph) => [ph, L.MINERAL_OXIDES.reduce((a, o) => a + (state.sample[ph][o] || 0), 0)]).filter(([ph, t]) => t > 0 && t < (ph === "Chl" ? 80 : 85));
+    const lowTot = L.SYSTEMS[state.system].phases.filter((ph) => ph !== "Trace" && state.sample[ph]).map((ph) => [ph, L.MINERAL_OXIDES.reduce((a, o) => a + (state.sample[ph][o] || 0), 0)]).filter(([ph, t]) => t > 0 && t < ({ Chl: 80, Cal: 50 }[ph] || 85)); // calcite is entered without CO2
     for (const e of eqs) {
       let v = NaN, note = "";
       if (s) {
@@ -477,6 +483,8 @@
       if (s.Bt) parts.push(`Bt: X_Mg ${fmt(s.Bt.XMg, 3)}, Ti ${fmt(s.Bt.cat.Ti, 3)} apfu (22 O)`);
       if (s.Ms) parts.push(`Ms (11 O): Si ${fmt(s.Ms.cat.Si, 3)}, Al ${fmt(s.Ms.cat.Al, 3)}, Ti ${fmt(s.Ms.cat.Ti, 3)}`);
       if (s.Chl) parts.push(`Chl (14 O, all Fe as Fe2+): Si ${fmt(s.Chl.cat.Si, 3)}, Al_IV ${fmt(s.Chl.Al_IV, 3)}, Al_VI ${fmt(s.Chl.Al_VI, 3)}, vacancies ${fmt(s.Chl.vac, 3)}, X_Mg ${fmt(s.Chl.XMg, 3)}`);
+      if (s.Crd) parts.push(`Crd (18 O, all Fe as Fe2+): Si ${fmt(s.Crd.cat.Si, 3)}, Al ${fmt(s.Crd.cat.Al, 3)}, X_Mg ${fmt(s.Crd.XMg, 3)}`);
+      if (s.Cal) parts.push(`Cal: MgCO₃ ${fmt(100 * s.Cal.XMg, 1)}, FeCO₃ ${fmt(100 * s.Cal.XFe, 1)} mol%`);
       if (s.Cpx) parts.push(`Cpx (6 O): Ca ${fmt(s.Cpx.cat.Ca, 3)}, Na ${fmt(s.Cpx.cat.Na, 3)}, Al_VI ${fmt(s.Cpx.cat.Al_VI, 3)}, Fe3+ (Lindsley) ${fmt(s.Cpx.Fe3_Lindsley, 3)}`);
       if (s.Opx) parts.push(`Opx (6 O): Ca ${fmt(s.Opx.cat.Ca, 3)}, Al ${fmt(s.Opx.cat.Al, 3)}, Mg/(Mg+Fe) ${fmt(s.Opx.cat.Mg / (s.Opx.cat.Mg + s.Opx.cat.Fe), 3)}`);
       if (s.Pl) parts.push(`Pl: An ${fmt(s.Pl.An, 3)}, Ab ${fmt(s.Pl.Ab, 3)}`);
@@ -516,6 +524,7 @@
         const w = p && L.limitWarning(e.id, p); groups.get(e.system).appendChild(el("option", { value: e.id, text: `${w ? "⚠ " : ""}${e.name} (${e.see})`, ...(w && { title: w }) }));
       }
       if ([...sel.options].some((o) => o.value === keep)) sel.value = keep; else ptAuto = true;
+      if (!sel.options.length) sel.appendChild(el("option", { value: "", text: `No ${kind === "T" ? "thermometer" : "barometer"} for the minerals entered` }));
     }
     $("ptAutoHint").hidden = true;
   }
@@ -538,7 +547,7 @@
     const box = $("ptSummary");
     box.textContent = "";
     if (ptAuto && /^P_Wu2020/.test(pId) && !state.sample.Al2SiO5) { lastPt = null; box.appendChild(el("p", { class: "alert-box alert-warning", text: `No pressure yet: ${L.limitWarning(pId, prepared())}.` })); drawPt(); return; }
-    if (!tId || !pId) { box.appendChild(el("p", { text: "Enter the phases required by at least one thermometer and one barometer in the Calculator tab." })); return; }
+    if (!tId || !pId) { box.appendChild(el("p", { text: tId || pId ? `The minerals entered give a ${tId ? "temperature but no pressure" : "pressure but no temperature"}. Read it in the Calculator at the ${tId ? "pressure" : "temperature"} you know from other evidence, or tick your minerals in the Advisor there to see which further mineral would give the ${tId ? "pressure" : "temperature"}.` : "Enter the phases required by at least one thermometer and one barometer in the Calculator tab." })); return; }
     if (missing) { lastPt = null; box.appendChild(el("p", { class: "alert-box alert-warning", text: `No automatic solution: ${missing}. ${/^no barometer/.test(missing) ? "Enter the pressure in the Calculator and read the thermometers there, or choose a pair above." : "Choose a pair above to solve anyway."}` })); drawPt(); return; }
     const opt = { Pmin: readNum("ptPmin") ?? 0, Pmax: readNum("ptPmax") ?? 70, eqOpt: JSON.parse(JSON.stringify(state.opt)) }; // a copy: the curves keep the options of the solution
     let det;
@@ -1064,7 +1073,7 @@
       const notes = [nd.length ? `read as missing: ${nd.join(", ")}` : "", rng.length ? `outside 0–100 wt%, ignored: ${rng.join(", ")}` : "", ...L.copiedPhases(sample).map(([x, y]) => `${PHASE_LABEL[x]} and ${PHASE_LABEL[y]} have the same analysis`)].filter(Boolean);
       if (notes.length) out.Note = notes.join("; ");
       const check = Object.keys(sample).filter((ph) => ph !== "Trace").map((ph) => [ph, L.sampleTotal(sample[ph]) - (ph === "Liq" ? sample[ph].H2O || 0 : 0) + L.ferricOxygen(ph, sample[ph])])
-        .filter(([ph, t]) => (t < 85 && ph !== "Chl") || !L.totalOk(ph, sample[ph])).map(([ph, t]) => `${PHASE_LABEL[ph]} total ${t.toFixed(1)} wt% is unusual`);
+        .filter(([ph, t]) => (t < 85 && ph === "Liq") || !L.totalOk(ph, sample[ph])).map(([ph, t]) => `${PHASE_LABEL[ph]} total ${t.toFixed(1)} wt% is unusual`);
       const used = []; // equations behind a calculated P or T
       const named = (id) => { used.push(id); return `${L.EQ[id].name} (${L.EQ[id].see === "not stated" ? "error not stated" : L.errText(L.EQ[id], s, state.opt)})`; };
       const skip = (msg) => { out.Error = msg; for (const k of missingCond) out[k] = ""; batchRows.push(out); }; // a skipped row shows no P or T that look like results
@@ -1220,7 +1229,7 @@
   const PHASE_ALIAS = [
     ["Amp", /^(amp|hbl|hb)(?![a-z])|^amph|hornbl|pargasit|hastingsit|edenit|tschermakit|kaersutit|^alkali[ -]*amph/], ["Grt", /^(grt|gt)|garnet|^(almandin|pyrope|grossular|spessartin|andradit)/],
     ["Kfs", /^(kfs|ksp|san|afs)(?![a-z])|^k-?[ ]?(feld|spar|fsp)|^alkali|^(sanidin|orthoclas|microclin|anorthoclas)/], ["Pl", /^(pl|plg)(?![a-z])|plagiocl|^plag|^(albit|oligoclas|andesin|labradorit|bytownit|anorthit)/],
-    ["Bt", /^bt(?![a-z])|^bio|^phlogopit/], ["Ms", /^(ms|mus|wm|phe|phg)(?![a-z])|muscovit|phengit|^sericit|white mica/], ["Chl", /^chl(?![a-z])|chlorit(?!oid)|^(clinochlor|chamosit|daphnit)/], ["Opx", /^opx|orthopyrox|^(enst|bronzit|hypersthen|ferrosilit)/], ["Cpx", /^cpx|clinopyrox|^(omph|diops|aug|hedenbergit|jadeit)/],
+    ["Bt", /^bt(?![a-z])|^bio|^phlogopit/], ["Ms", /^(ms|mus|wm|phe|phg)(?![a-z])|muscovit|phengit|^sericit|white mica/], ["Chl", /^chl(?![a-z])|chlorit(?!oid)|^(clinochlor|chamosit|daphnit)/], ["Crd", /^(crd|cord|cdt)(?![a-z])|cordierit|^sekaninait/], ["Cal", /^(cal|cc)(?![a-z])|^calcite/], ["Opx", /^opx|orthopyrox|^(enst|bronzit|hypersthen|ferrosilit)/], ["Cpx", /^cpx|clinopyrox|^(omph|diops|aug|hedenbergit|jadeit)/],
     ["Ol", /^ol(?![a-z])|^oliv|^(forsterit|fayalit)/], ["Ilm", /^(ilm|hem)(?![a-z])|ilmenit|^hematit/], ["Sp", /^(sp|spl|chr|crt|mt|mag|timt|ti-mt|tmt|usp|ulv)(?![a-z])|spinel|magnetit|chromit|^(hercynit|ulv[oö])/],
     ["Liq", /^(liq|gl|wr)(?![a-z])|^(liquid|melt|whole)|glass/]];
   const meltMineral = (name) => { const t = name.toLowerCase(), k = /^(zrc|zrn|zirc)/.test(t) ? "Zrc" : /^(ap|apt)$|^apat/.test(t) ? "Ap" : phaseCode(t); return L.MELT_MINERALS[k] ? k : null; };

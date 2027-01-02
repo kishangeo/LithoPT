@@ -390,6 +390,8 @@ near(L.evaluate("T_Montierth1995", L.prepare({ Liq: { SiO2: 51, TiO2: 2.2, Al2O3
     Amp: { SiO2: 40.57, TiO2: 2.45, Al2O3: 12.82, FeOt: 13.11, MnO: 0.26, MgO: 13.02, CaO: 11.63, Na2O: 2.2, K2O: 0.92 },
     Ms: { SiO2: 46.5, TiO2: 0.4, Al2O3: 35.5, FeOt: 1.2, MgO: 0.7, Na2O: 1.1, K2O: 9.6 },
     Chl: { SiO2: 26, Al2O3: 22, FeOt: 22, MgO: 18 },
+    Cal: { FeOt: 0.6, MnO: 0.2, MgO: 1.9, CaO: 53.2 },
+    Crd: { SiO2: 48.6, Al2O3: 33.1, FeOt: 7.9, MnO: 0.2, MgO: 8.9, Na2O: 0.2 },
     Kfs: { SiO2: 64.8, Al2O3: 18.6, CaO: 0.1, Na2O: 1.5, K2O: 14.5 },
     Liq: { SiO2: 72.0, TiO2: 0.3, Al2O3: 14.0, FeOt: 2.0, MgO: 0.5, CaO: 1.5, Na2O: 3.8, K2O: 4.2 }
   };
@@ -880,7 +882,7 @@ near(L.evaluate("T_Montierth1995", L.prepare({ Liq: { SiO2: 51, TiO2: 2.2, Al2O3
   for (const e of L.EQUATIONS) for (const m of [...L.mineralsOf(e), ...(e.sat || [])]) assert.ok(L.MINERALS[m], `${e.id}: ${m}`);
   for (const m of M) { const u = L.unlocks(new Set([m])); assert.ok(u.open.length || (u.idle[0].mineral === m && u.idle[0].add.length), m); }
   const all = L.unlocks(new Set(M)); assert.equal(new Set(all.open.flatMap((g) => g.eqs)).size, L.EQUATIONS.length); assert.ok(all.open.every((g) => !g.absent.length) && !all.idle.length); passed++;
-  assert.deepEqual(names("Ol", "Sp"), ["ol_sp 6"]); assert.deepEqual(names("Ol", "Mt"), []); assert.deepEqual(names("Mt", "Ilm"), ["fe_ti 2"]); assert.deepEqual(names("Ap", "Liq"), ["liq_only 3"]);
+  assert.deepEqual(names("Ol", "Sp"), ["ol_sp 6"]); assert.ok(names("Grt", "Crd").includes("grt_crd 3")); for (const e of L.EQUATIONS) if (e.kind === "T" && e.trange) assert.deepEqual([L.statedRange(e.id, NaN).lo, L.statedRange(e.id, NaN).hi].map(Number), e.trange, e.id); assert.deepEqual(names("Ol", "Mt"), []); assert.deepEqual(names("Mt", "Ilm"), ["fe_ti 2"]); assert.deepEqual(names("Ap", "Liq"), ["liq_only 3"]);
   assert.deepEqual(L.unlocks(new Set(["Grt", "Pl"])).open.find((g) => g.system === "gasp").absent, ["Als", "Qz"]); passed++;
   assert.deepEqual([...L.mineralsIn({ Sp: { FeOt: 80, TiO2: 10 }, Trace: { Zr_rt: 100, aTiO2: 1 }, Al2SiO5: "ky", MeltWith: "Zrc", Ol: {} })], ["Mt", "Rt", "Als", "Zrc"]);
   assert.deepEqual([...L.mineralsIn({ Sp: { Cr2O3: 55, Al2O3: 12, FeOt: 20, MgO: 12 }, Al2SiO5: "none" })], ["Sp"]); passed++;

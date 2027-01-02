@@ -18,11 +18,11 @@
   const given = (v, d, u) => (Number.isFinite(v) ? `an assumed ${f(v, d)} ${u}` : `an unknown ${u === "kbar" ? "pressure" : "temperature"} (field empty, so equations that need it give no result)`);
   const median = (a) => { const b = a.slice().sort((x, y) => x - y), n = b.length; return n ? (b[(n - 1) >> 1] + b[n >> 1]) / 2 : NaN; };
 
-  const BASIS_NAME = { Grt: "Garnet", Cpx: "Clinopyroxene", Opx: "Orthopyroxene", Ol: "Olivine", Sp: "Spinel", Ilm: "Ilmenite", Pl: "Plagioclase", Kfs: "Alkali feldspar", Bt: "Biotite", Ms: "Muscovite", Chl: "Chlorite", Amp: "Amphibole" };
+  const BASIS_NAME = { Grt: "Garnet", Cpx: "Clinopyroxene", Opx: "Orthopyroxene", Ol: "Olivine", Sp: "Spinel", Ilm: "Ilmenite", Pl: "Plagioclase", Kfs: "Alkali feldspar", Bt: "Biotite", Ms: "Muscovite", Chl: "Chlorite", Crd: "Cordierite", Cal: "Calcite", Amp: "Amphibole" };
   const PHASE_NAME = Object.assign({ Liq: "Melt (glass)", Trace: "Trace-element and Raman data" }, BASIS_NAME);
-  const METAMORPHIC = ["grt_bt", "gasp", "grt_bt_pl", "grt_ms", "grt_ms_pl", "bt_ms", "bt_only", "ms_only", "chl_qz", "grt_cpx", "grt_opx", "grt_cpx_pl", "grt_opx_pl", "grt_amp_pl"], MANTLE = ["two_px", "ol_sp", "grt_only"];
+  const METAMORPHIC = ["grt_bt", "gasp", "grt_bt_pl", "grt_ms", "grt_ms_pl", "bt_ms", "bt_only", "ms_only", "grt_crd", "cal_dol", "chl_qz", "grt_cpx", "grt_opx", "grt_cpx_pl", "grt_opx_pl", "grt_amp_pl"], MANTLE = ["two_px", "ol_sp", "grt_only"];
   const REE = (e) => /(Liang20\d\d|Pickles2016)$/.test(e.id);
-  const AL_IN_OL = /^T_(Wan2008|Coogan2014)$/, EXCHANGE_T = (e) => e.kind === "T" && !REE(e) && !AL_IN_OL.test(e.id) && (["grt_bt", "grt_ms", "grt_cpx", "ol_sp"].includes(e.system) || /^T_(Harley1984|Sudholz2022_GrtOpx|Nimis2010_GrtOpx)$/.test(e.id));
+  const AL_IN_OL = /^T_(Wan2008|Coogan2014)$/, EXCHANGE_T = (e) => e.kind === "T" && !REE(e) && !AL_IN_OL.test(e.id) && (["grt_bt", "grt_ms", "grt_crd", "grt_cpx", "ol_sp"].includes(e.system) || /^T_(Harley1984|Sudholz2022_GrtOpx|Nimis2010_GrtOpx)$/.test(e.id));
 
   /** What kind of equilibrium an equation records, and what that implies for its use. */
   function mechanism(e) {
@@ -35,6 +35,7 @@
     if (["bt_only", "ms_only"].includes(e.system)) return ["Ti content of mica", "Mica in a rock with ilmenite or rutile takes up more Ti as temperature rises. The equation was fitted to the garnet–biotite temperatures of natural metapelites. Biotite can lose or gain Ti during retrogression, and chloritised grains must be avoided."];
     if (e.system === "chl_qz") return ["Chlorite + quartz equilibrium", "With rising temperature chlorite next to quartz loses Si and octahedral vacancies and gains tetrahedral Al. The equation combines these changes in one equilibrium constant, fitted to 161 natural chlorites of known temperature. Below about 350 °C chlorite grows in small steps and old grains survive, so one rock can hold several temperatures: analyse rims and cores separately and do not average them. Layers of smectite, mica or berthierine in the grain change the result; much K₂O, Na₂O or CaO shows the first two."];
     if (["two_px", "two_fsp"].includes(e.system)) return ["Solvus (miscibility gap)", "The compositions of two coexisting minerals of the same family approach each other as temperature rises. Both must have grown together and escaped later exsolution."];
+    if (e.system === "cal_dol" || e.id === "T_Gratz1997_Mnz") return ["Miscibility gap", `The Mg of calcite next to dolomite, like the yttrium of monazite next to xenotime, rises with temperature. The result is real only if both minerals grew together; without the second mineral it is a minimum. ${e.system === "cal_dol" ? "Calcite exchanges Mg easily and forms dolomite lamellae on cooling, so in slowly cooled marble the result is often well below the peak." : "Monazite grows in zones that are hardly reset later: analyse the zone that grew with xenotime."}`];
     if (e.system === "fe_ti") return e.kind === "T" ? ["Exchange of Fe²⁺Ti for 2 Fe³⁺ between two oxides", "The temperature follows from the exchange of ulvöspinel and hematite against ilmenite and magnetite. Oxides re-equilibrate within days to years on cooling or heating, so the result is the last magmatic temperature, and only for unexsolved grains of quenched rocks."] : ["Redox equilibrium", "The oxygen fugacity is that of 6 Fe₂O₃ = 4 Fe₃O₄ + O₂ between the two oxides. It is much less sensitive to analytical error than the temperature from the same pair."];
     if (e.id === "fO2_Arato2017") return ["Redox-dependent partitioning between magnetite and melt", "The ratio of the magnetite–melt partition coefficients of Fe and Ti rises with oxygen fugacity and depends little on temperature. Magnetite and melt must have been in equilibrium (see the Mn–Mg test); TiO₂ in the melt is low and needs a precise analysis."];
     if (e.id === "fO2_Loucks2020") return ["Trace-element oxybarometry", "Ce⁴⁺ enters zircon far more easily than Ce³⁺, so the Ce content relative to U and Ti records the oxidation state of the melt. Inclusions of apatite, titanite or glass raise Ce and must be excluded."];
@@ -116,6 +117,8 @@
       if (s.Bt) comp.push(`Biotite: X_Mg ${f(s.Bt.XMg, 3)}, Ti ${f(s.Bt.cat.Ti, 3)} apfu (22 O)`);
       if (s.Ms) comp.push(`Muscovite: Si ${f(s.Ms.cat.Si, 3)}, Al ${f(s.Ms.cat.Al, 3)}, Ti ${f(s.Ms.cat.Ti, 3)} apfu (11 O)`);
       if (s.Chl) comp.push(`Chlorite: Si ${f(s.Chl.cat.Si, 3)}, Al(IV) ${f(s.Chl.Al_IV, 3)}, Al(VI) ${f(s.Chl.Al_VI, 3)}, octahedral vacancies ${f(s.Chl.vac, 3)} apfu (14 O, all Fe as Fe²⁺), X_Mg ${f(s.Chl.XMg, 3)}`);
+      if (s.Crd) comp.push(`Cordierite: Si ${f(s.Crd.cat.Si, 3)}, Al ${f(s.Crd.cat.Al, 3)} apfu (18 O, all Fe as Fe²⁺), X_Mg ${f(s.Crd.XMg, 3)}`);
+      if (s.Cal) comp.push(`Calcite: MgCO₃ ${f(100 * s.Cal.XMg, 1)}, FeCO₃ ${f(100 * s.Cal.XFe, 1)} mol% of Ca + Mg + Fe`);
       if (L.AL2SIO5[sample.Al2SiO5]) comp.push(`Al₂SiO₅ mineral seen in the rock, as entered: ${L.AL2SIO5[sample.Al2SiO5]}`);
       if (sample.Granite === true) comp.push("Entered as a granitoid near its solidus, with quartz, K-feldspar, plagioclase and biotite");
       if (sample.MeltWith) comp.push(`Minerals seen with the melt, as entered: ${sample.MeltWith.split("+").map((k) => L.MELT_MINERALS[k]).filter(Boolean).join(", ")}`);
